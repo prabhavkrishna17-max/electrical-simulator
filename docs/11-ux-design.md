@@ -23,9 +23,13 @@ The canvas gets most of the space. Side panels collapse. The bottom bar is one l
 
 On phones, show the plan, cost, warnings and report, with light edits. Do not squeeze the full drafting tool into a small screen. Tablets get the editor with one panel at a time. Electricians on site use phones, so the read-only view must load quickly on a slow connection.
 
-## Homeowner, professional and learning modes
+## Play and Plan
 
-All modes use the same design and engine. Only the detail changes. The table compares the first two; [learning mode](16-audiences-and-learning.md) adds explanations and simulation on top. The user picks a mode at sign-up and can switch at any time.
+The start screen offers two choices: **Play** opens the [wiring game](18-game-design.md) at once, with no account. **Plan** opens the design tool described in this document.
+
+## Homeowner and professional modes
+
+Both modes of Plan use the same design and engine. Only the detail changes. The user can switch at any time.
 
 | Homeowner | Professional adds |
 |---|---|

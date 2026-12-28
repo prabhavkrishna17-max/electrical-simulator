@@ -1,6 +1,9 @@
 # GharSim
 
-Plan a home's electrical wiring and plumbing on a drawing, then see how much material it needs and what it will cost. Built for Indian homes, for homeowners, electrical engineers and workers, and students learning how wiring works.
+One app with two halves, built for India:
+
+- **Play:** a wiring game. Connect the wires, turn on the power, see what happens, and learn why.
+- **Plan:** for homeowners, electrical engineers and workers. Draw a home's wiring and plumbing, then see the material it needs and what it will cost.
 
 **Status: planning.** This repository contains the product and engineering design. There is no application code yet.
 
@@ -22,6 +25,7 @@ Plan a home's electrical wiring and plumbing on a drawing, then see how much mat
 - [Original brief](docs/00-original-brief.md)
 - [Product vision](docs/01-product-vision.md)
 - [Brief review](docs/02-brief-review.md)
+- [Game design](docs/18-game-design.md)
 - [Audiences, learning and factory wiring](docs/16-audiences-and-learning.md)
 - [User experience](docs/11-ux-design.md)
 - [Idea bank](docs/14-idea-bank.md)

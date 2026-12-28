@@ -12,6 +12,21 @@
 
 Sizes below are relative (S, M, L, XL). No dates are given because team size and availability are unknown.
 
+## Two tracks
+
+The app has a game (**Play**) and a design tool (**Plan**). Each is useful alone, so they are separate tracks that share the canvas, component drawings and parameter data.
+
+**Recommendation: build the first playable game before the planner.** It is much smaller, needs no prices, accounts or floor plans, and tests the wiring canvas that the planner needs anyway. It also gives people something to try while the planner is reviewed.
+
+| Game step | Contents | Starts |
+|---|---|---|
+| G1 (M) | World 1 and sandbox; finish line in the [game design](18-game-design.md) | First |
+| G2 (M) | Worlds 2 and 3: room, board, MCB, RCCB | After G1 play tests |
+| G3 (L) | Worlds 4 and 5; "Try it" on planned houses | After Phase 2 |
+| G4 (L) | World 6: workshop and motors | After G3, with an industrial reviewer |
+
+The numbered phases below are the Plan track. With one developer, do G1, then Phase 0, then alternate. If G1 is not fun, fix or drop it before G2.
+
 ## Phase 0: Foundation and thin slice (L)
 
 | Work | Done when |
@@ -51,12 +66,6 @@ Fixtures, cold, hot and drain networks, tanks, sump and pump, pipe sizing, fitti
 
 **Done when:** a plumbing professional has reviewed the formulas and one full house, and SP 7:2026 values are verified.
 
-## Learning track (M, alongside Phases 2 to 4)
-
-Guided lessons built on the sample house, a switch and fault simulator, and "explain this number" text for each formula. It starts after Phase 2 because it reuses the electrical engine. Factory wiring appears here first, as lessons only.
-
-**Done when:** a student can wire a two-way switch, cause an overload and an earth fault, and see which device trips and why; and a working electrician has approved each lesson.
-
 ## Phase 5: Complete cost (L)
 
 Labour methods, GST modes, transport, contingency, brand comparison, more cities, version comparison.
@@ -94,7 +103,11 @@ flowchart LR
   P5 --> P6["6 Validation"]
   P1 --> P7["7 3D"]
   P5 --> P8["8 Commercial"]
-  P2 --> LT["Learning track"]
+  G1["G1 First game"] --> P0
+  G1 --> G2["G2 Room and board"]
+  G2 --> G3["G3 House and faults"]
+  P2 --> G3
+  G3 --> G4["G4 Workshop"]
   P6 --> P9["9 Factory design"]
 ```
 
@@ -112,7 +125,17 @@ Phases 2 and 4 can run in parallel with two developers. With one, finish electri
 | Agree terms with a plumbing reviewer | Phase 4 |
 | Get accountant and legal advice | First public release |
 
-## First ten tickets
+## First game tickets
+
+1. Web app skeleton, tests and CI.
+2. Circuit solver with hand-checked tests: open, normal, overload, short.
+3. Canvas: parts, terminals, tap-to-connect wires, delete, undo.
+4. Power switch, glowing bulb, moving current, breaker trip.
+5. Level format as data, with goals, hints and stars.
+6. World 1 and the sandbox.
+7. Phone testing and play tests.
+
+## First ten planner tickets
 
 1. Repository structure, linting, tests, CI.
 2. Design schema v1 and reference checker.

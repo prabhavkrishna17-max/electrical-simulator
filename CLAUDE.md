@@ -1,12 +1,13 @@
 # GharSim: rules for contributors and coding agents
 
-GharSim plans and estimates residential electrical and plumbing work in India, for homeowners, trade professionals and students. Factory wiring is lesson content only until Phase 9. The repository currently holds design documents only; there is no application code yet. Start with `README.md`, then `docs/12-roadmap.md`.
+GharSim has two halves: Play, a wiring game that teaches anyone, and Plan, which designs and estimates residential electrical and plumbing work in India for homeowners and trade professionals. Factory wiring appears only in the game until Phase 9. The repository currently holds design documents only; there is no application code yet. Start with `README.md`, then `docs/12-roadmap.md`.
 
 ## Rules that must not be broken
 
 - Never invent an engineering value, a standard's clause or a price. If unsure, record it as unverified and say so.
 - Never hardcode prices, tax rates or engineering thresholds. They belong in catalogue or parameter data, with source and date.
-- Calculation code is pure Python: no database, network, clock or UI access.
+- Plan calculations are pure Python: no database, network, clock or UI access. The game's circuit solver is pure TypeScript (D11).
+- The game solves the real circuit; never script outcomes. Never reward working on live wiring.
 - Use decimals for quantities and money, and integer millimetres for geometry. Never apply `ceil` to a float.
 - Every result carries a trace: formula ID, inputs, parameters.
 - Apply wastage once. Round to packs once per product per project.

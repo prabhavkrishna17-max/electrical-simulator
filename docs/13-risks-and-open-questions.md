@@ -17,8 +17,10 @@
 | 11 | Suppliers influence recommendations | Low now | High | Engineering checks come first; label sponsored items |
 | 12 | House layouts leak | Low | High | Access checks, short-lived links, minimal address data |
 | 13 | Serving homeowners, trades and students at once spreads effort too thin | High | High | One engine, one project type first; modes change only the display |
-| 14 | Someone uses a factory lesson to wire a real factory | Medium | Severe | Lessons use fixed examples, give no BOQ or cable selection, and say so on screen |
-| 15 | A student copies a simulation on live wiring | Medium | Severe | Safety message in every lesson; no live-work instructions |
+| 14 | Someone uses a factory level to wire a real factory | Medium | Severe | Levels are puzzles, give no BOQ or cable selection, and say so on screen |
+| 15 | A player copies the game on real wiring | Medium | Severe | Safety message in every world; power is off while wiring; no live-work instructions |
+| 16 | The game teaches something wrong | Medium | High | Real circuit solver, hand-checked tests, review by an electrician |
+| 17 | The game is correct but not fun | Medium | High | Play-test World 1 before building more |
 
 ## Questions for the founder
 
@@ -29,8 +31,8 @@ Work can begin on the proposed defaults. Changing them later has the cost shown.
 | 1 | Who is the app for? | **Answered:** homeowners, electrical engineers and workers, and students | – |
 | 2 | Pilot city? | Coimbatore | Low |
 | 3 | Is electrical-only acceptable for the first public release? | Yes | Low |
-| 4 | Who will do the engineering review? | **Partly answered:** the founder's uncle and his son work in the field and can give practical review. Still to confirm: whether either holds a licence, and who reviews plumbing | **Blocks public release** |
-| 8 | Does "factory wiring" mean learning about it, or designing and pricing real factories? | Learning first; design is Phase 9 | High: factory design is close to a second product |
+| 4 | Who will do the engineering review? | **Partly answered:** the founder's uncle can review site practice; whether he holds a licence is unknown. His son, a fourth-year EEE student, can check formulas and levels and test the game as a student. **Still needed:** a licensed electrical professional to sign off, and a plumbing reviewer | **Blocks public release** |
+| 8 | Is factory wiring only for the game, or also for designing real factories? | Game first; design is Phase 9 | High: factory design is close to a second product |
 | 5 | How many developers, and what budget? | Unknown | Decides dates and parallel work |
 | 6 | Must it work without internet on site? | No; read-only report instead | High: affects where calculations run |
 | 7 | Is "GharSim" free to use as a trademark and domain? | Not checked | Medium, and rising |

@@ -14,11 +14,11 @@ GharSim gives both sides one drawing. From it come the quantities, the cost and 
 | Electrician or plumber | A fast, credible quotation and a buying list | Point counts, coils and lengths, labour methods |
 | Engineer or architect | Can I check this? | Circuit schedule, formulas, assumptions, sources |
 | Small contractor | Several projects, revisions, procurement | Version comparison, brand comparison, exports |
-| Student or apprentice | How does this wiring work, and why is it done this way? | Guided examples, switch and fault simulation, formulas explained |
+| Student, or anyone curious | What happens if I connect this? | A wiring game: build it, switch it on, see what happens |
 
-GharSim is one app for all of these people, not a homeowner app with extras. They share the same drawing and calculations and differ only in what is shown. See [audiences, learning and factory wiring](16-audiences-and-learning.md).
+GharSim is one app for all of these people, not a homeowner app with extras. It has two halves: **Play**, a [wiring game](18-game-design.md), and **Plan**, the design and costing tool. See [audiences, learning and factory wiring](16-audiences-and-learning.md).
 
-**First project type to get right:** a new independent house of one or two floors. A homeowner plans it, an electrician prices it, and a student learns from it. Apartments and renovation use the same engine but need extra data, such as existing wiring and building risers, so they follow.
+**First project type to get right:** a new independent house of one or two floors. A homeowner plans it and an electrician prices it. The game starts smaller still: one light and one switch. Apartments and renovation use the same engine but need extra data, such as existing wiring and building risers, so they follow.
 
 ## What makes it different
 

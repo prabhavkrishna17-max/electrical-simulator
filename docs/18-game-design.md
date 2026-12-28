@@ -1,0 +1,97 @@
+# 18. Game design: Play mode
+
+## The idea
+
+GharSim has two halves:
+
+- **Play:** a wiring game. Anyone can pick it up, connect wires, switch on the power and see what happens. They learn by trying and failing.
+- **Plan:** the serious tool for homeowners, engineers and workers. It draws a real house and works out material and cost.
+
+Play is not a set of lessons with a quiz. If it is not fun without the teaching, it has failed.
+
+## Core loop
+
+1. **Get a job.** "Mrs. Rani's bedroom light does not work. Fix it."
+2. **Wire it.** Drag wires between terminals and place parts from a small toolbox.
+3. **Turn on the power.** The light glows, or the breaker trips, or nothing happens.
+4. **See why.** Slow motion shows where the current went.
+5. **Improve it.** Earn stars and unlock parts and harder jobs.
+
+Failure should be quick, funny and useful. A wrong connection gives a spark, a "click" from the breaker and a one-line reason. Restarting takes one tap.
+
+## What makes it fun
+
+| Feature | Why |
+|---|---|
+| Visible current moving along wires | Makes an invisible thing visible |
+| Parts that react: bulbs glow, fans spin, breakers snap | Instant reward |
+| Mystery faults to find with a virtual tester | Detective play |
+| Limited wire or budget | Turns a wiring task into a puzzle |
+| Free-play sandbox | Lets players ask "what if?" |
+| Career: helper → wireman → supervisor → factory engineer | A reason to continue |
+| Daily puzzle and shareable result | Brings players back |
+
+## Levels
+
+| World | Jobs | What the player learns |
+|---|---|---|
+| 1. First light | One bulb; add a switch; put the switch in the right wire; two lights | Complete circuit, phase and neutral, switching the phase |
+| 2. The room | Fan, socket, earth wire, staircase two-way switch | Earthing, conductor counts |
+| 3. The board | Split circuits, overloaded kitchen, earth leak, choose the breaker | MCB, RCCB, overload |
+| 4. The house | Wire a 1BHK on a budget; thick or thin wire; long run to a pump | Cable size, voltage drop, cost |
+| 5. Fault finder | Broken neutral, swapped wires, missing earth | Diagnosis |
+| 6. The workshop | Three phases, balance loads, start a motor, star-delta, emergency stop | Factory basics |
+| Later: Water world | Tank height, weak shower, blocked drain | Plumbing |
+
+Stars reward the goal, neat use of wire, and passing all the checks in that level. The first three jobs use no formulas or technical words.
+
+### Example job: "The kitchen keeps tripping"
+
+A 10 A breaker feeds a 2,000 W kettle and a 1,000 W iron at 230 V. The kettle alone draws 8.7 A and works. Both together draw 13.0 A, so the breaker trips after a delay. The player must split the load across two circuits. Swapping in a 20 A breaker keeps the power on, but the wire then glows red: **the breaker protects the wire, not the appliance**.
+
+## The physics must be right
+
+A game may simplify, but it must not teach something false.
+
+- Current comes from solving the actual circuit the player built, not from scripted answers. Unexpected solutions that work are accepted.
+- An MCB reacts to current: a delayed trip for overload, a fast one for a short circuit.
+- An RCCB reacts to the difference between outgoing and returning current. It does not react to overload.
+- Time is compressed, and the game says so.
+- Where behaviour is simplified, a "How real is this?" note explains it.
+- Ratings and thresholds come from the same sourced parameter data as Plan mode.
+
+## Where Play and Plan meet
+
+- A player can open a finished level in Plan mode and see its material list.
+- A planner can press **Try it** on their own house, flip switches and create faults.
+- A warning in Plan mode can link to the level that teaches it.
+
+"Try it" is a teaching view. It does not show that a real design is safe.
+
+## Safety
+
+Real mains wiring can kill, and a game can create false confidence.
+
+- Show a short message at first launch and at the start of each world: this is a game; do not touch real wiring; call a licensed electrician.
+- The power is always off while the player is wiring. Working live is never rewarded.
+- Electric shock is shown seriously and ends the attempt. It is never a joke.
+- No level gives step-by-step instructions for a real installation.
+- If children may play, review data and advertising rules before launch. Play should not need an account.
+
+## Technology
+
+The game runs entirely in the browser so it reacts instantly and works on a weak connection. It uses Konva, as the planner does, and a small circuit solver in TypeScript. See decision D11.
+
+It is designed for phones first. Wires are connected by tapping one terminal and then another, as well as by dragging.
+
+## First playable version
+
+World 1 only: four jobs, the sandbox with a small set of basic parts (supply, MCB, switch, bulb, wire), and moving current.
+
+**It is ready when:**
+
+- The solver gives hand-checked answers for every job, plus open, short and overloaded circuits.
+- Five people who know nothing about wiring finish World 1 without help.
+- Most of them choose to play on.
+- They can say afterwards why the switch goes in the phase wire.
+- The founder's uncle or his son has checked that nothing teaches a bad habit.

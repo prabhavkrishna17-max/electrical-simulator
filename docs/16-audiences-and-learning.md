@@ -14,43 +14,12 @@ Take one bedroom AC circuit:
 
 The mode changes what is displayed, never the result.
 
-## Learning mode
+## Two halves: Play and Plan
 
-### 1. Guided lessons
+- **Play** is a wiring game for students and anyone curious. See the [game design](18-game-design.md).
+- **Plan** is the working tool, with homeowner and professional modes.
 
-Each lesson opens a real, editable design with a goal, and the engine checks the result.
-
-| Level | Lessons |
-|---|---|
-| Basics | Phase, neutral and earth; one switch and one light; socket; two-way switching |
-| House | Distribution board; why circuits are split; MCB and RCCB; cable size; earthing |
-| Calculation | Load, current, voltage drop, derating, conduit capacity, material take-off |
-| Plumbing | Head and pressure; pipe size; drain slope; traps and vents |
-| Factory | See below |
-
-### 2. Switch and fault simulator
-
-The user operates switches and sees which conductors are live and what each load draws. They can then introduce a fault:
-
-| Fault | What the simulation shows |
-|---|---|
-| Overload | Current above the breaker rating; delayed trip |
-| Short circuit | Very high current; fast MCB trip |
-| Earth leakage | Phase and neutral current no longer match; RCCB trips although the MCB does not |
-| Missing earth | A metal body stays live without being noticed |
-| Broken neutral | Loads stop working while parts of the circuit remain live |
-
-It is a teaching model, not a precise prediction. Trip times are shown as "fast" or "delayed" until maker curves are available.
-
-It can reuse the electrical nets that the material calculation already needs ([geometry to quantities](05-geometry-to-quantity.md)). It adds switch positions and a simple steady-state solver.
-
-### 3. "Explain this number"
-
-Every calculated value already carries its formula and inputs. Learning mode adds a short explanation of the formula and a worked substitution.
-
-### 4. For teachers, later
-
-Share an assignment design, collect answers, and compare each student's quantities with the engine's.
+The learning column above appears in Plan as an "explain this number" option, so an EEE student can move from the game to real calculations. Teachers' assignments may follow later.
 
 ## Factory wiring
 
@@ -67,9 +36,9 @@ A factory is not a large house:
 | Extra studies | Few | Fault level, protection coordination, power-factor correction, harmonics |
 | Special risks | Wet areas | Rotating machines, arc flash, flammable areas |
 
-### Stage 1: learn (after Phase 2)
+### Stage 1: play (World 6 of the game)
 
-Fixed, reviewed examples of a small workshop:
+Reviewed jobs in a small workshop:
 
 1. Three-phase supply and balancing.
 2. Motor current: `I = P_shaft ÷ (√3 × V × PF × efficiency)`. For example, 5.5 kW at 415 V, PF 0.85 and 88% efficiency draws 10.2 A.
@@ -79,7 +48,7 @@ Fixed, reviewed examples of a small workshop:
 6. Power-factor correction: `kVAr = kW × (tan φ₁ − tan φ₂)`.
 7. Emergency stop and isolation, as concepts.
 
-These lessons do not produce a BOQ or recommend equipment for a real site.
+These jobs do not produce a BOQ or recommend equipment for a real site.
 
 ### Stage 2: design and price (Phase 9)
 
@@ -94,6 +63,6 @@ New component library, panel and tray layouts, single-line diagrams, armoured ca
 
 ## Safety in learning content
 
-- Every lesson states that it is a simulation and that real work needs a competent, authorised person.
-- No lesson teaches working on live equipment.
-- A working electrician or engineer approves each lesson before publication.
+- Every world of the game states that it is a simulation and that real work needs a competent, authorised person.
+- No level teaches working on live equipment.
+- A working electrician or engineer approves each level before publication.

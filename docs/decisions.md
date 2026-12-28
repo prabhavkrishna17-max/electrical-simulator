@@ -61,3 +61,17 @@ All entries are **proposed** until the founder accepts them. Do not rewrite an a
 **Choice:** teach factory wiring with fixed, reviewed examples. Leave design and estimating to Phase 9.
 **Why:** students get value early. Real factory design needs different equipment, standards and reviewers, and mistakes have greater consequences.
 **Cost now:** keep supply voltage, phases, cable types and protection types as data, so factory support can be added later without rewriting the engine.
+
+## D11. The game's circuit solver runs in the browser
+
+**Choice:** a small TypeScript solver works out voltages, currents and trips for Play mode. Cable sizing, quantities and cost stay in the Python library (D1).
+**Why:** a game must react instantly and work on a weak connection.
+**Not a duplicate:** the solver answers "what is flowing now?" The Python library answers "what should be installed, and what does it cost?" Where they overlap, such as load current, both must pass the same shared test cases.
+**Rejected:** scripted level outcomes, which would mark valid but unexpected wiring as wrong.
+
+## D12. Play and Plan, with the game first
+
+**Choice:** two halves in one app. Build the first game world before the planner.
+**Why:** the founder intends the simulator to be a game anyone can learn from. It is also the smaller first step and tests the shared canvas.
+**Changes:** replaces the learning mode in D9; homeowner and professional modes remain within Plan. Factory lessons in D10 become World 6 of the game.
+**Status:** the game is the founder's intent; building it first is proposed.
