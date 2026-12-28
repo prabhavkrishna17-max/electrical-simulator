@@ -39,7 +39,17 @@ Licence or permit, if any: ______________________  City: ______________________
 
 ## C. Please check our example
 
-One bedroom has 2 lights and 1 fan, each with its own switch. The pipe goes from the main board up to the ceiling, 6 m across, then down to the switchboard. It continues along the ceiling to the lights and fan. Total pipe is 15.8 m.
+One bedroom has 2 lights and 1 fan, each with its own switch. Neutral and earth are looped at the switchboard. The pipe runs like this:
+
+| Part of the pipe | Length |
+|---|---|
+| Main board up to the ceiling | 1.2 m |
+| Across the ceiling to above the switchboard | 6.0 m |
+| Down to the switchboard | 1.8 m |
+| From above the switchboard to light 1 | 2.0 m |
+| From light 1 to the fan | 1.8 m |
+| From light 1 to light 2 | 3.0 m |
+| **Total pipe** | **15.8 m** |
 
 - We calculate about **60 m** of 1.5 sq mm wire, before spare and wastage.
 - We count **8 wires** in the pipe going down to the switchboard: phase, neutral and earth coming in; 3 switch wires, neutral and earth going out.
