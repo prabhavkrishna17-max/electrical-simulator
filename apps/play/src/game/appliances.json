@@ -1,0 +1,5 @@
+{
+  "iron": { "watts": 1000, "leakOhms": null, "note": "Typical size chosen for the game" },
+  "kettle": { "watts": 1200, "leakOhms": null, "note": "Typical size chosen for the game" },
+  "badKettle": { "watts": 1200, "leakOhms": 2000, "note": "Damaged insulation: phase leaks to the metal body" }
+}

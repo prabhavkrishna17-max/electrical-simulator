@@ -35,7 +35,7 @@ Failure should be quick, funny and useful. A wrong connection gives a spark, a "
 
 | World | Jobs | What the player learns |
 |---|---|---|
-| 1. First light | One bulb; add a switch; put the switch in the right wire; two lights | Complete circuit, phase and neutral, switching the phase |
+| 1. First light (**built**) | One bulb; add a switch; find the hidden danger; two lights; a safe socket | Complete circuit, phase and neutral, switching the phase, parallel, earth and RCCB |
 | 2. The room | Fan, socket, earth wire, staircase two-way switch | Earthing, conductor counts |
 | 3. The board | Split circuits, overloaded kitchen, earth leak, choose the breaker | MCB, RCCB, overload |
 | 4. The house | Wire a 1BHK on a budget; thick or thin wire; long run to a pump | Cable size, voltage drop, cost |
@@ -43,7 +43,7 @@ Failure should be quick, funny and useful. A wrong connection gives a spark, a "
 | 6. The workshop | Three phases, balance loads, start a motor, star-delta, emergency stop | Factory basics |
 | Later: Water world | Tank height, weak shower, blocked drain | Plumbing |
 
-Stars reward the goal, neat use of wire, and passing all the checks in that level. The first three jobs use no formulas or technical words.
+Stars reward finishing the job, doing it without a trip, and using little wire. A job is not finished until the wiring is also safe by that level's checks. The first three jobs use no formulas or technical words.
 
 ### Example job: "The kitchen keeps tripping"
 
@@ -73,24 +73,35 @@ A game may simplify, but it must not teach something false.
 Real mains wiring can kill, and a game can create false confidence.
 
 - Show a short message at first launch and at the start of each world: this is a game; do not touch real wiring; call a licensed electrician.
-- The power is always off while the player is wiring. Working live is never rewarded.
-- Electric shock is shown seriously and ends the attempt. It is never a joke.
+- The power is always off while the player is wiring. Trying to open a part with the power on is stopped with a serious warning.
+- Only the tester may touch a live screw. Electric shock is never a joke.
 - No level gives step-by-step instructions for a real installation.
 - If children may play, review data and advertising rules before launch. Play should not need an account.
 
 ## Technology
 
-The game runs entirely in the browser so it reacts instantly and works on a weak connection. It uses Konva, as the planner does, and a small circuit solver in TypeScript. See decision D11.
+The game runs entirely in the browser so it reacts instantly and works on a weak connection. It uses a realistic 3D room and a small circuit solver in TypeScript. See decisions D11 and D13, and the [code](../apps/play/README.md).
 
-It is designed for phones first. Wires are connected by tapping one terminal and then another, as well as by dragging.
+It is designed for phones first. Wires are connected by tapping one screw and then another; dragging is hard on small screens, so it is not needed anywhere.
+
+## For people who rarely use apps
+
+- The first screen is only three buttons: தமிழ், हिन्दी, English.
+- Every instruction is read aloud by the phone, if it has a voice for that language, and can be repeated.
+- No typing, no account, no menus inside a job.
+- Tap a part and the camera moves there. Nobody has to steer a 3D view.
+- The first job shows exactly where to tap. Later jobs offer help only when asked.
+- Mistakes are explained in one or two plain sentences, using the words electricians use.
 
 ## First playable version
 
-World 1 only: four jobs, the sandbox with a small set of basic parts (supply, MCB, switch, bulb, wire), and moving current.
+**Built.** World 1 has five jobs and free practice with two lights, two switches and two sockets. It shows short circuits, overload, earth leakage and a live appliance body.
 
-**It is ready when:**
+**Done:** the solver gives hand-checked answers for open, short, overloaded and leaking circuits, and every job is played automatically or solved in tests.
 
-- The solver gives hand-checked answers for every job, plus open, short and overloaded circuits.
+**Still needed before it is called ready:**
+
+- It runs smoothly on a low-cost Android phone.
 - Five people who know nothing about wiring finish World 1 without help.
 - Most of them choose to play on.
 - They can say afterwards why the switch goes in the phase wire.

@@ -1,0 +1,132 @@
+import { isLeak, isShortCircuit } from '../sim/protection';
+import { P } from '../sim/parameters';
+import { EARTH, solve, type Branch, type Solution } from '../sim/solver';
+import APPLIANCES from './appliances.json';
+import { wireMm } from './routing';
+import type { Device, Goal, Level, Setup } from './types';
+
+const V = P.supplyVoltage;
+const BRIGHT = 0.9, DARK = 0.05;
+
+export interface Reading extends Solution {
+  live: number; neutral: number;
+  tripped: 'short' | 'leak' | null;
+}
+
+/** Turn what the player built into branches and solve it. No outcome is scripted. */
+export function run(devices: Device[], s: Setup): Reading {
+  const br: Branch[] = [
+    { id: 'phase', a: EARTH, b: 'street.L', ohms: P.supplyPhaseResistance, emf: V },
+    { id: 'return', a: 'street.N', b: EARTH, ohms: P.supplyNeutralResistance },
+    { id: 'electrode', a: 'db.E', b: EARTH, ohms: P.earthElectrodeResistance },
+  ];
+  if (s.power) br.push(
+    { id: 'live', a: 'street.L', b: 'db.L', ohms: P.contactResistance },
+    { id: 'neutral', a: 'db.N', b: 'street.N', ohms: P.contactResistance },
+  );
+  for (const w of s.wires)
+    br.push({ id: `w${w.id}`, a: w.a, b: w.b, ohms: (wireMm(devices, w.a, w.b) / 1e6) * P.wireResistancePerKm });
+  for (const d of devices) {
+    if (d.type === 'board')
+      for (const w of d.ways)
+        if (s.switches[w]) br.push({ id: w, a: `${d.id}.${w}i`, b: `${d.id}.${w}o`, ohms: P.contactResistance });
+    if (d.type === 'lamp') br.push({ id: d.id, a: `${d.id}.a`, b: `${d.id}.b`, ohms: V ** 2 / d.watts });
+    const plug = d.type === 'socket' && s.plugged[d.id];
+    if (plug) {
+      const { watts, leakOhms } = APPLIANCES[plug];
+      br.push({ id: d.id, a: `${d.id}.L`, b: `${d.id}.N`, ohms: V ** 2 / watts });
+      if (leakOhms) br.push({ id: `${d.id}.leak`, a: `${d.id}.L`, b: `${d.id}.E`, ohms: leakOhms });
+    }
+  }
+  const sol = solve(br, P.strayLeakageConductance);
+  const live = Math.abs(sol.amps.live ?? 0), neutral = Math.abs(sol.amps.neutral ?? 0);
+  const tripped = isShortCircuit(live) ? 'short' : isLeak(live, neutral) ? 'leak' : null;
+  return { ...sol, live, neutral, tripped };
+}
+
+export const volts = (r: Reading, terminal: string) => Math.abs(r.volts[terminal] ?? 0);
+/** Voltage across a lamp or appliance as a share of the supply. */
+export function level(r: Reading, id: string, a = 'a', b = 'b'): number {
+  return Math.abs((r.volts[`${id}.${a}`] ?? 0) - (r.volts[`${id}.${b}`] ?? 0)) / V;
+}
+
+/** Every on/off combination of the switches. */
+function* switchStates(ways: string[]) {
+  for (let i = 0; i < 1 << ways.length; i++)
+    yield Object.fromEntries(ways.map((w, k) => [w, !!((i >> k) & 1)]));
+}
+const waysOf = (devices: Device[]) => devices.flatMap((d) => (d.type === 'board' ? d.ways : []));
+
+export type Problem = 'trips' | 'notLit' | 'noControl' | 'liveWhenOff' | 'socketDead' | 'swapped' | 'noEarth';
+
+function checkGoal(devices: Device[], s: Setup, g: Goal): Problem | null {
+  if (g.kind === 'socket') {
+    const id = g.socket;
+    const r = run(devices, { ...s, power: true, plugged: {} });
+    if (r.tripped) return 'trips';
+    if (level(r, id, 'L', 'N') < BRIGHT) return 'socketDead';
+    if (volts(r, `${id}.N`) > P.touchVoltageLimit) return 'swapped';
+    // Prove the earth by plugging in a leaking appliance: the RCCB must act.
+    return run(devices, { ...s, power: true, plugged: { [id]: 'badKettle' } }).tripped ? null : 'noEarth';
+  }
+  let problem: Problem | null = null;
+  for (const switches of switchStates(waysOf(devices))) {
+    const r = run(devices, { ...s, power: true, switches });
+    if (r.tripped) return 'trips';
+    const bright = level(r, g.lamp);
+    if (g.kind === 'lampOn') { if (bright < BRIGHT) return 'notLit'; continue; }
+    if (switches[g.by] ? bright < BRIGHT : bright > DARK) problem = 'noControl';
+    else if (!switches[g.by] && Math.max(volts(r, `${g.lamp}.a`), volts(r, `${g.lamp}.b`)) > P.touchVoltageLimit)
+      problem ??= 'liveWhenOff';
+  }
+  return problem;
+}
+export function problems(l: Level, s: Setup): Problem[] {
+  return l.goals.map((g) => checkGoal(l.devices, s, g)).filter((p) => p !== null);
+}
+
+export type Diagnosis = 'working' | 'flipSwitch' | 'dim' | 'noPhase' | 'noNeutral' | 'plugIn' | 'socketDead';
+/** Why is nothing happening? Worked out from the solved voltages. */
+export function diagnose(l: Level, s: Setup): Diagnosis {
+  const now = run(l.devices, s);
+  const allOn = run(l.devices, { ...s, switches: Object.fromEntries(waysOf(l.devices).map((w) => [w, true])) });
+  let waiting = false;
+  for (const g of l.goals) {
+    if (g.kind === 'socket') {
+      if (level(now, g.socket, 'L', 'N') < BRIGHT) return 'socketDead';
+      if (!s.plugged[g.socket]) return 'plugIn';
+      continue;
+    }
+    if (level(now, g.lamp) >= BRIGHT) continue;
+    const best = level(allOn, g.lamp);
+    if (best >= BRIGHT) { waiting = true; continue; }
+    if (best > DARK) return 'dim';
+    return Math.max(volts(allOn, `${g.lamp}.a`), volts(allOn, `${g.lamp}.b`)) > P.touchVoltageLimit ? 'noNeutral' : 'noPhase';
+  }
+  return waiting ? 'flipSwitch' : 'working';
+}
+
+export const usedMm = (devices: Device[], wires: { a: string; b: string }[]) =>
+  wires.reduce((sum, w) => sum + wireMm(devices, w.a, w.b), 0);
+export const guideMm = (l: Level) => usedMm(l.devices, l.guide.map(([a, b]) => ({ a, b })));
+
+const key = (a: string, b: string) => [a, b].sort().join('|');
+export type Hint = { kind: 'add'; a: string; b: string } | { kind: 'remove'; id: number } | null;
+/** Next step towards the guide. Lamp and switch terminals may be used either way round. */
+export function nextHint(l: Level, s: Setup): Hint {
+  const pairs = l.devices.flatMap((d) => (d.type === 'lamp' ? [[`${d.id}.a`, `${d.id}.b`]]
+    : d.type === 'board' ? d.ways.map((w) => [`${d.id}.${w}i`, `${d.id}.${w}o`]) : []));
+  const have = new Set(s.wires.map((w) => key(w.a, w.b)));
+  let best = l.guide, bestHits = -1;
+  for (let i = 0; i < 1 << pairs.length; i++) {
+    const swap = new Map(pairs.flatMap(([a, b], k) => ((i >> k) & 1 ? [[a, b], [b, a]] as const : [])));
+    const g = l.guide.map(([a, b]) => [swap.get(a) ?? a, swap.get(b) ?? b] as [string, string]);
+    const hits = g.filter(([a, b]) => have.has(key(a, b))).length;
+    if (hits > bestHits) [best, bestHits] = [g, hits];
+  }
+  const want = new Set(best.map(([a, b]) => key(a, b)));
+  const extra = s.wires.find((w) => !want.has(key(w.a, w.b)));
+  if (extra) return { kind: 'remove', id: extra.id };
+  const miss = best.find(([a, b]) => !have.has(key(a, b)));
+  return miss ? { kind: 'add', a: miss[0], b: miss[1] } : null;
+}

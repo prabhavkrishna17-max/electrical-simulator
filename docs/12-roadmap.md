@@ -14,13 +14,13 @@ Sizes below are relative (S, M, L, XL). No dates are given because team size and
 
 ## Two tracks
 
-The app has a game (**Play**) and a design tool (**Plan**). Each is useful alone, so they are separate tracks that share the canvas, component drawings and parameter data.
+The app has a game (**Play**) and a design tool (**Plan**). Each is useful alone, so they are separate tracks that share component names, checks and sourced engineering data.
 
-**Recommendation: build the first playable game before the planner.** It is much smaller, needs no prices, accounts or floor plans, and tests the wiring canvas that the planner needs anyway. It also gives people something to try while the planner is reviewed.
+**Recommendation: build the first playable game before the planner.** It is much smaller, and needs no prices, accounts or floor plans. It also gives people something to try while the planner is reviewed.
 
 | Game step | Contents | Starts |
 |---|---|---|
-| G1 (M) | World 1 and sandbox; finish line in the [game design](18-game-design.md) | First |
+| G1 (M) | World 1 and free practice. **Built; needs play tests** with real people and phones ([what remains](18-game-design.md)) | First |
 | G2 (M) | Worlds 2 and 3: room, board, MCB, RCCB | After G1 play tests |
 | G3 (L) | Worlds 4 and 5; "Try it" on planned houses | After Phase 2 |
 | G4 (L) | World 6: workshop and motors | After G3, with an industrial reviewer |
@@ -125,15 +125,13 @@ Phases 2 and 4 can run in parallel with two developers. With one, finish electri
 | Agree terms with a plumbing reviewer | Phase 4 |
 | Get accountant and legal advice | First public release |
 
-## First game tickets
+## Next game tickets
 
-1. Web app skeleton, tests and CI.
-2. Circuit solver with hand-checked tests: open, normal, overload, short.
-3. Canvas: parts, terminals, tap-to-connect wires, delete, undo.
-4. Power switch, glowing bulb, moving current, breaker trip.
-5. Level format as data, with goals, hints and stars.
-6. World 1 and the sandbox.
-7. Phone testing and play tests.
+1. Play tests with the founder's uncle, his son and people who do not use apps much.
+2. Test speed on low-cost Android phones.
+3. Native speakers from the trade correct the Tamil and Hindi.
+4. Run the tests automatically on every push.
+5. World 2: fan with regulator, staircase two-way switch, more rooms.
 
 ## First ten planner tickets
 

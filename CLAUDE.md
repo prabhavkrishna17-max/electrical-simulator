@@ -1,6 +1,6 @@
 # GharSim: rules for contributors and coding agents
 
-GharSim has two halves: Play, a wiring game that teaches anyone, and Plan, which designs and estimates residential electrical and plumbing work in India for homeowners and trade professionals. Factory wiring appears only in the game until Phase 9. The repository currently holds design documents only; there is no application code yet. Start with `README.md`, then `docs/12-roadmap.md`.
+GharSim has two halves: Play, a wiring game that teaches anyone, and Plan, which designs and estimates residential electrical and plumbing work in India for homeowners and trade professionals. Factory wiring appears only in the game until Phase 9. Play lives in `apps/play` (run `npm test`, `npm run build`, `npm run e2e` there). Plan is not built yet. Start with `README.md`, then `docs/12-roadmap.md`.
 
 ## Rules that must not be broken
 
@@ -12,6 +12,7 @@ GharSim has two halves: Play, a wiring game that teaches anyone, and Plan, which
 - Every result carries a trace: formula ID, inputs, parameters.
 - Apply wastage once. Round to packs once per product per project.
 - A missing price is missing, never zero. A check that could not run is never a pass.
+- Design for people who rarely use apps: no typing, few words, big targets, everything spoken (D14). New text needs Tamil, Hindi and English.
 - Never describe a design as safe, certified or compliant.
 - Every formula needs a hand-worked test. `docs/15-worked-example.md` is the first golden test.
 

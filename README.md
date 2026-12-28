@@ -5,7 +5,7 @@ One app with two halves, built for India:
 - **Play:** a wiring game. Connect the wires, turn on the power, see what happens, and learn why.
 - **Plan:** for homeowners, electrical engineers and workers. Draw a home's wiring and plumbing, then see the material it needs and what it will cost.
 
-**Status: planning.** This repository contains the product and engineering design. There is no application code yet.
+**Status:** the first world of the game is playable; see [apps/play](apps/play/README.md). The planner is designed but not built.
 
 > GharSim produces preliminary planning estimates. It does not certify an installation. A licensed professional must verify every design.
 

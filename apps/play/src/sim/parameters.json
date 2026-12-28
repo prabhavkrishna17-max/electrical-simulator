@@ -1,0 +1,18 @@
+{
+  "supplyVoltage": { "value": 230, "unit": "V", "source": "Project default for Indian single-phase supply (docs/00-original-brief.md section 3.2)", "verification": "planning_default" },
+  "supplyPhaseResistance": { "value": 0.24, "unit": "ohm", "source": "Game assumption for the street supply. Sets the short-circuit current.", "verification": "planning_default" },
+  "supplyNeutralResistance": { "value": 0.16, "unit": "ohm", "source": "Game assumption for the street supply.", "verification": "planning_default" },
+  "earthElectrodeResistance": { "value": 5, "unit": "ohm", "source": "Game assumption. Real electrodes must be measured on site.", "verification": "planning_default" },
+  "wireResistancePerKm": { "value": 12.1, "unit": "ohm/km", "source": "IS 8130:1984, 1.5 mm2 plain copper at 20 C", "verification": "text_read" },
+  "contactResistance": { "value": 0.01, "unit": "ohm", "source": "Game assumption for closed switches and breakers", "verification": "planning_default" },
+  "mcbRating": { "value": 6, "unit": "A", "source": "Chosen for the game's lighting and small-socket circuit", "verification": "planning_default" },
+  "mcbMagneticMultiple": { "value": 7.5, "unit": "x rating", "source": "Middle of the 5-10x band for type C in IEC 60898-1; clause not checked", "verification": "planning_default" },
+  "mcbThermalPickup": { "value": 1.3, "unit": "x rating", "source": "Between the 1.13x and 1.45x test currents in IEC 60898-1; clause not checked", "verification": "planning_default" },
+  "mcbThermalTimeConstant": { "value": 66, "unit": "s", "source": "Fitted so 2.55x rating trips in about 20 s, inside the 1-60 s test band; clause not checked", "verification": "planning_default" },
+  "rccbSensitivity": { "value": 0.03, "unit": "A", "source": "30 mA domestic limit, CEA Safety Regulations 2023 (docs/10-standards-register.md)", "verification": "secondary_source" },
+  "touchVoltageLimit": { "value": 50, "unit": "V", "source": "Conventional 50 V AC limit (docs/06-electrical-engine.md ELEC-14)", "verification": "planning_default" },
+  "testerGlowVoltage": { "value": 90, "unit": "V", "source": "Game assumption for a neon screwdriver tester", "verification": "planning_default" },
+  "strayLeakageConductance": { "value": 1e-9, "unit": "S", "source": "Numerical aid: ties unconnected parts weakly to earth", "verification": "planning_default" },
+  "thermalTimeScale": { "value": 10, "unit": "x", "source": "Game speed-up for slow breaker trips; shown to the player", "verification": "planning_default" },
+  "wireTailMm": { "value": 150, "unit": "mm", "source": "Tail per wire end, as in docs/15-worked-example.md; not confirmed on site", "verification": "planning_default" }
+}

@@ -75,3 +75,16 @@ All entries are **proposed** until the founder accepts them. Do not rewrite an a
 **Why:** the founder intends the simulator to be a game anyone can learn from. It is also the smaller first step and tests the shared canvas.
 **Changes:** replaces the learning mode in D9; homeowner and professional modes remain within Plan. Factory lessons in D10 become World 6 of the game.
 **Status:** the game is the founder's intent; building it first is proposed.
+
+## D13. Play is a realistic 3D room
+
+**Choice:** Three.js with a fixed camera that moves by itself, plain TypeScript, and HTML buttons placed over the 3D parts. Built as one self-contained file.
+**Why:** the founder asked for full realism. A fixed camera means nobody has to learn to rotate a 3D view, and real buttons give large, dependable tap targets.
+**Changes:** replaces Konva for Play only. D2 still stands for the planner, so Play no longer tests the planner's canvas.
+**Limits:** needs WebGL. Test on low-cost phones before release.
+
+## D14. Designed first for people who do not use computers much
+
+**Choice:** no typing, no account, one action per screen, language chosen first in its own script, every instruction read aloud, and pictures or colour with every word.
+**Why:** many people in the trade are not comfortable with apps. This applies to Plan as well.
+**Status:** set by the founder. The Tamil and Hindi wording needs checking by native speakers in the trade.
