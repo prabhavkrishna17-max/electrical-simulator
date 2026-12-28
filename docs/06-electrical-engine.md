@@ -59,7 +59,7 @@ Choose the smallest size that passes **every** test. Report which test decided i
 - `R = R₂₀ × (1 + 0.00393 × (θ − 20))`, which is 1.1965 × R₂₀ at 70 °C
 - `X` can be ignored for the small sizes used here; `L` is one-way route length
 
-Limits †: 3% for lighting and 5% for other uses, taken from the IEC 60364 recommendation. Sources **disagree** on whether IS 732:2019 adopts this split or a single 5%. Check its voltage-drop annex.
+Limits †: 3% for lighting and 5% for other uses, taken from the IEC 60364 recommendation. Sources **disagree** on whether IS 732:2019 adopts this split or a single 5%. Check its voltage-drop annex. The 1989 edition, clause 8.2.2, sets no number; it only asks for a drop that suits the equipment.
 
 **ELEC-13 Short circuit:** `S ≥ √(I²t) ÷ k`, with `k = 115` for copper with PVC insulation. For breakers, use the maker's let-through energy: `I²t ≤ (k·S)²`. For 2.5 mm² that limit is 82,656 A²s. The supply fault level is an input; if unknown, the check reports "not evaluated", never "passed".
 
@@ -67,15 +67,15 @@ Limits †: 3% for lighting and 5% for other uses, taken from the IEC 60364 reco
 
 ### Starting conductor data
 
-| Size | Max resistance at 20 °C, Ω/km | Capacity in conduit, A † |
-|---|---|---|
-| 1.5 mm² | 12.1 | 14 |
-| 2.5 mm² | 7.41 | 19 |
-| 4 mm² | 4.61 | 26 |
-| 6 mm² | 3.08 | 31–37, makers differ |
-| 10 mm² | 1.83 | Not found |
+| Size | Max resistance at 20 °C, Ω/km | Capacity in conduit, makers' data, A † | Capacity in conduit, IS 3961-5:1968, A † |
+|---|---|---|---|
+| 1.5 mm² | 12.1 | 14 | 13 |
+| 2.5 mm² | 7.41 | 19 | 18 |
+| 4 mm² | 4.61 | 26 | 24 |
+| 6 mm² | 3.08 | 31–37, makers differ | 31 |
+| 10 mm² | 1.83 | Not found | 42 |
 
-Resistances were reported from [reproductions of IS 694](https://www.scribd.com/document/349402455/cable-data-2-pdf) and suit solid or stranded conductors. Flexible (class 5) wire is higher: one maker lists 13.30 for 1.5 mm². Capacities come from maker data ([REX](https://www.rpcil.com/images/pdf/1651222703.pdf), [APAR](https://aparwiresandcables.com/house-wires-and-cables/apar-shakti-fr-lsh/), [Cybele](https://www.cybele.in/flexiblecable-singlecore-FR%E2%80%93IS:694.html)). The engine uses the **chosen product's** data and falls back to the most cautious published value.
+Resistances are for plain copper, solid or stranded, read from [IS 8130:1984](https://law.resource.org/pub/in/bis/S05/is.8130.1984.pdf), the edition that [IS 694:2010](https://law.resource.org/pub/in/bis/S05/is.694.2010.pdf) refers to. Flexible (class 5) wire is higher: 13.3 for 1.5 mm². [IS 3961-5:1968](https://law.resource.org/pub/in/bis/S05/is.3961.5.1968.pdf) values are for two single-core cables, one single-phase circuit, 40 °C ambient and 70 °C conductor, with *coarse* overload protection. It allows a 1.23 multiplier for *close* protection; an engineer must decide whether modern MCBs qualify. Maker capacities come from ([REX](https://www.rpcil.com/images/pdf/1651222703.pdf), [APAR](https://aparwiresandcables.com/house-wires-and-cables/apar-shakti-fr-lsh/), [Cybele](https://www.cybele.in/flexiblecable-singlecore-FR%E2%80%93IS:694.html)). The engine uses the **chosen product's** data and falls back to the most cautious published value.
 
 ### Example: why grouping matters
 
@@ -84,8 +84,12 @@ A 1,500 W AC at PF 0.9 draws 7.2 A on a 16 A breaker, 20 m away. Assume 45 °C a
 | Case | 2.5 mm² | 4 mm² |
 |---|---|---|
 | Alone in conduit | 19 × 0.913 = 17.3 A: passes 16 A | |
-| Two circuits together, Cg = 0.80 † | 13.9 A: **fails** | 26 × 0.913 × 0.80 = 19.0 A: passes |
+| Two circuits together, Cg = 0.80 | 13.9 A: **fails** | 26 × 0.913 × 0.80 = 19.0 A: passes |
 | Voltage drop | 1.01% | 0.63% |
+
+The 0.80 grouping factor and the 45 °C correction (0.91) both appear in Table 8 of IS 3961-5:1968, which also confirms formula ELEC-11.
+
+The result depends on the capacity source. Using that standard's 18 A with the 1.23 multiplier gives 18 × 1.23 × 0.91 × 0.80 = 16.1 A, which only just passes; without the multiplier it is 13.1 A and fails. The engine must therefore always show which table it used.
 
 The same AC needs a different cable depending on the route. That is why size cannot depend on appliance or room alone.
 
@@ -100,7 +104,16 @@ The same AC needs a different cable depending on the route. That is why size can
 
 `fill % = Σ(outer area of each cable) ÷ inner area of conduit × 100`
 
-Default limit † 40%, to be replaced by the applicable IS table. Use the product's real outer diameter. If a segment is over the limit, suggest a larger or second conduit, and update quantities only once the user accepts.
+Prefer the counting table. These are the maximum numbers of single-core cables in rigid non-metallic conduit from Table 7 of [IS 732:1989](https://law.resource.org/pub/in/bis/S05/is.732.1989.pdf) †, to be checked against the 2019 edition:
+
+| Wire | 16 mm | 20 mm | 25 mm | 32 mm |
+|---|---|---|---|---|
+| 1.5 mm² | 4 | 6 | 10 | 14 |
+| 2.5 mm² | 3 | 5 | 10 | 14 |
+| 4 mm² | 2 | 3 | 6 | 10 |
+| 6 mm² | – | 2 | 5 | 9 |
+
+For mixed sizes, fall back to the fill formula with a 40% † limit and the product's real outer diameter. If a segment is over the limit, suggest a larger or second conduit, and update quantities only once the user accepts.
 
 ## 6.7 Distribution board
 

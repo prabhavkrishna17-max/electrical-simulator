@@ -52,7 +52,7 @@ Several secondary sources report that BIS withdrew SP 7:2016 and established **S
 
 ### C8. 135 litres per person per day is not a universal default (§4.3)
 
-An NBC 2016 draft text gives 150–200 L/person/day and allows 135 L for [lower- and middle-income housing](https://www.scribd.com/document/697931721/CED-46-8058-WC-NBC-Pt9Sec1), depending on conditions. **Decision:** the user picks a profile, with the source shown.
+[IS 1172:1993](https://law.resource.org/pub/in/bis/S03/is.1172.1993.pdf) gives 150–200 L/person/day, of which 45 L is for flushing. It allows 135 L for lower-income and economically weaker housing, depending on conditions. **Decision:** the user picks a profile, with the source shown.
 
 ### C9. Validation cannot wait until Phase 6 (§12)
 
@@ -107,7 +107,7 @@ In a reinforced-concrete house, ceiling conduit and slab sleeves go in **before 
 
 ## 2.4 Items needing a qualified person
 
-I have not had access to the paid standards, and no licensed engineer has reviewed these documents. Before public release:
+Several standards were read, but mostly older editions; the current IS 732, SP 30 and SP 7:2026 were not. No licensed engineer has reviewed these documents. Before public release:
 
 - A licensed electrical engineer reviews [the electrical engine](06-electrical-engine.md).
 - A plumbing or public-health engineer reviews [the plumbing engine](07-plumbing-engine.md).

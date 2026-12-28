@@ -164,7 +164,7 @@ CREATE TABLE engineering_parameters (
   standard_id text REFERENCES standards(id),
   clause text,
   verification text NOT NULL CHECK (verification IN
-    ('verified','secondary_source','planning_default')),
+    ('verified','text_read','secondary_source','planning_default')),
   verified_by text,
   dataset_version text NOT NULL,
   UNIQUE (key, dataset_version),

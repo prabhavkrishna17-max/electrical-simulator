@@ -57,7 +57,7 @@ If a route graph contains a loop, ask the user which path a circuit takes. Do no
 | Bends | Direction changes marked as fittings; site-bent conduit counts none |
 | Boxes | One per junction node plus one per ceiling point |
 | Couplers | For each straight segment: `ceiling(length ÷ stock length) − 1` |
-| Saddles | Surface runs: `ceiling(length ÷ spacing) + 1`; concealed runs use a different fixing item |
+| Saddles | Surface runs: `ceiling(length ÷ spacing) + 1`; concealed runs use a different fixing item. IS 732:1989 recommends 600 mm spacing for rigid non-metallic conduit; confirm in the 2019 edition |
 
 ## 5.5 Plumbing
 

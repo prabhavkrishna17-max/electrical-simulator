@@ -6,7 +6,7 @@
 
 **PLB-01 Daily demand:** `D = people × litres per person + other uses`
 
-Example: 5 × 135 = 675 L/day. The per-person figure is a visible choice (135, 150, 200 or custom), not a hidden constant.
+Example: 5 × 135 = 675 L/day. The per-person figure is a visible choice (135, 150, 200 or custom), not a hidden constant. IS 1172:1993 gives 150–200 L, including 45 L for flushing, and allows 135 L for lower-income housing.
 
 **PLB-02 Storage:** `V_total = D × (days between supplies + reserve days)`
 
@@ -73,15 +73,17 @@ Drainage works by gravity and has its own rules. It shares no code path with pre
 - **PLB-41 Invert:** `invert at end = invert at start − fall`; the pipe must stay inside the available depth at every point
 - **PLB-42 Capacity (Manning):** `v = (1/n) × R^(2/3) × S^(1/2)`, where `R = d/4` when full or half full
 
-For a 100 mm bore with n = 0.011 †:
+[IS 1742:1983](https://law.resource.org/pub/in/bis/S03/is.1742.1983.pdf), clause 4.6.1, uses n = 0.015 and asks for at least **0.75 m/s** flowing half full. Where that is impractical it allows no less than 0.61 m/s, and it advises against more than 2.4 m/s. For a 100 mm bore:
 
-| Slope | Fall over 3 m | Full-flow velocity |
-|---|---|---|
-| 1 in 40 | 75 mm | 1.23 m/s |
-| 1 in 57 | 53 mm | 1.03 m/s |
-| 1 in 100 | 30 mm | 0.78 m/s |
+| Slope | Fall over 3 m | Velocity, n = 0.015 (IS 1742) | Velocity, n = 0.011 (smooth plastic †) |
+|---|---|---|---|
+| 1 in 40 | 75 mm | 0.90 m/s | 1.23 m/s |
+| 1 in 57 | 53 mm | 0.75 m/s | 1.03 m/s |
+| 1 in 100 | 30 mm | 0.57 m/s: **too slow** | 0.78 m/s |
 
-Acceptable slope ranges by size, the self-cleansing velocity and fixture-unit limits must come from SP 7:2026. No limits were confirmed in the research for this document.
+The 0.75 m/s slopes it lists are 1 in 57 for 100 mm and 1 in 100 for 150 mm. Use n = 0.015 by default because it is the cautious choice; a smoother value needs a reviewer's approval. These rules are for building drains, so slopes for small waste branches still need a source. IS 1742 also warns that a larger pipe at a flatter slope does not fix slow flow.
+
+Confirm all limits, and find fixture-unit limits, in SP 7:2026.
 
 **Checks on every drain:** size never shrinks downstream; a toilet connects only to a soil pipe; every fixture has a trap; long branches have a vent; changes of direction and stack bases have access; the network reaches a sewer, septic tank or inspection chamber; the fall fits the sunken slab.
 

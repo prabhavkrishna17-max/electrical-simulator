@@ -46,7 +46,9 @@ The shortcut, 15.8 m × 3 conductors, gives 47.4 m. That is 22% too low.
 |---|---|---|---|---|---|
 | 3 | 3 | **8** | 5 | 3 | 3 |
 
-The drop to the switchboard carries eight wires, so it is where conduit fill must be checked. It may need a second conduit.
+The drop to the switchboard carries eight wires, so it decides the conduit size. IS 732:1989 Table 7 allows six 1.5 mm² wires in 20 mm conduit and ten in 25 mm. The drop therefore needs **25 mm conduit or two 20 mm conduits**, while the other segments fit 20 mm. Confirm in the 2019 edition.
+
+The purchase step below keeps one conduit size so the arithmetic is easy to follow. A real BOQ would list the 1.8 m of 25 mm separately.
 
 ## Step 4: allowances and wastage
 
@@ -84,4 +86,4 @@ The one-way length equals the conduit total here only by coincidence.
 
 ## What this example does not cover
 
-Outer diameters are needed for a real conduit-fill check. Prices are left out on purpose, because no verified catalogue price exists yet.
+Prices are left out on purpose, because no verified catalogue price exists yet.

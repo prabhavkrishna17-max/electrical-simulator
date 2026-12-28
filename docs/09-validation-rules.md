@@ -52,7 +52,7 @@ Users may acknowledge a critical issue with a reason; it stays in the report. Th
 | P-SUP-03 | Hot water in a pipe not rated for it | Critical |
 | P-SUP-04 | No isolation valve for a bathroom or kitchen | Warning |
 | P-HTR-01 | Storage heater with no pressure-relief provision recorded | Critical |
-| P-DRN-01 | Slope outside the configured range, or uphill | Warning; Critical if uphill |
+| P-DRN-01 | Slope or velocity outside the configured range, or uphill | Warning; Critical if uphill |
 | P-DRN-02 | Pipe gets smaller downstream | Critical |
 | P-DRN-03 | Fall does not fit the slab depth | Critical |
 | P-DRN-04 | Trap or vent missing | Warning |

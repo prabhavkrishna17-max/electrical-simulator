@@ -1,12 +1,13 @@
 # 10. Standards register
 
-Checked on 28 December 2026 using web search. **No standard was read directly.** BIS sites were not reachable from the environment used to write this. Links across these documents come from search summaries; the pages themselves were not opened, so confirm each one before relying on it. Everything here is a starting list for someone with the official texts.
+Checked on 28 December 2026. The texts marked **Read** came from the [Public.Resource.Org archive](https://law.resource.org/pub/in/bis/). Most are older editions, and none was read by a licensed engineer. Other links come from search summaries whose pages were not opened, so confirm each one before relying on it.
 
 ## Status meanings
 
 | Status | Meaning | May the engine use it? |
 |---|---|---|
 | Verified | A named reviewer read the clause in the current edition | Yes |
+| Read | The text was read while writing these documents, but the edition may not be current and no engineer has checked it | Only with a visible "to be verified" label |
 | Secondary | Reported by other sources | Only with a visible "to be verified" label |
 | Unconfirmed | Listed from general knowledge or conflicting sources | Not as a compliance limit |
 
@@ -27,8 +28,11 @@ Checked on 28 December 2026 using web search. **No standard was read directly.**
 |---|---|---|
 | IS 732:2019 | Wiring installations, cable selection, voltage drop | Secondary for edition; voltage-drop limits conflict between sources |
 | SP 30:2023, National Electrical Code of India | Overall residential guidance | [Secondary](https://www.studiomatrx.org/guides/residential-electrical-systems-guide-india) |
-| IS 3043 | Earthing | Unconfirmed edition |
-| IS 694:2010 | PVC insulated wire | Secondary |
+| IS 732:1989 | Previous edition: conduit capacity, saddle spacing | [Read](https://law.resource.org/pub/in/bis/S05/is.732.1989.pdf), superseded by 2019 |
+| IS 3043:1987 | Earthing; 30 mA RCD for socket circuits without earthing | [Read in part](https://law.resource.org/pub/in/bis/S05/is.3043.1987.pdf); check for a newer edition |
+| IS 3961 Part 5:1968 | Current ratings, ambient and grouping factors | [Read](https://law.resource.org/pub/in/bis/S05/is.3961.5.1968.pdf); check whether still current |
+| IS 8130:1984 | Conductor resistance | [Read](https://law.resource.org/pub/in/bis/S05/is.8130.1984.pdf); a newer edition may exist |
+| IS 694:2010 | PVC insulated wire. Contains no current ratings | [Read](https://law.resource.org/pub/in/bis/S05/is.694.2010.pdf) |
 | IS/IEC 60898 | MCBs | Unconfirmed edition |
 | IS 12640 | RCCBs and RCBOs | Unconfirmed edition |
 | IS 9537 | Conduits | Unconfirmed edition |
@@ -40,9 +44,9 @@ Checked on 28 December 2026 using web search. **No standard was read directly.**
 |---|---|---|
 | **SP 7:2026** | Building code, including water supply and drainage | [Secondary](https://www.agileregulatory.com/latest-updates/bis-update-2026-national-building-code-2016-replaced-by-sp-7-2026): reported to replace SP 7:2016 on 30 April 2026 |
 | SP 7:2016 (NBC 2016) | Previous edition | Reported withdrawn. Do not use for new parameters |
-| IS 2065:1983 | Water supply in buildings | [Secondary](https://www.bis.gov.in/wp-content/uploads/2022/05/IS-in-Important-Govt-Dept_compressed.pdf), listed by BIS in 2022 |
-| IS 1742:1983 | Building drainage | Secondary, listed by BIS in 2022 |
-| IS 1172 | Water supply and sanitation needs | Unconfirmed edition |
+| IS 2065:1983 | Water supply in buildings | [Searched](https://law.resource.org/pub/in/bis/S03/is.2065.1983.pdf): no fixture-unit table or velocity limit found. [Listed by BIS in 2022](https://www.bis.gov.in/wp-content/uploads/2022/05/IS-in-Important-Govt-Dept_compressed.pdf) |
+| IS 1742:1983 | Building drainage: slopes and velocities | [Read in part](https://law.resource.org/pub/in/bis/S03/is.1742.1983.pdf); listed by BIS in 2022 |
+| IS 1172:1993 | Water supply and sanitation needs | [Read in part](https://law.resource.org/pub/in/bis/S03/is.1172.1993.pdf); confirm still current |
 | IS 15778:2007 | CPVC hot and cold water pipe | [Secondary](https://www.bis.gov.in/product-manual-archive/?lang=en) |
 | IS 4985 | uPVC potable water pipe | Unconfirmed edition |
 | IS 13592:2013 | uPVC soil and waste pipe | Secondary |
