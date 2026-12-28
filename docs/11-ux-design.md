@@ -23,9 +23,9 @@ The canvas gets most of the space. Side panels collapse. The bottom bar is one l
 
 On phones, show the plan, cost, warnings and report, with light edits. Do not squeeze the full drafting tool into a small screen. Tablets get the editor with one panel at a time. Electricians on site use phones, so the read-only view must load quickly on a slow connection.
 
-## Homeowner and professional modes
+## Homeowner, professional and learning modes
 
-Both modes use the same design and engine. Only the detail changes.
+All modes use the same design and engine. Only the detail changes. The table compares the first two; [learning mode](16-audiences-and-learning.md) adds explanations and simulation on top. The user picks a mode at sign-up and can switch at any time.
 
 | Homeowner | Professional adds |
 |---|---|
@@ -34,7 +34,7 @@ Both modes use the same design and engine. Only the detail changes.
 | "Water pressure in the top shower may be low" | Head, flow, friction loss |
 | Total cost and main categories | Line-by-line BOQ, packs, rates, sources |
 
-Critical warnings always appear in both modes.
+Critical warnings always appear in every mode.
 
 ## First five minutes
 

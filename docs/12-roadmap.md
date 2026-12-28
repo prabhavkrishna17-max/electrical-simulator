@@ -51,6 +51,12 @@ Fixtures, cold, hot and drain networks, tanks, sump and pump, pipe sizing, fitti
 
 **Done when:** a plumbing professional has reviewed the formulas and one full house, and SP 7:2026 values are verified.
 
+## Learning track (M, alongside Phases 2 to 4)
+
+Guided lessons built on the sample house, a switch and fault simulator, and "explain this number" text for each formula. It starts after Phase 2 because it reuses the electrical engine. Factory wiring appears here first, as lessons only.
+
+**Done when:** a student can wire a two-way switch, cause an overload and an earth fault, and see which device trips and why; and a working electrician has approved each lesson.
+
 ## Phase 5: Complete cost (L)
 
 Labour methods, GST modes, transport, contingency, brand comparison, more cities, version comparison.
@@ -69,6 +75,12 @@ Generate 3D from the same design document; heights already exist from Phase 0. S
 
 Professional accounts, branded quotations, supplier pricing, contractor connections. Begin only when users return without being prompted.
 
+## Phase 9: Factory design and estimating (XL, separate decision)
+
+Three-phase motor circuits, starters, panels, cable trays and armoured cable. This needs an industrial electrical engineer as reviewer and its own standards research. See [the scope](16-audiences-and-learning.md).
+
+**Do not start until** the residential engine is reviewed and in use.
+
 ## Dependencies
 
 ```mermaid
@@ -82,6 +94,8 @@ flowchart LR
   P5 --> P6["6 Validation"]
   P1 --> P7["7 3D"]
   P5 --> P8["8 Commercial"]
+  P2 --> LT["Learning track"]
+  P6 --> P9["9 Factory design"]
 ```
 
 Phases 2 and 4 can run in parallel with two developers. With one, finish electrical first.
@@ -90,7 +104,8 @@ Phases 2 and 4 can run in parallel with two developers. With one, finish electri
 
 | Task | Needed by |
 |---|---|
-| Find electricians and houses with real consumption figures | Phase 0 gate |
+| Get the [field review sheet](17-field-review-sheet.md) answered by the founder's uncle and his son | Phase 0 gate |
+| Find one more electrician, and houses with real consumption figures | Phase 0 gate |
 | Buy or access IS 732, SP 30, IS 3043 and SP 7:2026 | Phase 2 |
 | Agree terms with an electrical engineer reviewer | Phase 2 |
 | Collect prices from 3–5 shops in the pilot city | Phase 3 |

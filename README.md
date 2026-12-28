@@ -1,6 +1,6 @@
 # GharSim
 
-Plan a home's electrical wiring and plumbing on a drawing, then see how much material it needs and what it will cost. Built for Indian homes.
+Plan a home's electrical wiring and plumbing on a drawing, then see how much material it needs and what it will cost. Built for Indian homes, for homeowners, electrical engineers and workers, and students learning how wiring works.
 
 **Status: planning.** This repository contains the product and engineering design. There is no application code yet.
 
@@ -22,6 +22,7 @@ Plan a home's electrical wiring and plumbing on a drawing, then see how much mat
 - [Original brief](docs/00-original-brief.md)
 - [Product vision](docs/01-product-vision.md)
 - [Brief review](docs/02-brief-review.md)
+- [Audiences, learning and factory wiring](docs/16-audiences-and-learning.md)
 - [User experience](docs/11-ux-design.md)
 - [Idea bank](docs/14-idea-bank.md)
 
@@ -44,6 +45,7 @@ Plan a home's electrical wiring and plumbing on a drawing, then see how much mat
 **Delivery**
 
 - [Implementation plan](docs/12-roadmap.md)
+- [Field review sheet](docs/17-field-review-sheet.md)
 - [Risks and open questions](docs/13-risks-and-open-questions.md)
 
 ## The brief's ten pre-coding steps

@@ -48,3 +48,16 @@ All entries are **proposed** until the founder accepts them. Do not rewrite an a
 **Choice:** as described in [geometry to quantities](05-geometry-to-quantity.md), with a setting for the alternative.
 **Why:** joints stay accessible.
 **Status:** needs confirmation from working electricians, because it changes wire quantity directly.
+
+## D9. One app with three modes
+
+**Choice:** homeowner, professional and learning modes over one design and one engine.
+**Why:** the founder wants a multipurpose app. The three groups need the same correct answers at different levels of detail.
+**Rejected:** separate apps, which would duplicate the engine and split the effort.
+**Status:** audience set by the founder; the mode structure is proposed.
+
+## D10. Factory wiring starts as lessons
+
+**Choice:** teach factory wiring with fixed, reviewed examples. Leave design and estimating to Phase 9.
+**Why:** students get value early. Real factory design needs different equipment, standards and reviewers, and mistakes have greater consequences.
+**Cost now:** keep supply voltage, phases, cable types and protection types as data, so factory support can be added later without rewriting the engine.

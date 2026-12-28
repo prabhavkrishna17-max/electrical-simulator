@@ -1,6 +1,6 @@
 # GharSim: rules for contributors and coding agents
 
-GharSim plans and estimates residential electrical and plumbing work in India. The repository currently holds design documents only; there is no application code yet. Start with `README.md`, then `docs/12-roadmap.md`.
+GharSim plans and estimates residential electrical and plumbing work in India, for homeowners, trade professionals and students. Factory wiring is lesson content only until Phase 9. The repository currently holds design documents only; there is no application code yet. Start with `README.md`, then `docs/12-roadmap.md`.
 
 ## Rules that must not be broken
 
