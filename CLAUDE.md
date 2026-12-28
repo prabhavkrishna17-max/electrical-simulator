@@ -1,0 +1,21 @@
+# GharSim: rules for contributors and coding agents
+
+GharSim plans and estimates residential electrical and plumbing work in India. The repository currently holds design documents only; there is no application code yet. Start with `README.md`, then `docs/12-roadmap.md`.
+
+## Rules that must not be broken
+
+- Never invent an engineering value, a standard's clause or a price. If unsure, record it as unverified and say so.
+- Never hardcode prices, tax rates or engineering thresholds. They belong in catalogue or parameter data, with source and date.
+- Calculation code is pure Python: no database, network, clock or UI access.
+- Use decimals for quantities and money, and integer millimetres for geometry. Never apply `ceil` to a float.
+- Every result carries a trace: formula ID, inputs, parameters.
+- Apply wastage once. Round to packs once per product per project.
+- A missing price is missing, never zero. A check that could not run is never a pass.
+- Never describe a design as safe, certified or compliant.
+- Every formula needs a hand-worked test. `docs/15-worked-example.md` is the first golden test.
+
+## Working practice
+
+- When behaviour changes a documented formula or decision, update the document in the same change.
+- New or changed decisions go in `docs/decisions.md`.
+- `docs/00-original-brief.md` is a historical record. Do not edit it.

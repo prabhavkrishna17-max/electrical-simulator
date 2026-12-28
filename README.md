@@ -1,0 +1,62 @@
+# GharSim
+
+Plan a home's electrical wiring and plumbing on a drawing, then see how much material it needs and what it will cost. Built for Indian homes.
+
+**Status: planning.** This repository contains the product and engineering design. There is no application code yet.
+
+> GharSim produces preliminary planning estimates. It does not certify an installation. A licensed professional must verify every design.
+
+## Start here
+
+| If you want to know | Read |
+|---|---|
+| What we are building, and for whom | [Product vision](docs/01-product-vision.md) |
+| What was corrected or missing in the original idea | [Brief review](docs/02-brief-review.md) |
+| What to build first | [Implementation plan](docs/12-roadmap.md) |
+| What still needs a decision | [Risks and open questions](docs/13-risks-and-open-questions.md) |
+
+## All documents
+
+**Product**
+
+- [Original brief](docs/00-original-brief.md)
+- [Product vision](docs/01-product-vision.md)
+- [Brief review](docs/02-brief-review.md)
+- [User experience](docs/11-ux-design.md)
+- [Idea bank](docs/14-idea-bank.md)
+
+**Engineering**
+
+- [From drawing to quantities](docs/05-geometry-to-quantity.md)
+- [Electrical engine](docs/06-electrical-engine.md)
+- [Plumbing engine](docs/07-plumbing-engine.md)
+- [Cost engine](docs/08-cost-engine.md)
+- [Validation rules](docs/09-validation-rules.md)
+- [Standards register](docs/10-standards-register.md)
+- [Worked example](docs/15-worked-example.md)
+
+**Technical**
+
+- [Architecture](docs/03-architecture.md)
+- [Data model](docs/04-data-model.md) and [schema](docs/schema.sql)
+- [Decision log](docs/decisions.md)
+
+**Delivery**
+
+- [Implementation plan](docs/12-roadmap.md)
+- [Risks and open questions](docs/13-risks-and-open-questions.md)
+
+## The brief's ten pre-coding steps
+
+| Step (§15) | Where |
+|---|---|
+| 1. Understand the product | [Vision](docs/01-product-vision.md) |
+| 2. Missing engineering requirements | [Brief review](docs/02-brief-review.md) |
+| 3. Modular architecture | [Architecture](docs/03-architecture.md) |
+| 4. Database schema | [Data model](docs/04-data-model.md) |
+| 5. Calculation formulas | [Electrical](docs/06-electrical-engine.md), [plumbing](docs/07-plumbing-engine.md), [cost](docs/08-cost-engine.md) |
+| 6. Standards and applicability | [Standards register](docs/10-standards-register.md) |
+| 7. Geometry to quantities | [From drawing to quantities](docs/05-geometry-to-quantity.md) |
+| 8. Pricing and pack sizes | [Cost engine](docs/08-cost-engine.md) |
+| 9. Incremental plan | [Implementation plan](docs/12-roadmap.md) |
+| 10. Risks and dependencies | [Risks](docs/13-risks-and-open-questions.md) |

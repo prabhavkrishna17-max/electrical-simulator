@@ -1,0 +1,50 @@
+# Decision log
+
+All entries are **proposed** until the founder accepts them. Do not rewrite an accepted entry; add a new one that replaces it.
+
+## D1. One Python calculation library, run on the server
+
+**Choice:** engines live in a pure Python package behind FastAPI.
+**Why:** one implementation of every formula. It matches the brief's stack, has built-in decimal arithmetic and is easy for engineers to read.
+**Rejected:** a TypeScript engine in the browser gives instant and offline results but departs from the requested backend. Two implementations would drift apart.
+**Cost:** live results need a connection.
+**Revisit if:** compute feels slow, or offline use becomes essential. A dependency-free Python package can also be tried in the browser through Pyodide.
+
+## D2. Konva for the 2D editor
+
+**Choice:** `react-konva`, with our own geometry code. Confirm in the Phase 0 trial.
+**Why:** built for shape editing, dragging, layers and hit-testing, and works with React.
+**Rejected:** React Flow is for node diagrams, not measured geometry. Fabric.js is capable but less natural with React. Plain SVG is simplest but may slow down with many elements. PixiJS is fast but needs more editing tools built by hand.
+
+## D3. Designs as versioned documents
+
+**Choice:** one JSON document per design version; tables for catalogue, prices and estimates.
+**Why:** makes undo, copy, autosave and versioning simple. See [data model](04-data-model.md).
+**Rejected:** a table for every wall and wire.
+**Cost:** cross-project queries about design elements are harder. Links must be checked in code.
+
+## D4. Modular monolith
+
+**Choice:** one backend application with strict internal modules.
+**Why:** the modules share data and change together. Separate services would add network, deployment and consistency work for no present benefit.
+
+## D5. Integer millimetres and decimals
+
+**Choice:** geometry in whole millimetres; quantities and money in decimals.
+**Why:** exact comparison, reliable snapping and correct pack rounding.
+
+## D6. Engineering values are data with a source and status
+
+**Choice:** no threshold in code. Each has a source and verification status.
+**Why:** standards change, as the reported replacement of NBC 2016 shows. Users deserve to know what is assumed.
+
+## D7. Thin slice first
+
+**Choice:** drawing to BOQ for one room before breadth. See [roadmap](12-roadmap.md).
+**Why:** tests the riskiest assumption at the lowest cost.
+
+## D8. Loop neutral and earth at the switchboard by default
+
+**Choice:** as described in [geometry to quantities](05-geometry-to-quantity.md), with a setting for the alternative.
+**Why:** joints stay accessible.
+**Status:** needs confirmation from working electricians, because it changes wire quantity directly.

@@ -1,0 +1,94 @@
+# 7. Plumbing engine
+
+> Planning calculations. A plumbing professional must verify them. Values marked † are planning defaults or unverified against the current standard (SP 7:2026).
+
+## 7.1 Demand and storage
+
+**PLB-01 Daily demand:** `D = people × litres per person + other uses`
+
+Example: 5 × 135 = 675 L/day. The per-person figure is a visible choice (135, 150, 200 or custom), not a hidden constant.
+
+**PLB-02 Storage:** `V_total = D × (days between supplies + reserve days)`
+
+Example: water every 2 days with half a day in reserve: 675 × 2.5 = 1,688 L in total.
+
+**PLB-03 Split:** The user chooses how many days the overhead tank holds. The sump holds the rest, or the volume of one tanker if that is larger. Round up to sizes in the catalogue. Also show the full weight: water alone is 1 kg per litre, so a 1,000 L tank needs a structural check by an engineer.
+
+## 7.2 Pump
+
+- **PLB-10 Flow:** `Q = tank volume ÷ filling time`
+- **PLB-11 Head:** `H = vertical lift + pipe friction + fitting losses + outlet pressure`
+- **PLB-12 Input power:** `P = ρ × g × Q × H ÷ efficiency`
+
+Example: 1,000 L in 30 minutes is 0.556 L/s. With 17 m head and 40% overall efficiency †, input power is 232 W, about 0.31 hp. Choose a pump from the maker's curve at that flow and head, not from horsepower alone. The pump then becomes a load in the electrical engine.
+
+## 7.3 Pressure from an overhead tank
+
+**PLB-20:** `static head at fixture = lowest water level − fixture height − pipe losses`, and `1 m of head = 9.81 kPa`.
+
+Example, top-floor shower:
+
+| | |
+|---|---|
+| Ceiling height + slab | 3.00 + 0.15 m |
+| Tank outlet above slab | + 1.50 m |
+| Shower height | − 2.10 m |
+| **Head before losses** | **2.55 m = 25 kPa (0.25 bar)** |
+
+Many mixers and rain showers need more. Each catalogue fixture stores the maker's minimum pressure; the tool compares, then suggests a higher tank or a pressure pump.
+
+## 7.4 Supply pipe sizing
+
+1. Give each fixture a flow or fixture-unit value.
+2. Convert the total to probable simultaneous flow.
+3. Pick a size, then check velocity.
+4. Add pressure loss along the worst path.
+5. Check the pressure left at every fixture.
+
+**PLB-30 Velocity:** `v = 4Q ÷ (π × d²)`
+
+**PLB-31 Friction (Hazen–Williams):** `h = 10.67 × L × Q^1.852 ÷ (C^1.852 × d^4.8704)`
+
+Units: metres and m³/s. `C = 150` † for smooth plastic pipe. The formula is for cold water at normal velocities.
+
+**PLB-32 Fittings:** equivalent length per fitting, from maker or standard tables.
+
+`d` is the **true internal diameter** from the catalogue. At 0.2 L/s over 10 m:
+
+| True bore | Velocity | Friction loss |
+|---|---|---|
+| 12.5 mm | 1.63 m/s | 2.61 m |
+| 18.2 mm | 0.77 m/s | 0.42 m |
+| 23.6 mm | 0.46 m/s | 0.12 m |
+
+With only 2.55 m available, the smallest pipe would use up all the pressure. The bores here are only examples.
+
+**Open decision, simultaneous demand:** the fixture-unit (Hunter) method is widely used, but the Indian table and curve must be taken from SP 7:2026. Until then, use fixture flows entered by the user and an explicit simultaneity choice. Do not copy a foreign table silently.
+
+## 7.5 Drainage
+
+Drainage works by gravity and has its own rules. It shares no code path with pressure pipe sizing.
+
+- **PLB-40 Fall:** `fall = length × slope`
+- **PLB-41 Invert:** `invert at end = invert at start − fall`; the pipe must stay inside the available depth at every point
+- **PLB-42 Capacity (Manning):** `v = (1/n) × R^(2/3) × S^(1/2)`, where `R = d/4` when full or half full
+
+For a 100 mm bore with n = 0.011 †:
+
+| Slope | Fall over 3 m | Full-flow velocity |
+|---|---|---|
+| 1 in 40 | 75 mm | 1.23 m/s |
+| 1 in 57 | 53 mm | 1.03 m/s |
+| 1 in 100 | 30 mm | 0.78 m/s |
+
+Acceptable slope ranges by size, the self-cleansing velocity and fixture-unit limits must come from SP 7:2026. No limits were confirmed in the research for this document.
+
+**Checks on every drain:** size never shrinks downstream; a toilet connects only to a soil pipe; every fixture has a trap; long branches have a vent; changes of direction and stack bases have access; the network reaches a sewer, septic tank or inspection chamber; the fall fits the sunken slab.
+
+## 7.6 Hot water
+
+Hot and cold are separate networks. The pipe product must be rated for hot water at working temperature and pressure; ordinary uPVC cold-water pipe must be rejected. Heating time: `t = m × 4186 × ΔT ÷ (P × efficiency)` in seconds.
+
+## 7.7 Suggested sequence for a user
+
+Place fixtures → set water source and supply frequency → place tank and sump → route cold → route hot → route drains → fix warnings. This follows how decisions depend on each other.
