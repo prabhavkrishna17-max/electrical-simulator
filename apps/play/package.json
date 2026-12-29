@@ -8,13 +8,18 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "tsc --noEmit && vite build",
-    "e2e": "node tests/e2e.mjs"
+    "e2e": "node tests/e2e.mjs",
+    "bake": "rolldown tools/bake.ts --platform node --format esm --external sharp -o node_modules/.cache/bake.mjs && node node_modules/.cache/bake.mjs",
+    "photos": "node --use-env-proxy tools/photos.mjs"
   },
   "dependencies": {
     "three": "^0.188.0"
   },
   "devDependencies": {
     "@types/three": "^0.188.0",
+    "rolldown": "^1.6.0",
+    "sharp": "^0.35.6",
+    "three-mesh-bvh": "^0.10.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vite-plugin-singlefile": "^2.3.4",

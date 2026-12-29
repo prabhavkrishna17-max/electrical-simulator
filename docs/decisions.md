@@ -88,3 +88,11 @@ All entries are **proposed** until the founder accepts them. Do not rewrite an a
 **Choice:** no typing, no account, one action per screen, language chosen first in its own script, every instruction read aloud, and pictures or colour with every word.
 **Why:** many people in the trade are not comfortable with apps. This applies to Plan as well.
 **Status:** set by the founder. The Tamil and Hindi wording needs checking by native speakers in the trade.
+
+## D15. Realism comes from calculated light and photographed surfaces
+
+**Choice:** the room's light is worked out ahead of time by following light paths off the walls, floor and furniture, then stored. While playing, four stored lights (window, two lamps, work light) are mixed, so a bulb lights the whole room according to its real voltage. Brick, plaster, floor tiles, wood and cloth use photographs from [Poly Haven](https://polyhaven.com) (CC0, free for any use). Parts are modelled in code.
+**Why:** the founder asked for the most realistic result possible. Calculating light on the phone would look worse and run slower.
+**Cost:** the game file grows from about 0.7 MB to about 3 MB. The furniture cannot move without running `npm run bake` again (a few minutes).
+**Slow phones:** the game draws fewer pixels when it stutters. Not yet tested on a real low-cost phone.
+**Still simplified:** wires lie bare in the wall and are drawn thicker, so players can follow them. Real concealed wiring runs in conduit.

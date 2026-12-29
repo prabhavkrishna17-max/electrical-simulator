@@ -141,7 +141,7 @@ function tapDevice(id: string) {
 function tapTerminal(id: string) {
   unlock();
   if (testing) {
-    const v = volts(run(lv!.devices, s), id), live = v >= P.testerGlowVoltage; play('tap');
+    const v = volts(run(lv!.devices, s), id), live = v >= P.testerGlowVoltage; play('tap'); world.probe(id, live);
     return say(`${terminalName(id)}: ${t(live ? 'isLive' : 'isDead')} ${Math.round(v)} ${t('volts')}`, live ? 'bad' : 'good');
   }
   if (hand === id) return dropWire();

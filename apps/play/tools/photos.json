@@ -1,0 +1,7 @@
+{
+  "plaster": { "asset": "painted_plaster_wall", "size": 1024, "tint": [170, 170, 170] },
+  "brick": { "asset": "large_red_bricks", "size": 1024, "tint": [150, 80, 55] },
+  "floor": { "asset": "terracotta_floor_tiles", "size": 1024, "tint": [150, 80, 60] },
+  "wood": { "asset": "wood_table_worn", "size": 768, "tint": [120, 75, 45] },
+  "cloth": { "asset": "rough_linen", "size": 512, "tint": [180, 180, 180] }
+}
