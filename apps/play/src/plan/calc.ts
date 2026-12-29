@@ -24,16 +24,23 @@ export interface Result {
 interface Py { FS: { mkdirTree(p: string): void; writeFile(p: string, s: string): void }; runPython(code: string): (request: string) => string }
 
 let ready: Promise<(request: string) => string> | null = null;
-/** Our own copy when the host has one, otherwise the public copy of the same version. */
-async function home(): Promise<string> {
+/** Our own copy when the host has one, then the public copies of the same version. */
+async function* homes() {
   const own = new URL('./py/', location.href).href;
-  try { if (location.protocol !== 'file:' && /javascript/.test((await fetch(own + 'pyodide.mjs', { method: 'HEAD' })).headers.get('content-type') ?? '')) return own; } catch { /* use the public copy */ }
-  return `https://cdn.jsdelivr.net/npm/pyodide@${version}/`;
+  try { if (location.protocol !== 'file:' && /javascript/.test((await fetch(own + 'pyodide.mjs', { method: 'HEAD' })).headers.get('content-type') ?? '')) yield own; } catch { /* no copy here */ }
+  yield `https://cdn.jsdelivr.net/pyodide/v${version}/full/`; yield `https://cdn.jsdelivr.net/npm/pyodide@${version}/`;
+}
+async function python(): Promise<Py> {
+  let why: unknown;
+  for await (const at of homes()) try {
+    const { loadPyodide } = await import(/* @vite-ignore */ at + 'pyodide.mjs') as { loadPyodide(o: { indexURL: string }): Promise<Py> };
+    return await loadPyodide({ indexURL: at });
+  } catch (e) { why = e; }
+  throw why;
 }
 export function load() {
   ready ??= (async () => {
-    const at = await home(), { loadPyodide } = await import(/* @vite-ignore */ at + 'pyodide.mjs') as { loadPyodide(o: { indexURL: string }): Promise<Py> };
-    const py = await loadPyodide({ indexURL: at }); py.FS.mkdirTree('/lib/gharsim_core');
+    const py = await python(); py.FS.mkdirTree('/lib/gharsim_core');
     for (const [path, code] of Object.entries(SOURCES)) py.FS.writeFile(`/lib/gharsim_core/${path.split('/').pop()}`, code);
     return py.runPython("import sys; sys.path.insert(0, '/lib')\nfrom gharsim_core import compute_json\ncompute_json");
   })();
