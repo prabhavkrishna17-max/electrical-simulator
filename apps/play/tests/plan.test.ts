@@ -1,0 +1,39 @@
+import { describe, expect, it } from 'vitest';
+import sample from '../../../data/samples/2bhk.json';
+import { addItem, addRoom, bounds, empty, fillRoom, item, moveItem, moveRoom, remove, room, rooms, sizeRoom, sizeText, stepSize, type Design } from '../src/plan/doc';
+
+const house = sample as unknown as Design;
+const whole = (d: Design) => [...rooms(d).flatMap((r) => [r.x, r.y, r.w, r.d]), ...d.components.flatMap((c) => [c.x, c.y])].every(Number.isInteger);
+const inside = (d: Design) => d.components.every((c) => { const r = room(d, c.room)!; return c.x >= r.x && c.x <= r.x + r.w && c.y >= r.y && c.y <= r.y + r.d; });
+
+describe('drawing the house', () => {
+  it('never changes the drawing it was given, so undo is exact', () => { const was = JSON.stringify(house); moveRoom(house, 'bed1', 99, 99); fillRoom(house, 'bed1'); remove(house, 'hall'); expect(JSON.stringify(house)).toBe(was); });
+  it('a room snaps to its neighbour and takes its fittings along', () => {
+    let { d } = addRoom(empty(), 'hall'); d = fillRoom(d, 'hall_1'); const b = addRoom(d, 'bedroom'); d = fillRoom(b.d, b.id);
+    const before = item(d, 'fan_2')!, moved = moveRoom(d, b.id, 4510, 130);
+    expect(room(moved, b.id)).toMatchObject({ x: 4500, y: 0 }); expect(item(moved, 'fan_2')!.x - before.x).toBe(room(moved, b.id)!.x - room(d, b.id)!.x);
+    expect(inside(moved) && whole(moved)).toBe(true);
+  });
+  it('making a room bigger keeps the things on its far wall on that wall', () => {
+    const d = sizeRoom(fillRoom(addRoom(empty(), 'bedroom').d, 'bedroom_1'), 'bedroom_1', 5000, 3600);
+    expect(item(d, 'ac_1')!.x).toBe(5000); expect(inside(sizeRoom(d, 'bedroom_1', 1000, 1000))).toBe(true);
+  });
+  it('sockets go to the wall, lights stay on the ceiling', () => {
+    expect(item(addItem(house, 'socket6', 300, 2000)!.d, 'socket6_1')).toMatchObject({ x: 0, y: 2000, room: 'hall' });
+    expect(item(addItem(house, 'light', 1020, 2010)!.d, 'light_1')).toMatchObject({ x: 1000, y: 2000 });
+  });
+  it('a new point is switched from its own room, and finds another board when that one goes', () => {
+    const { d, id } = addItem(house, 'light', 5000, 1000)!; expect(item(d, id)!.board).toBe('sb_bed1');
+    const gone = remove(d, 'sb_bed1'); expect(item(gone, id)!.board).toBeTruthy(); expect(item(gone, id)!.board).not.toBe('sb_bed1');
+  });
+  it('there is only ever one main board', () => expect(addItem(house, 'db', 100, 100)!.d.components.filter((c) => c.type === 'db')).toHaveLength(1));
+  it('a filled bathroom has no switchboard or main board inside', () => {
+    const d = fillRoom(addRoom(fillRoom(addRoom(empty(), 'bedroom').d, 'bedroom_1'), 'bath').d, 'bath_1');
+    expect(d.components.filter((c) => c.room === 'bath_1').map((c) => c.type).sort()).toEqual(['exhaust', 'geyser', 'light']); expect(item(d, 'light_2')!.board).toBe('switchboard_1');
+  });
+  it('dragging far outside keeps the item in the nearest room', () => expect(inside(moveItem(house, 'sb_hall', -9000, 90000))).toBe(true));
+  it('reads sizes in feet: 3600 mm is 11 ft 10 in, one step up is 12 ft 0 in = 3658 mm', () => {
+    expect(sizeText(3600, true)).toBe('11′ 10″'); expect(stepSize(3600, 1, true)).toBe(3658); expect(stepSize(3658, 1, true)).toBe(3810); expect(stepSize(3505, 1, true)).toBe(3658); expect(stepSize(3658, -1, true)).toBe(3505); expect(sizeText(3658, true)).toBe('12′ 0″'); expect(sizeText(3600, false)).toBe('3.6 m');
+  });
+  it('knows the outside size', () => expect(bounds(house)).toEqual({ x: 0, y: 0, w: 9900, d: 8400 }));
+});

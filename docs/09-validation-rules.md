@@ -40,6 +40,20 @@ Users may acknowledge a critical issue with a reason; it stays in the report. Th
 | E-CND-01 | Conduit fill over the limit | Warning |
 | E-LOC-01 | Socket or switch within the configured distance of a shower, bath or sink | Critical |
 
+Added by the engine, not yet reviewed:
+
+| ID | Triggers when | Level |
+|---|---|---|
+| PLAN-RCD-01 | Total current is above every listed RCCB | Warning |
+| PLAN-RCD-02 | One RCCB protects the whole house | Information |
+| PLAN-DB-01 | Board needs more ways than any listed box | Warning |
+| PLAN-ACC-01 | Item draws more than its socket or switch rating | Critical |
+| PLAN-ROOM-01 | Room has no light | Warning |
+| PLAN-GEO-01, 02 | Rooms overlap; item outside its room | Warning |
+| PLAN-GEO-03 | Point is switched from another floor | Information |
+
+`E-LOC-01` only checks whether an item is inside a bathroom, because no sourced distance is on record. `E-EAR-01` cannot run yet, so earthing is reported as not checked.
+
 ## Plumbing rules
 
 | ID | Triggers when | Level |

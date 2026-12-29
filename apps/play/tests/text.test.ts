@@ -1,10 +1,11 @@
 import { expect, it } from 'vitest';
 import { LEVELS } from '../src/game/levels';
+import { PLAN_WORDS } from '../src/plan/words';
 import { WORDS } from '../src/ui/text';
 
-const slots = (s: string) => (s.match(/\{\w\}/g) ?? []).sort().join();
+const slots = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join();
 it('every language has every message with the same blanks and list length', () => {
-  for (const [lang, w] of Object.entries(WORDS)) for (const [k, v] of Object.entries(WORDS.en)) {
+  for (const all of [WORDS, PLAN_WORDS]) for (const [lang, w] of Object.entries(all)) for (const [k, v] of Object.entries(all.en)) {
     const x = (w as Record<string, string>)[k];
     expect(x, `${lang}.${k}`).toBeTruthy();
     expect(slots(x), `${lang}.${k}`).toBe(slots(v));

@@ -1,0 +1,68 @@
+{
+ "schemaVersion": 1,
+ "supply": {"voltage": 230, "phases": 1},
+ "floors": [
+  {
+   "id": "g",
+   "name": "Ground floor",
+   "ceilingMm": 3000,
+   "rooms": [
+    {"id": "hall", "use": "hall", "name": "Hall", "x": 0, "y": 0, "w": 4500, "d": 5400},
+    {"id": "kitchen", "use": "kitchen", "name": "Kitchen", "x": 0, "y": 5400, "w": 4500, "d": 3000},
+    {"id": "bed1", "use": "bedroom", "name": "Bedroom 1", "x": 4500, "y": 0, "w": 3600, "d": 3600},
+    {"id": "bath1", "use": "bath", "name": "Bathroom 1", "x": 8100, "y": 0, "w": 1800, "d": 2400},
+    {"id": "balcony", "use": "other", "name": "Balcony", "x": 8100, "y": 2400, "w": 1800, "d": 1200},
+    {"id": "passage", "use": "passage", "name": "Passage", "x": 4500, "y": 3600, "w": 5400, "d": 1200},
+    {"id": "bed2", "use": "bedroom", "name": "Bedroom 2", "x": 4500, "y": 4800, "w": 3600, "d": 3600},
+    {"id": "bath2", "use": "bath", "name": "Bathroom 2", "x": 8100, "y": 4800, "w": 1800, "d": 2400}
+   ]
+  }
+ ],
+ "components": [
+  {"id": "db", "type": "db", "floor": "g", "room": "passage", "x": 6700, "y": 3600},
+  {"id": "sb_hall", "type": "switchboard", "floor": "g", "room": "hall", "x": 1500, "y": 0},
+  {"id": "sb_kitchen", "type": "switchboard", "floor": "g", "room": "kitchen", "x": 3500, "y": 5400},
+  {"id": "sb_bed1", "type": "switchboard", "floor": "g", "room": "bed1", "x": 5800, "y": 3600},
+  {"id": "sb_bed2", "type": "switchboard", "floor": "g", "room": "bed2", "x": 5800, "y": 4800},
+  {"id": "sb_pass_a", "type": "switchboard", "floor": "g", "room": "passage", "x": 5000, "y": 3600},
+  {"id": "sb_pass_b", "type": "switchboard", "floor": "g", "room": "passage", "x": 9900, "y": 4200},
+  {"id": "light_hall_1", "type": "light", "floor": "g", "room": "hall", "x": 1100, "y": 2700, "board": "sb_hall"},
+  {"id": "light_hall_2", "type": "light", "floor": "g", "room": "hall", "x": 3400, "y": 2700, "board": "sb_hall"},
+  {"id": "light_hall_3", "type": "light", "floor": "g", "room": "hall", "x": 2250, "y": 5000, "board": "sb_hall"},
+  {"id": "fan_hall_1", "type": "fan", "floor": "g", "room": "hall", "x": 2250, "y": 1500, "board": "sb_hall"},
+  {"id": "fan_hall_2", "type": "fan", "floor": "g", "room": "hall", "x": 2250, "y": 3900, "board": "sb_hall"},
+  {"id": "light_kitchen_1", "type": "light", "floor": "g", "room": "kitchen", "x": 1100, "y": 6900, "board": "sb_kitchen"},
+  {"id": "light_kitchen_2", "type": "light", "floor": "g", "room": "kitchen", "x": 3300, "y": 6900, "board": "sb_kitchen"},
+  {"id": "exhaust_kitchen", "type": "exhaust", "floor": "g", "room": "kitchen", "x": 1100, "y": 8400, "board": "sb_kitchen"},
+  {"id": "light_bed1_1", "type": "light", "floor": "g", "room": "bed1", "x": 5200, "y": 1800, "board": "sb_bed1"},
+  {"id": "light_bed1_2", "type": "light", "floor": "g", "room": "bed1", "x": 7400, "y": 1800, "board": "sb_bed1"},
+  {"id": "fan_bed1", "type": "fan", "floor": "g", "room": "bed1", "x": 6300, "y": 1800, "board": "sb_bed1"},
+  {"id": "light_bath1", "type": "light", "floor": "g", "room": "bath1", "x": 9000, "y": 1200, "board": "sb_bed1"},
+  {"id": "exhaust_bath1", "type": "exhaust", "floor": "g", "room": "bath1", "x": 9900, "y": 1200, "board": "sb_bed1"},
+  {"id": "light_balcony", "type": "light", "floor": "g", "room": "balcony", "x": 9000, "y": 3000, "board": "sb_bed1"},
+  {"id": "light_passage_1", "type": "light", "floor": "g", "room": "passage", "x": 5900, "y": 4200, "board": "sb_pass_a"},
+  {"id": "light_passage_2", "type": "light", "floor": "g", "room": "passage", "x": 8400, "y": 4200, "board": "sb_pass_a"},
+  {"id": "light_bed2_1", "type": "light", "floor": "g", "room": "bed2", "x": 5200, "y": 6600, "board": "sb_bed2"},
+  {"id": "light_bed2_2", "type": "light", "floor": "g", "room": "bed2", "x": 7400, "y": 6600, "board": "sb_bed2"},
+  {"id": "fan_bed2", "type": "fan", "floor": "g", "room": "bed2", "x": 6300, "y": 6600, "board": "sb_bed2"},
+  {"id": "light_bath2", "type": "light", "floor": "g", "room": "bath2", "x": 9000, "y": 6000, "board": "sb_bed2"},
+  {"id": "exhaust_bath2", "type": "exhaust", "floor": "g", "room": "bath2", "x": 9900, "y": 6000, "board": "sb_bed2"},
+  {"id": "tv_hall", "type": "tv", "floor": "g", "room": "hall", "x": 4500, "y": 1800},
+  {"id": "socket_hall", "type": "socket6", "floor": "g", "room": "hall", "x": 0, "y": 2700},
+  {"id": "iron_hall", "type": "socket16", "floor": "g", "room": "hall", "x": 0, "y": 4500},
+  {"id": "socket_kitchen", "type": "socket6", "floor": "g", "room": "kitchen", "x": 2400, "y": 8400},
+  {"id": "fridge", "type": "fridge", "floor": "g", "room": "kitchen", "x": 4500, "y": 7800},
+  {"id": "microwave", "type": "microwave", "floor": "g", "room": "kitchen", "x": 0, "y": 6300},
+  {"id": "induction", "type": "induction", "floor": "g", "room": "kitchen", "x": 0, "y": 7500},
+  {"id": "socket_bed1", "type": "socket6", "floor": "g", "room": "bed1", "x": 4500, "y": 900},
+  {"id": "ac_bed1", "type": "ac", "floor": "g", "room": "bed1", "x": 6300, "y": 0},
+  {"id": "geyser_bath1", "type": "geyser", "floor": "g", "room": "bath1", "x": 9000, "y": 0},
+  {"id": "washing_machine", "type": "washing_machine", "floor": "g", "room": "balcony", "x": 9900, "y": 3000},
+  {"id": "socket_bed2", "type": "socket6", "floor": "g", "room": "bed2", "x": 4500, "y": 7500},
+  {"id": "ac_bed2", "type": "ac", "floor": "g", "room": "bed2", "x": 6300, "y": 8400},
+  {"id": "geyser_bath2", "type": "geyser", "floor": "g", "room": "bath2", "x": 9000, "y": 7200}
+ ],
+ "twoWay": [
+  {"point": "light_passage_1", "boardA": "sb_pass_a", "boardB": "sb_pass_b"}
+ ]
+}

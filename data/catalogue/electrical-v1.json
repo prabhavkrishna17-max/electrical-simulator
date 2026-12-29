@@ -1,0 +1,180 @@
+{
+ "id": "electrical",
+ "version": "1",
+ "note": "Contains no prices: prices are entered by the user.",
+ "specs": {
+  "wire.cu.fr.1_5.red": {"category": "wire", "name": "1.5 sq mm copper FR PVC wire, red", "unit": "m", "packSize": "90", "sizeMm2": "1.5", "colour": "red", "group": "phase", "outerDiameterMm": null, "source": "Sizes: docs/06-electrical-engine.md 6.4. 90 m coil: docs/15-worked-example.md", "verification": "planning_default"},
+  "wire.cu.fr.1_5.black": {"category": "wire", "name": "1.5 sq mm copper FR PVC wire, black", "unit": "m", "packSize": "90", "sizeMm2": "1.5", "colour": "black", "group": "neutral", "outerDiameterMm": null, "source": "Sizes: docs/06-electrical-engine.md 6.4. 90 m coil: docs/15-worked-example.md", "verification": "planning_default"},
+  "wire.cu.fr.1_5.green": {"category": "wire", "name": "1.5 sq mm copper FR PVC wire, green", "unit": "m", "packSize": "90", "sizeMm2": "1.5", "colour": "green", "group": "earth", "outerDiameterMm": null, "source": "Sizes: docs/06-electrical-engine.md 6.4. 90 m coil: docs/15-worked-example.md", "verification": "planning_default"},
+  "wire.cu.fr.2_5.red": {"category": "wire", "name": "2.5 sq mm copper FR PVC wire, red", "unit": "m", "packSize": "90", "sizeMm2": "2.5", "colour": "red", "group": "phase", "outerDiameterMm": null, "source": "Sizes: docs/06-electrical-engine.md 6.4. 90 m coil: docs/15-worked-example.md", "verification": "planning_default"},
+  "wire.cu.fr.2_5.black": {"category": "wire", "name": "2.5 sq mm copper FR PVC wire, black", "unit": "m", "packSize": "90", "sizeMm2": "2.5", "colour": "black", "group": "neutral", "outerDiameterMm": null, "source": "Sizes: docs/06-electrical-engine.md 6.4. 90 m coil: docs/15-worked-example.md", "verification": "planning_default"},
+  "wire.cu.fr.2_5.green": {"category": "wire", "name": "2.5 sq mm copper FR PVC wire, green", "unit": "m", "packSize": "90", "sizeMm2": "2.5", "colour": "green", "group": "earth", "outerDiameterMm": null, "source": "Sizes: docs/06-electrical-engine.md 6.4. 90 m coil: docs/15-worked-example.md", "verification": "planning_default"},
+  "wire.cu.fr.4.red": {"category": "wire", "name": "4 sq mm copper FR PVC wire, red", "unit": "m", "packSize": "90", "sizeMm2": "4", "colour": "red", "group": "phase", "outerDiameterMm": null, "source": "Sizes: docs/06-electrical-engine.md 6.4. 90 m coil: docs/15-worked-example.md", "verification": "planning_default"},
+  "wire.cu.fr.4.black": {"category": "wire", "name": "4 sq mm copper FR PVC wire, black", "unit": "m", "packSize": "90", "sizeMm2": "4", "colour": "black", "group": "neutral", "outerDiameterMm": null, "source": "Sizes: docs/06-electrical-engine.md 6.4. 90 m coil: docs/15-worked-example.md", "verification": "planning_default"},
+  "wire.cu.fr.4.green": {"category": "wire", "name": "4 sq mm copper FR PVC wire, green", "unit": "m", "packSize": "90", "sizeMm2": "4", "colour": "green", "group": "earth", "outerDiameterMm": null, "source": "Sizes: docs/06-electrical-engine.md 6.4. 90 m coil: docs/15-worked-example.md", "verification": "planning_default"},
+  "wire.cu.fr.6.red": {"category": "wire", "name": "6 sq mm copper FR PVC wire, red", "unit": "m", "packSize": "90", "sizeMm2": "6", "colour": "red", "group": "phase", "outerDiameterMm": null, "source": "Sizes: docs/06-electrical-engine.md 6.4. 90 m coil: docs/15-worked-example.md", "verification": "planning_default"},
+  "wire.cu.fr.6.black": {"category": "wire", "name": "6 sq mm copper FR PVC wire, black", "unit": "m", "packSize": "90", "sizeMm2": "6", "colour": "black", "group": "neutral", "outerDiameterMm": null, "source": "Sizes: docs/06-electrical-engine.md 6.4. 90 m coil: docs/15-worked-example.md", "verification": "planning_default"},
+  "wire.cu.fr.6.green": {"category": "wire", "name": "6 sq mm copper FR PVC wire, green", "unit": "m", "packSize": "90", "sizeMm2": "6", "colour": "green", "group": "earth", "outerDiameterMm": null, "source": "Sizes: docs/06-electrical-engine.md 6.4. 90 m coil: docs/15-worked-example.md", "verification": "planning_default"},
+  "wire.cu.fr.10.red": {"category": "wire", "name": "10 sq mm copper FR PVC wire, red", "unit": "m", "packSize": "90", "sizeMm2": "10", "colour": "red", "group": "phase", "outerDiameterMm": null, "source": "Sizes: docs/06-electrical-engine.md 6.4. 90 m coil: docs/15-worked-example.md", "verification": "planning_default"},
+  "wire.cu.fr.10.black": {"category": "wire", "name": "10 sq mm copper FR PVC wire, black", "unit": "m", "packSize": "90", "sizeMm2": "10", "colour": "black", "group": "neutral", "outerDiameterMm": null, "source": "Sizes: docs/06-electrical-engine.md 6.4. 90 m coil: docs/15-worked-example.md", "verification": "planning_default"},
+  "wire.cu.fr.10.green": {"category": "wire", "name": "10 sq mm copper FR PVC wire, green", "unit": "m", "packSize": "90", "sizeMm2": "10", "colour": "green", "group": "earth", "outerDiameterMm": null, "source": "Sizes: docs/06-electrical-engine.md 6.4. 90 m coil: docs/15-worked-example.md", "verification": "planning_default"},
+  "conduit.pvc.20": {"category": "conduit", "name": "20 mm rigid PVC conduit", "unit": "m", "packSize": "3", "sizeMm": 20, "innerDiameterMm": null, "source": "Sizes: IS 732:1989 Table 7. 3 m length: docs/15-worked-example.md", "verification": "planning_default"},
+  "coupler.pvc.20": {"category": "coupler", "name": "20 mm conduit coupler", "unit": "piece", "packSize": "1", "sizeMm": 20, "source": "Matches the conduit size", "verification": "planning_default"},
+  "conduit.pvc.25": {"category": "conduit", "name": "25 mm rigid PVC conduit", "unit": "m", "packSize": "3", "sizeMm": 25, "innerDiameterMm": null, "source": "Sizes: IS 732:1989 Table 7. 3 m length: docs/15-worked-example.md", "verification": "planning_default"},
+  "coupler.pvc.25": {"category": "coupler", "name": "25 mm conduit coupler", "unit": "piece", "packSize": "1", "sizeMm": 25, "source": "Matches the conduit size", "verification": "planning_default"},
+  "conduit.pvc.32": {"category": "conduit", "name": "32 mm rigid PVC conduit", "unit": "m", "packSize": "3", "sizeMm": 32, "innerDiameterMm": null, "source": "Sizes: IS 732:1989 Table 7. 3 m length: docs/15-worked-example.md", "verification": "planning_default"},
+  "coupler.pvc.32": {"category": "coupler", "name": "32 mm conduit coupler", "unit": "piece", "packSize": "1", "sizeMm": 32, "source": "Matches the conduit size", "verification": "planning_default"},
+  "mcb.1p.6": {"category": "mcb", "name": "6 A single-pole MCB (curve and breaking capacity to be confirmed)", "unit": "piece", "packSize": "1", "ratingA": 6, "ways": 1, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "mcb.1p.10": {"category": "mcb", "name": "10 A single-pole MCB (curve and breaking capacity to be confirmed)", "unit": "piece", "packSize": "1", "ratingA": 10, "ways": 1, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "mcb.1p.16": {"category": "mcb", "name": "16 A single-pole MCB (curve and breaking capacity to be confirmed)", "unit": "piece", "packSize": "1", "ratingA": 16, "ways": 1, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "mcb.1p.20": {"category": "mcb", "name": "20 A single-pole MCB (curve and breaking capacity to be confirmed)", "unit": "piece", "packSize": "1", "ratingA": 20, "ways": 1, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "mcb.1p.25": {"category": "mcb", "name": "25 A single-pole MCB (curve and breaking capacity to be confirmed)", "unit": "piece", "packSize": "1", "ratingA": 25, "ways": 1, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "mcb.1p.32": {"category": "mcb", "name": "32 A single-pole MCB (curve and breaking capacity to be confirmed)", "unit": "piece", "packSize": "1", "ratingA": 32, "ways": 1, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "mcb.1p.40": {"category": "mcb", "name": "40 A single-pole MCB (curve and breaking capacity to be confirmed)", "unit": "piece", "packSize": "1", "ratingA": 40, "ways": 1, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "mcb.1p.50": {"category": "mcb", "name": "50 A single-pole MCB (curve and breaking capacity to be confirmed)", "unit": "piece", "packSize": "1", "ratingA": 50, "ways": 1, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "mcb.1p.63": {"category": "mcb", "name": "63 A single-pole MCB (curve and breaking capacity to be confirmed)", "unit": "piece", "packSize": "1", "ratingA": 63, "ways": 1, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "rccb.2p.30ma.25": {"category": "rccb", "name": "25 A two-pole RCCB, 30 mA", "unit": "piece", "packSize": "1", "ratingA": 25, "sensitivityMa": 30, "ways": 2, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "rccb.2p.30ma.40": {"category": "rccb", "name": "40 A two-pole RCCB, 30 mA", "unit": "piece", "packSize": "1", "ratingA": 40, "sensitivityMa": 30, "ways": 2, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "rccb.2p.30ma.63": {"category": "rccb", "name": "63 A two-pole RCCB, 30 mA", "unit": "piece", "packSize": "1", "ratingA": 63, "sensitivityMa": 30, "ways": 2, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "rccb.2p.30ma.80": {"category": "rccb", "name": "80 A two-pole RCCB, 30 mA", "unit": "piece", "packSize": "1", "ratingA": 80, "sensitivityMa": 30, "ways": 2, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "rccb.2p.30ma.100": {"category": "rccb", "name": "100 A two-pole RCCB, 30 mA", "unit": "piece", "packSize": "1", "ratingA": 100, "sensitivityMa": 30, "ways": 2, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "db.4way": {"category": "db", "name": "Distribution board, 4 ways", "unit": "piece", "packSize": "1", "ways": 4, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "db.6way": {"category": "db", "name": "Distribution board, 6 ways", "unit": "piece", "packSize": "1", "ways": 6, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "db.8way": {"category": "db", "name": "Distribution board, 8 ways", "unit": "piece", "packSize": "1", "ways": 8, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "db.12way": {"category": "db", "name": "Distribution board, 12 ways", "unit": "piece", "packSize": "1", "ways": 12, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "db.16way": {"category": "db", "name": "Distribution board, 16 ways", "unit": "piece", "packSize": "1", "ways": 16, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "db.24way": {"category": "db", "name": "Distribution board, 24 ways", "unit": "piece", "packSize": "1", "ways": 24, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "db.36way": {"category": "db", "name": "Distribution board, 36 ways", "unit": "piece", "packSize": "1", "ways": 36, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "switch.6a.1way": {"category": "switch", "name": "6 A one-way switch", "unit": "piece", "packSize": "1", "modules": 1, "ratingA": 6, "source": "Planning default: module widths differ between brands. Confirm with the chosen range", "verification": "planning_default"},
+  "switch.6a.2way": {"category": "switch", "name": "6 A two-way switch", "unit": "piece", "packSize": "1", "modules": 1, "ratingA": 6, "source": "Planning default: module widths differ between brands. Confirm with the chosen range", "verification": "planning_default"},
+  "switch.16a": {"category": "switch", "name": "16 A switch", "unit": "piece", "packSize": "1", "modules": 1, "ratingA": 16, "source": "Planning default: module widths differ between brands. Confirm with the chosen range", "verification": "planning_default"},
+  "socket.6a": {"category": "socket", "name": "6 A socket", "unit": "piece", "packSize": "1", "modules": 2, "ratingA": 6, "source": "Planning default: module widths differ between brands. Confirm with the chosen range", "verification": "planning_default"},
+  "socket.16a": {"category": "socket", "name": "16 A socket", "unit": "piece", "packSize": "1", "modules": 2, "ratingA": 16, "source": "Planning default: module widths differ between brands. Confirm with the chosen range", "verification": "planning_default"},
+  "regulator.fan": {"category": "regulator", "name": "Fan regulator", "unit": "piece", "packSize": "1", "modules": 2, "source": "Planning default: module widths differ between brands. Confirm with the chosen range. One per fan", "verification": "planning_default"},
+  "box.modular.1m": {"category": "box", "name": "Switch box, 1 module", "unit": "piece", "packSize": "1", "modules": 1, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "plate.modular.1m": {"category": "plate", "name": "Switch plate with frame, 1 module", "unit": "piece", "packSize": "1", "modules": 1, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "box.modular.2m": {"category": "box", "name": "Switch box, 2 module", "unit": "piece", "packSize": "1", "modules": 2, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "plate.modular.2m": {"category": "plate", "name": "Switch plate with frame, 2 module", "unit": "piece", "packSize": "1", "modules": 2, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "box.modular.3m": {"category": "box", "name": "Switch box, 3 module", "unit": "piece", "packSize": "1", "modules": 3, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "plate.modular.3m": {"category": "plate", "name": "Switch plate with frame, 3 module", "unit": "piece", "packSize": "1", "modules": 3, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "box.modular.4m": {"category": "box", "name": "Switch box, 4 module", "unit": "piece", "packSize": "1", "modules": 4, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "plate.modular.4m": {"category": "plate", "name": "Switch plate with frame, 4 module", "unit": "piece", "packSize": "1", "modules": 4, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "box.modular.6m": {"category": "box", "name": "Switch box, 6 module", "unit": "piece", "packSize": "1", "modules": 6, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "plate.modular.6m": {"category": "plate", "name": "Switch plate with frame, 6 module", "unit": "piece", "packSize": "1", "modules": 6, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "box.modular.8m": {"category": "box", "name": "Switch box, 8 module", "unit": "piece", "packSize": "1", "modules": 8, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "plate.modular.8m": {"category": "plate", "name": "Switch plate with frame, 8 module", "unit": "piece", "packSize": "1", "modules": 8, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "box.modular.12m": {"category": "box", "name": "Switch box, 12 module", "unit": "piece", "packSize": "1", "modules": 12, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "plate.modular.12m": {"category": "plate", "name": "Switch plate with frame, 12 module", "unit": "piece", "packSize": "1", "modules": 12, "source": "Planning default: size commonly sold in India. Confirm with the shop", "verification": "planning_default"},
+  "box.junction": {"category": "junction_box", "name": "Conduit junction or ceiling box", "unit": "piece", "packSize": "1", "source": "docs/05-geometry-to-quantity.md 5.4: one per junction node and per ceiling point", "verification": "planning_default"}
+ },
+ "accessories": {
+  "light": {
+   "atBoard": [
+    "switch.6a.1way"
+   ],
+   "atPoint": []
+  },
+  "exhaust": {
+   "atBoard": [
+    "switch.6a.1way"
+   ],
+   "atPoint": []
+  },
+  "fan": {
+   "atBoard": [
+    "switch.6a.1way",
+    "regulator.fan"
+   ],
+   "atPoint": []
+  },
+  "tv": {
+   "atBoard": [
+    "switch.6a.1way"
+   ],
+   "atPoint": [
+    "socket.6a"
+   ]
+  },
+  "socket6": {
+   "atBoard": [
+    "switch.6a.1way"
+   ],
+   "atPoint": [
+    "socket.6a"
+   ]
+  },
+  "socket16": {
+   "atBoard": [
+    "switch.16a"
+   ],
+   "atPoint": [
+    "socket.16a"
+   ]
+  },
+  "ac": {
+   "atBoard": [
+    "switch.16a"
+   ],
+   "atPoint": [
+    "socket.16a"
+   ]
+  },
+  "geyser": {
+   "atBoard": [
+    "switch.16a"
+   ],
+   "atPoint": [
+    "socket.16a"
+   ]
+  },
+  "fridge": {
+   "atBoard": [
+    "switch.16a"
+   ],
+   "atPoint": [
+    "socket.16a"
+   ]
+  },
+  "washing_machine": {
+   "atBoard": [
+    "switch.16a"
+   ],
+   "atPoint": [
+    "socket.16a"
+   ]
+  },
+  "microwave": {
+   "atBoard": [
+    "switch.16a"
+   ],
+   "atPoint": [
+    "socket.16a"
+   ]
+  },
+  "oven": {
+   "atBoard": [
+    "switch.16a"
+   ],
+   "atPoint": [
+    "socket.16a"
+   ]
+  },
+  "induction": {
+   "atBoard": [
+    "switch.16a"
+   ],
+   "atPoint": [
+    "socket.16a"
+   ]
+  },
+  "pump": {
+   "atBoard": [
+    "switch.16a"
+   ],
+   "atPoint": [
+    "socket.16a"
+   ]
+  }
+ },
+ "colours": {"phase": "red", "neutral": "black", "earth": "green"}
+}

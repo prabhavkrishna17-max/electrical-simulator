@@ -1,0 +1,120 @@
+{
+ "id": "electrical",
+ "version": "1",
+ "checkedOn": "2026-12-28",
+ "note": "No value has been verified by a licensed engineer. See docs/10-standards-register.md.",
+ "parameters": {
+  "load.watts.light": {"value": "12", "unit": "W", "source": "Project brief load table (docs/00-original-brief.md)", "verification": "planning_default"},
+  "load.watts.fan": {"value": "75", "unit": "W", "source": "Project brief load table (docs/00-original-brief.md)", "verification": "planning_default"},
+  "load.watts.ac": {"value": "1500", "unit": "W", "source": "Project brief load table (docs/00-original-brief.md); tonnage is not input power, use the nameplate", "verification": "planning_default"},
+  "load.watts.geyser": {"value": "2000", "unit": "W", "source": "Project brief load table (docs/00-original-brief.md)", "verification": "planning_default"},
+  "load.watts.fridge": {"value": "250", "unit": "W", "source": "Project brief load table (docs/00-original-brief.md)", "verification": "planning_default"},
+  "load.watts.socket6": {"value": "100", "unit": "W", "source": "Project brief load table (docs/00-original-brief.md): general sockets, assumed", "verification": "planning_default"},
+  "load.watts.tv": {"value": "100", "unit": "W", "source": "Treated as a general socket: Project brief load table (docs/00-original-brief.md)", "verification": "planning_default"},
+  "load.watts.exhaust": {"value": "40", "unit": "W", "source": "Planning default chosen for this tool, no published source. Replace with the nameplate value", "verification": "planning_default"},
+  "load.watts.socket16": {"value": "1500", "unit": "W", "source": "Half of the 3,000 W, two-outlet circuit limit in docs/06-electrical-engine.md 6.3", "verification": "planning_default"},
+  "load.watts.washing_machine": {"value": "2000", "unit": "W", "source": "Planning default chosen for this tool, no published source. Replace with the nameplate value", "verification": "planning_default"},
+  "load.watts.microwave": {"value": "1200", "unit": "W", "source": "Planning default chosen for this tool, no published source. Replace with the nameplate value", "verification": "planning_default"},
+  "load.watts.oven": {"value": "2000", "unit": "W", "source": "Planning default chosen for this tool, no published source. Replace with the nameplate value", "verification": "planning_default"},
+  "load.watts.induction": {"value": "2000", "unit": "W", "source": "Planning default chosen for this tool, no published source. Replace with the nameplate value", "verification": "planning_default"},
+  "load.watts.pump": {"value": "750", "unit": "W", "source": "Planning default chosen for this tool, no published source. Replace with the nameplate value", "verification": "planning_default"},
+  "load.power_factor.default": {"value": "0.9", "unit": "ratio", "source": "Used in the examples of docs/06-electrical-engine.md 6.4 and docs/15-worked-example.md step 6", "verification": "planning_default"},
+  "load.power_factor.geyser": {"value": "1.0", "unit": "ratio", "source": "Resistance heating element treated as unity power factor. Planning default", "verification": "planning_default"},
+  "load.power_factor.oven": {"value": "1.0", "unit": "ratio", "source": "Resistance heating element treated as unity power factor. Planning default", "verification": "planning_default"},
+  "load.demand_factor.default": {"value": "1.0", "unit": "ratio", "source": "docs/06-electrical-engine.md 6.1: no sourced Indian residential table, so 1.0", "verification": "planning_default"},
+  "mounting.height.db": {"value": 1800, "unit": "mm", "source": "docs/15-worked-example.md", "verification": "planning_default"},
+  "mounting.height.switchboard": {"value": 1200, "unit": "mm", "source": "docs/15-worked-example.md", "verification": "planning_default"},
+  "mounting.height.light": {"value": "ceiling", "unit": "mm", "source": "docs/15-worked-example.md: ceiling points at the ceiling route height", "verification": "planning_default"},
+  "mounting.height.fan": {"value": "ceiling", "unit": "mm", "source": "docs/15-worked-example.md: ceiling points at the ceiling route height", "verification": "planning_default"},
+  "mounting.height.exhaust": {"value": 2100, "unit": "mm", "source": "Planning default chosen for this tool, no published source. Edit to the real height", "verification": "planning_default"},
+  "mounting.height.tv": {"value": 1200, "unit": "mm", "source": "Planning default chosen for this tool, no published source. Edit to the real height", "verification": "planning_default"},
+  "mounting.height.socket6": {"value": 300, "unit": "mm", "source": "Planning default chosen for this tool, no published source. Edit to the real height", "verification": "planning_default"},
+  "mounting.height.socket16": {"value": 300, "unit": "mm", "source": "Planning default chosen for this tool, no published source. Edit to the real height", "verification": "planning_default"},
+  "mounting.height.ac": {"value": 2200, "unit": "mm", "source": "Planning default chosen for this tool, no published source. Edit to the real height", "verification": "planning_default"},
+  "mounting.height.geyser": {"value": 1800, "unit": "mm", "source": "Planning default chosen for this tool, no published source. Edit to the real height", "verification": "planning_default"},
+  "mounting.height.fridge": {"value": 300, "unit": "mm", "source": "Planning default chosen for this tool, no published source. Edit to the real height", "verification": "planning_default"},
+  "mounting.height.washing_machine": {"value": 1200, "unit": "mm", "source": "Planning default chosen for this tool, no published source. Edit to the real height", "verification": "planning_default"},
+  "mounting.height.microwave": {"value": 1200, "unit": "mm", "source": "Planning default chosen for this tool, no published source. Edit to the real height", "verification": "planning_default"},
+  "mounting.height.oven": {"value": 600, "unit": "mm", "source": "Planning default chosen for this tool, no published source. Edit to the real height", "verification": "planning_default"},
+  "mounting.height.induction": {"value": 1200, "unit": "mm", "source": "Planning default chosen for this tool, no published source. Edit to the real height", "verification": "planning_default"},
+  "mounting.height.pump": {"value": 1200, "unit": "mm", "source": "Planning default chosen for this tool, no published source. Edit to the real height", "verification": "planning_default"},
+  "floor.slab_mm": {"value": 150, "unit": "mm", "source": "Example value in docs/04-data-model.md. Used only for the riser between floors", "verification": "planning_default"},
+  "circuit.lighting.max_points": {"value": "10", "unit": "points", "source": "docs/06-electrical-engine.md 6.3. Secondary: https://www.studiomatrx.org/guides/home-electrical-planning-guide-india; other sources say no fixed number", "verification": "secondary_source"},
+  "circuit.lighting.max_watts": {"value": "800", "unit": "W", "source": "docs/06-electrical-engine.md 6.3. Secondary: https://www.studiomatrx.org/guides/home-electrical-planning-guide-india", "verification": "secondary_source"},
+  "circuit.power.max_outlets": {"value": "2", "unit": "outlets", "source": "docs/06-electrical-engine.md 6.3. Secondary sources, not named there", "verification": "secondary_source"},
+  "circuit.power.max_watts": {"value": "3000", "unit": "W", "source": "docs/06-electrical-engine.md 6.3. Secondary sources, not named there", "verification": "secondary_source"},
+  "circuit.dedicated_types": {
+   "value": [
+    "ac",
+    "geyser",
+    "induction",
+    "pump"
+   ],
+   "unit": "types",
+   "source": "docs/06-electrical-engine.md 6.3. Planning default",
+   "verification": "planning_default"
+  },
+  "breaker.minimum.lighting": {"value": "6", "unit": "A", "source": "Planning default: the smallest MCB in the catalogue", "verification": "planning_default"},
+  "breaker.minimum.power": {"value": "16", "unit": "A", "source": "Planning default: breaker not smaller than the 16 A socket it feeds, so the socket is usable", "verification": "planning_default"},
+  "breaker.minimum.dedicated": {"value": "16", "unit": "A", "source": "Planning default, as the 16 A breaker of the AC example in docs/06-electrical-engine.md 6.4", "verification": "planning_default"},
+  "cable.capacity.is3961": {
+   "value": {"1.5": "13", "2.5": "18", "4": "24", "6": "31", "10": "42"},
+   "unit": "A",
+   "source": "IS 3961-5:1968 (two single-core cables, 40 degC ambient, coarse protection), read for docs/06-electrical-engine.md 6.4. Check whether still current",
+   "verification": "text_read"
+  },
+  "cable.capacity.makers": {
+   "value": {"1.5": "14", "2.5": "19", "4": "26", "6": "31"},
+   "unit": "A",
+   "source": "Makers' data (REX, APAR, Cybele), lowest value listed in docs/06-electrical-engine.md 6.4. None found for 10 sq mm",
+   "verification": "secondary_source"
+  },
+  "cable.ambient_c": {"value": "45", "unit": "degC", "source": "Ambient assumed in the example of docs/06-electrical-engine.md 6.4. Edit for the site", "verification": "planning_default"},
+  "cable.table_ambient_c": {"value": "40", "unit": "degC", "source": "IS 3961-5:1968 (two single-core cables, 40 degC ambient, coarse protection), read for docs/06-electrical-engine.md 6.4. Check whether still current", "verification": "text_read"},
+  "cable.conductor_max_c": {"value": "70", "unit": "degC", "source": "IS 3961-5:1968 (two single-core cables, 40 degC ambient, coarse protection), read for docs/06-electrical-engine.md 6.4. Check whether still current", "verification": "text_read"},
+  "cable.ambient_factor": {
+   "value": {"45": "0.91"},
+   "unit": "ratio",
+   "source": "IS 3961-5:1968 Table 8, read for docs/06-electrical-engine.md. ELEC-11 is used at other temperatures",
+   "verification": "text_read"
+  },
+  "cable.grouping_factor": {
+   "value": {"1": "1.0", "2": "0.80"},
+   "unit": "ratio by circuits in one conduit",
+   "source": "IS 3961-5:1968 Table 8, read for docs/06-electrical-engine.md. The docs give no value for three or more circuits",
+   "verification": "text_read"
+  },
+  "cable.insulation_factor": {"value": "1.0", "unit": "ratio", "source": "Planning default: conduit is not surrounded by thermal insulation", "verification": "planning_default"},
+  "cable.resistance_20c": {
+   "value": {"1.5": "12.1", "2.5": "7.41", "4": "4.61", "6": "3.08", "10": "1.83"},
+   "unit": "ohm/km",
+   "source": "IS 8130:1984, plain copper, solid or stranded, read for docs/06-electrical-engine.md. Flexible (class 5) wire is higher",
+   "verification": "text_read"
+  },
+  "cable.temperature_coefficient": {"value": "0.00393", "unit": "per degC", "source": "docs/06-electrical-engine.md ELEC-12", "verification": "planning_default"},
+  "cable.short_circuit_k": {"value": "115", "unit": "A s^0.5/mm2", "source": "docs/06-electrical-engine.md ELEC-13, copper with PVC insulation", "verification": "planning_default"},
+  "voltage_drop.max_percent.lighting": {"value": "3", "unit": "%", "source": "IEC 60364 recommendation as reported in docs/06-electrical-engine.md 6.4. Sources disagree on IS 732:2019", "verification": "secondary_source"},
+  "voltage_drop.max_percent.other": {"value": "5", "unit": "%", "source": "IEC 60364 recommendation as reported in docs/06-electrical-engine.md 6.4. Sources disagree on IS 732:2019", "verification": "secondary_source"},
+  "protection.rcd_max_ma": {"value": "30", "unit": "mA", "source": "CEA safety regulations 2023, wording present in the official text (docs/06-electrical-engine.md 6.5)", "verification": "secondary_source"},
+  "protection.touch_voltage_v": {"value": "50", "unit": "V", "source": "docs/06-electrical-engine.md ELEC-14", "verification": "planning_default"},
+  "conduit.max_wires": {
+   "value": {
+    "1.5": {"16": 4, "20": 6, "25": 10, "32": 14},
+    "2.5": {"16": 3, "20": 5, "25": 10, "32": 14},
+    "4": {"16": 2, "20": 3, "25": 6, "32": 10},
+    "6": {"20": 2, "25": 5, "32": 9}
+   },
+   "unit": "wires",
+   "source": "IS 732:1989 Table 7, read for docs/06-electrical-engine.md 6.6. Superseded; check the 2019 edition",
+   "verification": "text_read"
+  },
+  "conduit.max_fill_percent": {"value": "40", "unit": "%", "source": "docs/06-electrical-engine.md 6.6, unconfirmed", "verification": "planning_default"},
+  "conduit.max_circuits": {"value": "2", "unit": "circuits", "source": "Planning default: the docs give grouping factors only up to two circuits. Circuits share a conduit only when no wire has to grow", "verification": "planning_default"},
+  "db.spare_ratio": {"value": "0.20", "unit": "ratio", "source": "docs/06-electrical-engine.md 6.7", "verification": "planning_default"},
+  "quantity.wire_tail_m": {"value": "0.15", "unit": "m per end", "source": "Test input of docs/15-worked-example.md, not a recommendation there. To be confirmed by the field review (docs/17)", "verification": "planning_default"},
+  "quantity.wire_wastage": {"value": "0.10", "unit": "ratio", "source": "Test input of docs/15-worked-example.md, not a recommendation there. To be confirmed by the field review (docs/17)", "verification": "planning_default"},
+  "quantity.conduit_wastage": {"value": "0.05", "unit": "ratio", "source": "Test input of docs/15-worked-example.md, not a recommendation there. To be confirmed by the field review (docs/17)", "verification": "planning_default"},
+  "price.max_age_days": {"value": "90", "unit": "days", "source": "docs/08-cost-engine.md 8.2", "verification": "planning_default"},
+  "price.max_age_days.wire": {"value": "30", "unit": "days", "source": "docs/08-cost-engine.md 8.2", "verification": "planning_default"}
+ }
+}

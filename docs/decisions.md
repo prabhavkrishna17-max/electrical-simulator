@@ -104,3 +104,36 @@ All entries are **proposed** until the founder accepts them. Do not rewrite an a
 **Sources:** 70 degC continuous limit from IS 694:2010; 160 degC short-circuit limit from IS 1554 (Part 1):1988, text read. A [UL report](https://www.mikeholt.com/htmlnews/afci/ULreportonterminals.pdf) describes loose joints that glow with only a few amps.
 **Assumptions to check:** joint resistance, heating per watt, warm-up time and flicker are game assumptions, marked `planning_default` in `parameters.json`.
 **For everyone:** short taps add up, so nobody has to be able to hold. With reduced motion on, there is no flicker.
+
+## D17. Controls look like the fittings they stand for
+
+**Choice:** one visual idea for the whole app. Languages are a three-rocker switch plate, the job list is a distribution board fed by a busbar, the main switch is a breaker lever, and warnings are the enamel danger board. All other words are plain lettering. Colours come from the room: teal wall, red oxide, white plastic, phase red, lamp light. The typeface is Anek, drawn for Tamil, Devanagari and Latin together.
+**Why:** the first design used identical rounded cards, stars and numbered circles, which the founder rightly called generic. People in the trade already know how a switch and a breaker work.
+**Rules:** no stacks of equal rounded cards, no numbered badges, no decoration without a job. Drawing symbols are the same on the plan and on the buttons, so no legend is needed.
+**Tool:** Anthropic's `frontend-design` skill is saved in `.claude/skills/`.
+
+## D18. Service calls are generated, then proved
+
+**Choice:** a fault is placed in a healthy circuit. The solver then decides what the customer would notice, and that picks the complaint. A call is offered only if following the hints repairs it. Call numbers are repeatable.
+**Why:** complaints written by hand could disagree with the circuit. Tests check 200 calls.
+**Scoring:** one mark for the repair, one for changing only the bad part, so finding the fault beats rewiring everything.
+
+## D19. The Python library runs on the phone, through Pyodide
+
+**Choice:** no server yet. The page loads the same `packages/core` that the tests check. This takes up the option left open in D1.
+**Why:** one implementation, no accounts, no hosting cost, and house plans never leave the phone.
+**Cost:** about 6 MB on first use. Drawing works while it loads; quantities do not appear until it is ready.
+**Revisit if:** the download is too heavy on real phones, or plans must be shared between devices. FastAPI and PostgreSQL remain the design for that.
+
+## D20. The first planner uses SVG and rectangular rooms
+
+**Choice:** SVG instead of Konva (D2), and rooms as rectangles instead of shared walls (D3's document in `docs/04-data-model.md`).
+**Why:** a home has about a hundred items, which SVG handles, and a rectangle can be drawn with one thumb and no typing.
+**Cost:** no L-shaped rooms, doors or windows yet. Routes may cross doors, and nothing warns about it.
+**Revisit when:** plans are traced from images, or have several hundred items.
+
+## D21. One pipe holds at most two circuits
+
+**Choice:** the engine draws parallel pipes from the board. Two circuits share one only where neither wire has to grow and the wires fit.
+**Why:** the grouping factors on record stop at two circuits, and one shared pipe would carry 33 wires at the board in the sample house.
+**Status:** needs confirmation from working electricians, because it raises the pipe quantity.

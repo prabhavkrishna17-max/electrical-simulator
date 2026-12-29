@@ -1,5 +1,7 @@
 # 11. User experience
 
+> **Built so far:** the phone-first planner in `apps/play/src/plan`, described in [D17, D19 and D20](decisions.md). It has three views: plan, material, checks. It does not yet have the desktop workspace, modes, tracing or reports below.
+
 ## Workspace
 
 ```text

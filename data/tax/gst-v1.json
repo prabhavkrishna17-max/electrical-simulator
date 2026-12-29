@@ -1,0 +1,11 @@
+{
+  "id": "gst", "version": "1", "asOf": "2026-12",
+  "note": "Starting values offered when a user enters a price. The user can change the rate for each price. Not checked by an accountant.",
+  "rates": {
+    "wire": { "rate": "0.18", "hsn": "8544", "source": "docs/08-cost-engine.md 8.5: several secondary sources", "verification": "secondary_source" },
+    "switchgear": { "rate": "0.18", "hsn": "8536", "source": "docs/08-cost-engine.md 8.5: several secondary sources", "verification": "secondary_source" },
+    "pvc": { "rate": "0.18", "hsn": "3917", "source": "docs/08-cost-engine.md 8.5: one secondary source", "verification": "secondary_source" },
+    "other": { "rate": "0.18", "hsn": null, "source": "No source found for boxes, plates and boards. Same rate assumed as for switches. Check the shop bill", "verification": "planning_default" }
+  },
+  "categories": { "wire": "wire", "mcb": "switchgear", "rccb": "switchgear", "switch": "switchgear", "socket": "switchgear", "conduit": "pvc", "coupler": "pvc" }
+}

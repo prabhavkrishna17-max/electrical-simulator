@@ -43,7 +43,7 @@ Failure should be quick, funny and useful. A wrong connection gives a spark, a "
 | 6. The workshop | Three phases, balance loads, start a motor, star-delta, emergency stop | Factory basics |
 | Later: Water world | Tank height, weak shower, blocked drain | Plumbing |
 
-Stars reward finishing the job, doing it without a trip, and using little wire. A job is not finished until the wiring is also safe by that level's checks. The first three jobs use no formulas or technical words.
+Marks reward finishing the job, doing it without a trip, and using little wire. A job is not finished until the wiring is also safe by that level's checks. The first three jobs use no formulas or technical words.
 
 ### Example job: "The kitchen keeps tripping"
 

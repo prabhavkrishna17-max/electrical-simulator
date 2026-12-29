@@ -1,15 +1,19 @@
 // Plays the built game through its real buttons. Run: npm run build && npm run e2e
 // Needs Playwright with Chromium. Screenshots go to $SHOTS if set.
 import { createRequire } from 'node:module';
-import { pathToFileURL } from 'node:url';
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 const { chromium } = createRequire(import.meta.url)('playwright');
 
 const shots = process.env.SHOTS, only = process.argv[2];
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY, bypass: 'localhost' } } : {}) });
-const url = pathToFileURL(new URL('../dist/index.html', import.meta.url).pathname).href;
+const dist = new URL('../dist/', import.meta.url), TYPES = { html: 'text/html', mjs: 'text/javascript', wasm: 'application/wasm', json: 'application/json', zip: 'application/zip' };
+const server = createServer(async (q, r) => { const f = new URL(q.url, 'http://x').pathname.slice(1) || 'index.html'; try { const b = await readFile(new URL(f, dist)); r.writeHead(200, { 'content-type': TYPES[f.split('.').pop()] ?? 'text/plain' }); r.end(q.method === 'HEAD' ? '' : b); } catch { r.writeHead(404); r.end(); } });
+await new Promise((ok) => server.listen(0, ok));
+const url = `http://localhost:${server.address().port}/`;
 
-async function open(name, lang, view = { width: 390, height: 844 }) {
+async function open(name, lang, view = { width: 390, height: 844 }, stop = false) {
   const ctx = await browser.newContext({ viewport: view, hasTouch: true, ignoreHTTPSErrors: true, reducedMotion: process.env.MOTION ? 'no-preference' : 'reduce' });
   const page = await ctx.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -33,7 +37,7 @@ async function open(name, lang, view = { width: 390, height: 844 }) {
     },
     power: () => page.click('#power'),
   };
-  await g.shot('1-language'); await page.click(`[data-l="${lang}"]`); await g.shot('2-safety'); await g.card(); await g.shot('3-home'); await page.click('#play'); await g.shot('3-jobs');
+  await g.shot('1-language'); await page.click(`[data-l="${lang}"]`); await g.shot('2-safety'); await g.card(); await g.shot('3-home'); if (stop) return g; await page.click('#play'); await g.shot('3-jobs');
   return g;
 }
 const win = async (g) => { await g.page.waitForSelector('.got', { timeout: 20000 }); };
@@ -81,6 +85,31 @@ const tests = {
     await g.tap('.spot[data-id="socket1"]'); await g.shot('scorched'); await g.tap('.spot[data-id="socket1.L"]'); assert.match(await g.page.textContent('.card'), /loose/); await g.card(); await g.tighten();
     await g.power(); await win(g); return g;
   },
+  async planHouse() {
+    const g = await open('plan', 'ta', undefined, true), p = g.page, T = { timeout: 60000 };
+    await g.tap('#plan'); await g.shot('start'); await g.tap('[data-s="sample"]'); await p.waitForSelector('.wires:not(.old) path', { ...T, state: 'attached' }); await g.shot('sheet');
+    const wire = async () => { await g.tap('[data-tab="list"]'); await p.waitForSelector('[data-line="wire.cu.fr.1_5.red"]', T); const n = await p.textContent('[data-line="wire.cu.fr.1_5.red"] span'); return n; };
+    assert.match(await wire(), /3/); await g.shot('list');
+    // Prices: typed by the user, GST taken out or added by the engine. 1180 with GST = 1000 + 180, three coils = 3540.
+    await g.tap('[data-price="wire.cu.fr.1_5.red"]'); await p.fill('#amount', '1180'); await g.shot('price'); await p.click('.veil button >> nth=0');
+    await p.waitForFunction(() => /3,540/.test(document.querySelector('.sum b').textContent), null, T); assert.match(await p.textContent('.sum em'), /30/);
+    await g.tap('[data-line="wire.cu.fr.1_5.red"]'); await g.shot('why'); await g.tap('[data-show]'); await p.waitForSelector('.wires .lit', { state: 'attached' }); await g.shot('lit');
+    await g.tap('[data-tab="checks"]'); await g.shot('checks'); await g.tap('[data-tab="draw"]');
+    // Move the hall light with a finger: the material must change.
+    const at = async (s) => { const b = await p.locator(s).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const drag = async (a, dx, dy) => { await p.mouse.move(...a); await p.mouse.down(); await p.mouse.move(a[0] + dx / 2, a[1] + dy / 2); await p.mouse.move(a[0] + dx, a[1] + dy); await p.mouse.up(); };
+    const metres = async () => { await wire(); if (!await p.locator('.line.open dd').count()) await g.tap('[data-line="wire.cu.fr.1_5.red"]'); const m = await p.textContent('.line.open dd'); await g.tap('[data-tab="draw"]'); return m; };
+    const before = await metres(); await drag(await at('.items .light .pad'), 30, 40); await p.waitForSelector('.wires:not(.old)', { ...T, state: 'attached' }); assert.notEqual(await metres(), before);
+    await g.tap('#undo'); await p.waitForSelector('.wires:not(.old)', { ...T, state: 'attached' }); assert.equal(await metres(), before);
+    // A new house from nothing, without typing.
+    await g.tap('#back'); await g.tap('[data-s="blank"]'); await g.shot('blank'); await g.tap('[data-add="hall"]'); await g.shot('room'); await g.tap('#fill'); await g.tap('[data-step="w,1"]'); await g.tap('#done');
+    await g.tap('[data-put="fan"]'); const r = await p.locator('.rooms rect').first().boundingBox(); await p.mouse.click(r.x + r.width * 0.25, r.y + r.height * 0.5); await g.tap('[data-put="fan"]');
+    assert.equal(await p.locator('.items .fan').count(), 2); await p.waitForSelector('.wires:not(.old) path', { ...T, state: 'attached' }); await g.shot('mine'); return g;
+  },
+  async planWide() {
+    const g = await open('wide', 'en', { width: 1180, height: 700 }, true), p = g.page; await g.tap('#plan'); await g.tap('[data-s="sample"]'); await g.tap('[data-tab="list"]');
+    await p.waitForSelector('[data-line]', { timeout: 60000 }); await g.shot('list'); await g.tap('[data-line="conduit.pvc.20"]'); await g.tap('[data-show]'); await g.shot('lit'); return g;
+  },
   async serviceCall() {
     const g = await open('call', 'ta'); await g.tap('#call'); await g.shot('ringing'); await g.tap('#answer'); await g.page.waitForSelector('#power');
     assert.match(await g.say(), /பல்பு/); await g.shot('complaint'); await g.tap('#power'); await g.tap('[data-w="s1"]'); await g.tap('#tester');
@@ -109,4 +138,4 @@ await Promise.all(Object.entries(tests).filter(([n]) => !only || n === only).map
   try { const g = await f(); assert.deepEqual(g.errors, []); console.log('ok  ', name); }
   catch (e) { failed++; console.log('FAIL', name, String(e.message).slice(0, 700)); }
 }));
-await browser.close(); process.exit(failed ? 1 : 0);
+await browser.close(); server.close(); process.exit(failed ? 1 : 0);

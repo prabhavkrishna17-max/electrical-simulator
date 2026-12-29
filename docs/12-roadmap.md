@@ -29,6 +29,8 @@ The numbered phases below are the Plan track. With one developer, do G1, then Ph
 
 ## Phase 0: Foundation and thin slice (L)
 
+**Built,** except the shared schema and automatic test runs. It uses SVG and runs Python on the phone ([D19, D20](decisions.md)). It also already has a sample 2BHK, circuits, wire sizing, checks and user-entered prices. The decision gate below has **not** been passed.
+
 | Work | Done when |
 |---|---|
 | Repository, formatting, tests and CI | A failing test blocks a merge |
@@ -133,7 +135,18 @@ Phases 2 and 4 can run in parallel with two developers. With one, finish electri
 4. Run the tests automatically on every push.
 5. World 2: fan with regulator, staircase two-way switch, more rooms.
 
-## First ten planner tickets
+Service calls (World 5) are built.
+
+## Next planner tickets
+
+1. Show the sample house to electricians: pipe sharing (D21), loops in the drop, usual fittings, wastage.
+2. Doors, windows and L-shaped rooms; upper floors.
+3. Two-way switches and circuits on screen. The engine already handles both.
+4. Sanctioned load, appliance watts and wastage as settings.
+5. PDF and image export for WhatsApp.
+6. Plumbing engine.
+
+## First ten planner tickets (1, 3 to 7 and 10 done; 2, 8 and 9 replaced by D19 and D20)
 
 1. Repository structure, linting, tests, CI.
 2. Design schema v1 and reference checker.
