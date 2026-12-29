@@ -8,6 +8,12 @@ export function overloadSeconds(amps: number): number {
 export const isShortCircuit = (amps: number) => amps >= P.mcbRating * P.mcbMagneticMultiple;
 export const isLeak = (live: number, neutral: number) => Math.abs(live - neutral) >= P.rccbSensitivity;
 
+/** Temperature of a terminal that is losing `watts` in a bad joint. `dt` is in real seconds. */
+export function warm(degC: number, watts: number, dt: number): number {
+  const target = P.roomTemperature + watts * P.jointHeating;
+  return target + (degC - target) * Math.exp(-dt / P.jointTimeConstant);
+}
+
 /** Heating of the bimetal strip. Trips at 1. `dt` is in real seconds. */
 export function heat(level: number, amps: number, dt: number): number {
   const target = (amps / (P.mcbRating * P.mcbThermalPickup)) ** 2;

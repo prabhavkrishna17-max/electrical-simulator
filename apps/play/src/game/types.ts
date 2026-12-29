@@ -14,6 +14,8 @@ export interface Setup {
   switches: Record<string, boolean>;
   plugged: Record<string, ApplianceId | null>;
   power: boolean;
+  /** How tight each screw is, from 0 (just touching) to 1. Screws not listed are tight. */
+  tight?: Record<string, number>;
 }
 export type Goal =
   | { kind: 'lampOn'; lamp: string }
@@ -24,6 +26,9 @@ export interface Level {
   devices: Device[];
   /** Wires already there when the job starts. */
   prewired: [string, string, Colour][];
+  /** Faults and appliances already there when the job starts. */
+  tight?: Setup['tight'];
+  plugged?: Setup['plugged'];
   goals: Goal[];
   /** One good solution. Used for hints and the wire target, never for judging. */
   guide: [string, string][];

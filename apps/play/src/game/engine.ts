@@ -13,8 +13,11 @@ export interface Reading extends Solution {
   tripped: 'short' | 'leak' | null;
 }
 
-/** Turn what the player built into branches and solve it. No outcome is scripted. */
-export function run(devices: Device[], s: Setup): Reading {
+/** Extra resistance where a wire sits under a screw that is not tight. */
+export const jointOhms = (s: Setup, terminal: string) => P.looseJointResistance * (1 - Math.min(1, s.tight?.[terminal] ?? 1));
+
+/** Turn what the player built into branches and solve it. No outcome is scripted. `shake` multiplies loose-joint resistance. */
+export function run(devices: Device[], s: Setup, shake = 1): Reading {
   const br: Branch[] = [
     { id: 'phase', a: EARTH, b: 'street.L', ohms: P.supplyPhaseResistance, emf: V },
     { id: 'return', a: 'street.N', b: EARTH, ohms: P.supplyNeutralResistance },
@@ -25,7 +28,7 @@ export function run(devices: Device[], s: Setup): Reading {
     { id: 'neutral', a: 'db.N', b: 'street.N', ohms: P.contactResistance },
   );
   for (const w of s.wires)
-    br.push({ id: `w${w.id}`, a: w.a, b: w.b, ohms: (wireMm(devices, w.a, w.b) / 1e6) * P.wireResistancePerKm });
+    br.push({ id: `w${w.id}`, a: w.a, b: w.b, ohms: (wireMm(devices, w.a, w.b) / 1e6) * P.wireResistancePerKm + (jointOhms(s, w.a) + jointOhms(s, w.b)) * shake });
   for (const d of devices) {
     if (d.type === 'board')
       for (const w of d.ways)
@@ -44,6 +47,12 @@ export function run(devices: Device[], s: Setup): Reading {
   return { ...sol, live, neutral, tripped };
 }
 
+/** Screws that hold a wire but are not tight. */
+export const looseScrews = (s: Setup) => [...new Set(s.wires.flatMap((w) => [w.a, w.b]))].filter((t) => jointOhms(s, t) > 0);
+/** Heat made in a joint: current squared times resistance, for every wire under the screw. */
+export const jointWatts = (s: Setup, r: Reading, terminal: string, shake = 1) =>
+  s.wires.reduce((sum, w) => sum + (w.a === terminal || w.b === terminal ? r.amps[`w${w.id}`] ** 2 * jointOhms(s, terminal) * shake : 0), 0);
+
 export const volts = (r: Reading, terminal: string) => Math.abs(r.volts[terminal] ?? 0);
 /** Voltage across a lamp or appliance as a share of the supply. */
 export function level(r: Reading, id: string, a = 'a', b = 'b'): number {
@@ -57,7 +66,7 @@ function* switchStates(ways: string[]) {
 }
 const waysOf = (devices: Device[]) => devices.flatMap((d) => (d.type === 'board' ? d.ways : []));
 
-export type Problem = 'trips' | 'notLit' | 'noControl' | 'liveWhenOff' | 'socketDead' | 'swapped' | 'noEarth';
+export type Problem = 'trips' | 'notLit' | 'noControl' | 'liveWhenOff' | 'socketDead' | 'swapped' | 'noEarth' | 'looseScrew';
 
 function checkGoal(devices: Device[], s: Setup, g: Goal): Problem | null {
   if (g.kind === 'socket') {
@@ -82,7 +91,8 @@ function checkGoal(devices: Device[], s: Setup, g: Goal): Problem | null {
   return problem;
 }
 export function problems(l: Level, s: Setup): Problem[] {
-  return l.goals.map((g) => checkGoal(l.devices, s, g)).filter((p) => p !== null);
+  const found = l.goals.map((g) => checkGoal(l.devices, s, g)).filter((p) => p !== null);
+  return looseScrews(s).length ? [...found, 'looseScrew'] : found;
 }
 
 export type Diagnosis = 'working' | 'flipSwitch' | 'dim' | 'noPhase' | 'noNeutral' | 'plugIn' | 'socketDead';
@@ -111,7 +121,7 @@ export const usedMm = (devices: Device[], wires: { a: string; b: string }[]) =>
 export const guideMm = (l: Level) => usedMm(l.devices, l.guide.map(([a, b]) => ({ a, b })));
 
 const key = (a: string, b: string) => [a, b].sort().join('|');
-export type Hint = { kind: 'add'; a: string; b: string } | { kind: 'remove'; id: number } | null;
+export type Hint = { kind: 'add'; a: string; b: string } | { kind: 'remove'; id: number } | { kind: 'tighten'; a: string } | null;
 /** Next step towards the guide. Lamp and switch terminals may be used either way round. */
 export function nextHint(l: Level, s: Setup): Hint {
   const pairs = l.devices.flatMap((d) => (d.type === 'lamp' ? [[`${d.id}.a`, `${d.id}.b`]]
@@ -128,5 +138,7 @@ export function nextHint(l: Level, s: Setup): Hint {
   const extra = s.wires.find((w) => !want.has(key(w.a, w.b)));
   if (extra) return { kind: 'remove', id: extra.id };
   const miss = best.find(([a, b]) => !have.has(key(a, b)));
-  return miss ? { kind: 'add', a: miss[0], b: miss[1] } : null;
+  if (miss) return { kind: 'add', a: miss[0], b: miss[1] };
+  const loose = looseScrews(s)[0];
+  return loose ? { kind: 'tighten', a: loose } : null;
 }

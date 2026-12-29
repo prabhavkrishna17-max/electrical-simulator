@@ -96,3 +96,11 @@ All entries are **proposed** until the founder accepts them. Do not rewrite an a
 **Cost:** the game file grows from about 0.7 MB to about 3 MB. The furniture cannot move without running `npm run bake` again (a few minutes).
 **Slow phones:** the game draws fewer pixels when it stutters. Not yet tested on a real low-cost phone.
 **Still simplified:** wires lie bare in the wall and are drawn thicker, so players can follow them. Real concealed wiring runs in conduit.
+
+## D16. Workmanship is part of the circuit
+
+**Choice:** the player tightens every screw by holding a button. A loose screw adds resistance to the solved circuit, so it makes heat (current squared times resistance), flickers, smokes and finally burns. A job is not finished while a screw is loose. A sixth job, "Burning smell", starts with a fault to find.
+**Why:** this is what separates a diagram from the real trade. A loose joint carries normal current, so an MCB or RCCB does not react to it.
+**Sources:** 70 degC continuous limit from IS 694:2010; 160 degC short-circuit limit from IS 1554 (Part 1):1988, text read. A [UL report](https://www.mikeholt.com/htmlnews/afci/ULreportonterminals.pdf) describes loose joints that glow with only a few amps.
+**Assumptions to check:** joint resistance, heating per watt, warm-up time and flicker are game assumptions, marked `planning_default` in `parameters.json`.
+**For everyone:** short taps add up, so nobody has to be able to hold. With reduced motion on, there is no flicker.

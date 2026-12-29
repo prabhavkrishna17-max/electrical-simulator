@@ -14,5 +14,12 @@
   "testerGlowVoltage": { "value": 90, "unit": "V", "source": "Game assumption for a neon screwdriver tester", "verification": "planning_default" },
   "strayLeakageConductance": { "value": 1e-9, "unit": "S", "source": "Numerical aid: ties unconnected parts weakly to earth", "verification": "planning_default" },
   "thermalTimeScale": { "value": 10, "unit": "x", "source": "Game speed-up for slow breaker trips; shown to the player", "verification": "planning_default" },
+  "looseJointResistance": { "value": 1.5, "unit": "ohm", "source": "Game assumption for a wire under a screw that is only just touching. Falls evenly to zero as the screw is tightened.", "verification": "planning_default" },
+  "looseJointChatter": { "value": 150, "unit": "x", "source": "Game assumption: how much the resistance of a loose joint jumps when it moves. Makes lights flicker.", "verification": "planning_default" },
+  "jointHeating": { "value": 8, "unit": "K/W", "source": "Game assumption: temperature rise of a boxed-in terminal for each watt lost in it", "verification": "planning_default" },
+  "jointTimeConstant": { "value": 60, "unit": "s", "source": "Game assumption for how fast a terminal warms up", "verification": "planning_default" },
+  "roomTemperature": { "value": 30, "unit": "degC", "source": "Game assumption", "verification": "planning_default" },
+  "insulationLimit": { "value": 70, "unit": "degC", "source": "IS 694:2010, general purpose PVC insulation, continuous conductor temperature", "verification": "text_read" },
+  "insulationFailure": { "value": 160, "unit": "degC", "source": "IS 1554 (Part 1):1988, short-circuit limit for general purpose PVC. Used in the game as the point where the joint burns.", "verification": "text_read" },
   "wireTailMm": { "value": 150, "unit": "mm", "source": "Tail per wire end, as in docs/15-worked-example.md; not confirmed on site", "verification": "planning_default" }
 }

@@ -46,7 +46,10 @@ const en = {
   'two-lights.learn': 'Each light gets its own path between phase and neutral. This is called parallel.',
   'safe-socket': 'A safe socket', 'safe-socket.do': 'Wire this socket for an iron. An iron has a metal body, so think about safety.',
   'safe-socket.learn': 'The earth wire gives leaking current a path. Then the RCCB cuts the power before anyone is hurt.',
-  realList: 'Voltage, current and breaker trips are calculated from the circuit you build.|Slow breaker trips are shown 10 times faster.|The moving dots show the path. Real current in a house changes direction 100 times a second.|Wires are drawn thicker and the wall is left open so you can see them.|The main board is simplified. In a real one, the incoming side stays live even when it is off.|The old bulb is used because it shows low voltage clearly.',
+  tighten: 'Press and hold until the screw is tight.', hold: 'Hold to tighten', leaveLoose: 'Leave it loose', isLoose: 'This screw is loose!', tightenThis: 'Tighten this screw', hintTighten: 'One screw is loose. Tap the glowing part and tighten it.', p_looseScrew: 'It works, but a screw is loose. A loose screw makes heat. Turn the power off and tighten it.', jointHot: 'Danger! A loose screw is getting very hot. Turn the power off now!', joint: 'Loose screw', burnTitle: 'The joint burned!', burn: 'A loose screw reached {a} degrees. The MCB did not trip, because the current was normal. Only tight screws stop this kind of fire.',
+  'burning-smell': 'Burning smell', 'burning-smell.do': 'There is a burning smell here when the iron is on. Turn the power on and watch. Then find the fault and fix it.',
+  'burning-smell.learn': 'A loose screw gets hot, and the MCB cannot feel it. Tighten every screw. In a real house, replace the burnt socket and cut back the burnt wire.',
+  realList: 'Voltage, current and breaker trips are calculated from the circuit you build.|Slow breaker trips are shown 10 times faster.|The moving dots show the path. Real current in a house changes direction 100 times a second.|Wires are drawn thicker and the wall is left open so you can see them.|The main board is simplified. In a real one, the incoming side stays live even when it is off.|The old bulb is used because it shows low voltage clearly.|A loose screw really does get hot. How fast it heats up here is an estimate.',
 };
 export type Key = keyof typeof en;
 type Words = Record<Key, string>;
@@ -95,7 +98,10 @@ const ta: Words = {
   'two-lights.learn': 'ஒவ்வொரு லைட்டுக்கும் ஃபேஸ், நியூட்ரல் இடையே தனி வழி உண்டு. இதற்குப் பெயர் பேரலல்.',
   'safe-socket': 'பாதுகாப்பான சாக்கெட்', 'safe-socket.do': 'அயர்ன் பாக்ஸுக்கு இந்த சாக்கெட்டை வயரிங் செய்யுங்கள். அதற்கு உலோக உடல் உள்ளது, பாதுகாப்பை யோசியுங்கள்.',
   'safe-socket.learn': 'கசியும் கரண்டுக்கு எர்த் வயர் வழி தருகிறது. யாருக்கும் ஆபத்து வரும் முன் RCCB கரண்டை நிறுத்துகிறது.',
-  realList: 'வோல்டேஜ், கரண்ட், ட்ரிப் எல்லாம் நீங்கள் செய்த சர்க்யூட்டிலிருந்து கணக்கிடப்படுகின்றன.|மெதுவான ட்ரிப் 10 மடங்கு வேகமாகக் காட்டப்படுகிறது.|நகரும் புள்ளிகள் வழியைக் காட்டுகின்றன. உண்மையில் கரண்ட் நொடிக்கு 100 முறை திசை மாறும்.|தெளிவாகத் தெரிய வயர்கள் தடிமனாகவும் சுவர் திறந்தும் காட்டப்படுகின்றன.|மெயின் போர்டு எளிமையாக்கப்பட்டது. உண்மையில் OFF செய்தாலும் உள்ளே வரும் பக்கம் கரண்ட் இருக்கும்.|குறைந்த வோல்டேஜைத் தெளிவாகக் காட்ட பழைய பல்பு பயன்படுத்தப்படுகிறது.',
+  tighten: 'ஸ்க்ரூ இறுகும் வரை அழுத்திப் பிடியுங்கள்.', hold: 'அழுத்திப் பிடி', leaveLoose: 'தளர்வாக விடு', isLoose: 'இந்த ஸ்க்ரூ தளர்வாக உள்ளது!', tightenThis: 'இந்த ஸ்க்ரூவை இறுக்கு', hintTighten: 'ஒரு ஸ்க்ரூ தளர்வாக உள்ளது. ஒளிரும் பாகத்தைத் தொட்டு இறுக்குங்கள்.', p_looseScrew: 'வேலை செய்கிறது, ஆனால் ஒரு ஸ்க்ரூ தளர்வாக உள்ளது. அது சூடாகும். கரண்டை OFF செய்து இறுக்குங்கள்.', jointHot: 'ஆபத்து! தளர்வான ஸ்க்ரூ மிகவும் சூடாகிறது. உடனே கரண்டை OFF செய்யுங்கள்!', joint: 'தளர்ந்த ஸ்க்ரூ', burnTitle: 'இணைப்பு எரிந்துவிட்டது!', burn: 'தளர்வான ஸ்க்ரூ {a} டிகிரி சூடானது. கரண்ட் சாதாரண அளவில் இருந்ததால் MCB ட்ரிப் ஆகவில்லை. ஸ்க்ரூவை நன்றாக இறுக்கினால்தான் இந்தத் தீயைத் தடுக்க முடியும்.',
+  'burning-smell': 'எரியும் வாசனை', 'burning-smell.do': 'அயர்ன் பாக்ஸ் ஓடும்போது இங்கே எரியும் வாசனை வருகிறது. கரண்ட் ON செய்து கவனியுங்கள். பிறகு தவறைக் கண்டுபிடித்துச் சரிசெய்யுங்கள்.',
+  'burning-smell.learn': 'தளர்வான ஸ்க்ரூ சூடாகும். MCB-க்கு அது தெரியாது. எல்லா ஸ்க்ரூவையும் இறுக்குங்கள். உண்மையான வீட்டில் எரிந்த சாக்கெட்டை மாற்றி, எரிந்த வயரை வெட்ட வேண்டும்.',
+  realList: 'வோல்டேஜ், கரண்ட், ட்ரிப் எல்லாம் நீங்கள் செய்த சர்க்யூட்டிலிருந்து கணக்கிடப்படுகின்றன.|மெதுவான ட்ரிப் 10 மடங்கு வேகமாகக் காட்டப்படுகிறது.|நகரும் புள்ளிகள் வழியைக் காட்டுகின்றன. உண்மையில் கரண்ட் நொடிக்கு 100 முறை திசை மாறும்.|தெளிவாகத் தெரிய வயர்கள் தடிமனாகவும் சுவர் திறந்தும் காட்டப்படுகின்றன.|மெயின் போர்டு எளிமையாக்கப்பட்டது. உண்மையில் OFF செய்தாலும் உள்ளே வரும் பக்கம் கரண்ட் இருக்கும்.|குறைந்த வோல்டேஜைத் தெளிவாகக் காட்ட பழைய பல்பு பயன்படுத்தப்படுகிறது.|தளர்வான ஸ்க்ரூ உண்மையிலேயே சூடாகும். இங்கே அது சூடாகும் வேகம் ஒரு மதிப்பீடு.',
 };
 
 const hi: Words = {
@@ -142,7 +148,10 @@ const hi: Words = {
   'two-lights.learn': 'हर लाइट को फेज़ और न्यूट्रल के बीच अपना रास्ता मिलता है। इसे पैरेलल कहते हैं।',
   'safe-socket': 'सुरक्षित सॉकेट', 'safe-socket.do': 'प्रेस के लिए यह सॉकेट जोड़ें। प्रेस की बॉडी धातु की है, इसलिए सुरक्षा सोचें।',
   'safe-socket.learn': 'अर्थ तार रिसते करंट को रास्ता देता है। फिर किसी को चोट लगने से पहले RCCB बिजली काट देता है।',
-  realList: 'वोल्टेज, करंट और ट्रिप आपके बनाए सर्किट से गिने जाते हैं।|धीमी ट्रिप 10 गुना तेज़ दिखाई जाती है।|चलते बिंदु रास्ता दिखाते हैं। असल में घर का करंट हर सेकंड 100 बार दिशा बदलता है।|साफ़ दिखाने के लिए तार मोटे और दीवार खुली रखी गई है।|मेन बोर्ड सरल बनाया गया है। असली बोर्ड में बंद होने पर भी आने वाली तरफ़ करंट रहता है।|पुराना बल्ब इसलिए है कि वह कम वोल्टेज साफ़ दिखाता है।',
+  tighten: 'पेंच कसने तक दबाकर रखें।', hold: 'दबाकर रखें', leaveLoose: 'ढीला छोड़ें', isLoose: 'यह पेंच ढीला है!', tightenThis: 'यह पेंच कसें', hintTighten: 'एक पेंच ढीला है। चमकते हिस्से को छुएँ और उसे कसें।', p_looseScrew: 'चलता है, पर एक पेंच ढीला है। ढीला पेंच गरम होता है। बिजली बंद करके उसे कसें।', jointHot: 'खतरा! ढीला पेंच बहुत गरम हो रहा है। तुरंत बिजली बंद करें!', joint: 'ढीला पेंच', burnTitle: 'जोड़ जल गया!', burn: 'ढीला पेंच {a} डिग्री तक गरम हुआ। करंट सामान्य था, इसलिए MCB ट्रिप नहीं हुई। ऐसी आग केवल कसे हुए पेंच रोकते हैं।',
+  'burning-smell': 'जलने की गंध', 'burning-smell.do': 'प्रेस चलाने पर यहाँ जलने की गंध आती है। बिजली चालू करके देखें। फिर खराबी ढूँढकर ठीक करें।',
+  'burning-smell.learn': 'ढीला पेंच गरम होता है और MCB को पता नहीं चलता। हर पेंच कसें। असली घर में जला हुआ सॉकेट बदलें और जला हुआ तार काटें।',
+  realList: 'वोल्टेज, करंट और ट्रिप आपके बनाए सर्किट से गिने जाते हैं।|धीमी ट्रिप 10 गुना तेज़ दिखाई जाती है।|चलते बिंदु रास्ता दिखाते हैं। असल में घर का करंट हर सेकंड 100 बार दिशा बदलता है।|साफ़ दिखाने के लिए तार मोटे और दीवार खुली रखी गई है।|मेन बोर्ड सरल बनाया गया है। असली बोर्ड में बंद होने पर भी आने वाली तरफ़ करंट रहता है।|पुराना बल्ब इसलिए है कि वह कम वोल्टेज साफ़ दिखाता है।|ढीला पेंच सच में गरम होता है। यहाँ उसके गरम होने की गति एक अनुमान है।',
 };
 
 export const WORDS = { ta, hi, en };

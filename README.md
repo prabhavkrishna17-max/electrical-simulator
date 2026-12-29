@@ -26,6 +26,7 @@ One app with two halves, built for India:
 - [Product vision](docs/01-product-vision.md)
 - [Brief review](docs/02-brief-review.md)
 - [Game design](docs/18-game-design.md)
+- [Game vision: where it goes next](docs/19-game-vision.md)
 - [Audiences, learning and factory wiring](docs/16-audiences-and-learning.md)
 - [User experience](docs/11-ux-design.md)
 - [Idea bank](docs/14-idea-bank.md)

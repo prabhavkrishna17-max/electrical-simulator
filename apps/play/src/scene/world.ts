@@ -2,7 +2,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TRUNK_Y } from '../game/routing';
 import { deviceOf, type ApplianceId, type Colour, type Device, type Wire } from '../game/types';
-import { buildAppliance, buildBody, buildTester, MAT, mesh, std, type Body } from './parts';
+import { buildAppliance, buildBody, buildDriver, buildTester, MAT, smokeTexture, mesh, std, type Body } from './parts';
 import { LIGHTS, roomParts, type Look } from './room';
 import { cutWall, look, mix, propLight, ready } from './surfaces';
 import { calendarTexture } from './textures';
@@ -43,7 +43,7 @@ export class World {
     const w = LIGHTS.work, k = Math.max(...w.color);
     this.work = new T.SpotLight(new T.Color(w.color[0] / k, w.color[1] / k, w.color[2] / k), k, 0, 0.42, 0.5, 2); this.work.position.set(...w.at);
     this.work.castShadow = true; this.work.shadow.mapSize.set(2048, 2048); this.work.shadow.bias = -0.0002; this.work.shadow.normalBias = 0.0006; this.work.shadow.radius = 2.5; this.work.shadow.camera.near = 2; this.work.shadow.camera.far = 6;
-    this.scene.add(this.work, this.work.target, this.flash, this.stage, this.tester.root);
+    this.scene.add(this.work, this.work.target, this.flash, this.stage, this.tester.root, this.driver.root, this.stubWire, ...this.smoke.map((s) => s.sprite));
     this.buildRoom();
     new ResizeObserver(() => this.resize()).observe(host);
     this.resize();
@@ -76,7 +76,7 @@ export class World {
   }
 
   load(devices: Device[]) {
-    this.stage.clear(); this.bodies.clear(); this.setWires([]);
+    this.stage.clear(); this.bodies.clear(); this.setWires([]); this.stub(null); this.driveTo(null); this.setHeat({});
     for (const d of devices) { const b = buildBody(d); this.bodies.set(d.id, b); this.stage.add(b.root); }
     this.levers = this.leversTo = 0; this.wiring = true; this.room();
   }
@@ -134,6 +134,45 @@ export class World {
     b.appliances.clear(); if (a) b.appliances.add(buildAppliance(a, 0.738 - b.root.position.y)); this.wake();
   }
   spark(id?: string) { const p = this.bodies.get(id ?? 'db')!.root.position; this.flash.position.set(p.x, p.y, 0.25); this.flash.intensity = this.calm ? 0 : 14; this.wake(700); }
+
+  // ---------- workmanship ----------
+  private driver = buildDriver(); private turning: string | null = null; private stubWire = new T.Group();
+  private smoke = Array.from({ length: 16 }, () => ({ life: 1, x: 0, sprite: new T.Sprite(new T.SpriteMaterial({ map: this.puff, transparent: true, opacity: 0, depthWrite: false })) }));
+  private get puff() { return (this.puffMap ??= smokeTexture()); } private declare puffMap?: T.Texture;
+  private hottest: { id: string; degC: number } | null = null; private nextPuff = 0;
+  /** Show how tight a screw is: loose ones stand out and sit crooked. */
+  setTight(terminal: string, k: number) {
+    const h = this.bodies.get(deviceOf(terminal))!.screws[terminal]; h.position.z = 0.0072 + (1 - k) * 0.0042; h.rotation.set((1 - k) * 0.16, (1 - k) * 0.12, 1.2 - k * 9); this.wake();
+  }
+  /** Bring the screwdriver to a screw, or put it away. */
+  driveTo(terminal: string | null) { this.turning = terminal; this.wake(1500); }
+  /** The bare wire end pushed under the first screw, before the other end is connected. */
+  stub(terminal: string | null, colour: Colour = 'red') {
+    this.stubWire.traverse((o) => { if (o instanceof T.Mesh) o.geometry.dispose(); }); this.stubWire.clear(); this.wake(); if (!terminal) return;
+    const b = this.bodies.get(deviceOf(terminal))!, p = b.terminals[terminal].clone().add(b.root.position), V = (x: number, y: number, z: number) => p.clone().add(new T.Vector3(x, y, z)), q = V(0.004, 0.012, 0.004);
+    this.stubWire.add(mesh(new T.TubeGeometry(new T.CatmullRomCurve3([p, V(0.002, 0.006, 0.002), q]), 8, WIRE_R * 0.42, 10), MAT.copper), mesh(new T.TubeGeometry(new T.CatmullRomCurve3([q, V(0.012, 0.035, 0.02), V(0.03, 0.062, 0.05), V(0.05, 0.05, 0.09)]), 30, WIRE_R, 12), this.pvc[colour]));
+  }
+  /** Temperature and burn marks, from the solved circuit. `burn` runs from 0 to 1. */
+  setHeat(joints: Record<string, { degC: number; burn: number }>) {
+    this.hottest = null; const worst: Record<string, number> = {};
+    for (const [t, { degC, burn }] of Object.entries(joints)) {
+      const id = deviceOf(t), b = this.bodies.get(id); if (!b) continue;
+      b.marks[t].opacity = burn; worst[id] = Math.max(worst[id] ?? 0, burn); if (b.stain) b.stain.opacity = worst[id] * 0.8;
+      if (degC > (this.hottest as { degC: number } | null ?? { degC: 0 }).degC) this.hottest = { id, degC };
+    }
+  }
+  private handwork(dt: number, ease: number) {
+    const d = this.driver.root; d.visible = !!this.turning;
+    if (this.turning) {
+      const b = this.bodies.get(deviceOf(this.turning))!, h = b.screws[this.turning], at = b.terminals[this.turning].clone().add(b.root.position); at.z += h.position.z - 0.0072 + 0.002;
+      if (d.position.distanceTo(at) > 0.4) d.position.copy(at).add(new T.Vector3(0.06, -0.06, 0.12)); d.position.lerp(at, this.calm ? 1 : ease); this.driver.spin.rotation.z = h.rotation.z;
+    }
+    if (this.hottest && this.hottest.degC > 75 && (this.nextPuff -= dt) < 0) {
+      const s = this.smoke.find((x) => x.life >= 1), b = this.bodies.get(this.hottest.id)!; this.nextPuff = 0.2 - Math.min(0.12, (this.hottest.degC - 75) / 500);
+      if (s) { s.life = 0; s.x = Math.random() * 6; s.sprite.position.set(b.root.position.x + 0.01 + Math.random() * 0.03, b.root.position.y + 0.01, 0.07); }
+    }
+    for (const s of this.smoke) { if (s.life >= 1) { s.sprite.visible = false; continue; } s.life += dt / 2.4; s.sprite.visible = true; s.sprite.position.y += dt * 0.2; s.sprite.position.x += Math.sin(s.life * 5 + s.x) * dt * 0.03; s.sprite.scale.setScalar(0.05 + s.life * 0.26); s.sprite.material.opacity = Math.sin(Math.min(1, s.life) * Math.PI) * 0.95; this.wake(); }
+  }
 
   /** Touch a screw with the neon tester, or put the tester away. */
   probe(terminal: string | null, live = false) {
@@ -200,6 +239,7 @@ export class World {
     let glow = 0; const lamps = [0, 0];
     for (const b of this.bodies.values()) {
       b.open += (b.openTo - b.open) * (this.calm ? 1 : ease); b.swing(b.open);
+      const cord = b.appliances?.getObjectByName('cord'); if (cord) cord.visible = b.open < 0.04; // nobody opens a socket with the plug in
       if (b.bulb) {
         const l = b.bulb, k = Math.min(l.now, 1.1) ** 3.4; // light output rises steeply with voltage
         l.shown += (k - l.shown) * Math.min(1, dt * 9); const s = l.shown; glow = Math.max(glow, s); // a filament takes a moment to heat and cool
@@ -217,6 +257,7 @@ export class World {
     if (this.work.angle !== cone) { this.work.angle = cone; this.work.target.position.set(b0 ? b0.root.position.x : 0, b0 ? b0.root.position.y : 1.5, 0); }
     if (this.views) this.scene.environment = glow > 0.35 ? this.views.lit : this.views.dark;
     this.renderer.toneMappingExposure += ((this.wiring ? 1.9 : 1.9 + (1 - bright) * 0.5) - this.renderer.toneMappingExposure) * ease;
+    this.handwork(dt, ease);
     const tr = this.tester.root; tr.visible = !!this.touching;
     if (this.touching) { tr.position.lerp(this.touching, this.calm ? 1 : ease); const lit = this.glowing && tr.position.distanceTo(this.touching) < 0.004 ? 1 : 0; this.tester.neon.emissiveIntensity = lit * 5; this.tester.light.intensity = lit * 0.004; }
     this.flash.intensity *= Math.exp(-dt * 9);

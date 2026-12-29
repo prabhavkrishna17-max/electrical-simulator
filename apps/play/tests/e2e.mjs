@@ -24,10 +24,12 @@ async function open(name, lang, view = { width: 390, height: 844 }) {
     job: async (n) => { await page.click(`[data-j="${n}"]`); await page.waitForSelector('#power'); },
     /** Open a part, then tap one of its screws. */
     at: async (t) => { await page.click(`.spot[data-id="${t.split('.')[0]}"]`); await page.click(`.spot[data-id="${t}"]`); },
+    /** Hold the button until the screw is tight. */
+    tighten: async () => { await page.waitForSelector('#hold'); await page.dispatchEvent('#hold', 'pointerdown'); await page.waitForSelector('#hold', { state: 'detached', timeout: 15000 }); },
     wire: async (a, b) => {
       await g.at(a);
       if (await page.locator('.card').count()) await g.card(); // screw already has a wire: choose "new wire"
-      await g.at(b); await page.waitForSelector('#power');
+      await g.tighten(); await g.at(b); await g.tighten(); await page.waitForSelector('#power');
     },
     power: () => page.click('#power'),
   };
@@ -41,8 +43,8 @@ const tests = {
     const g = await open('ta', 'ta');
     await g.job(0); await g.shot('4-room');
     await g.tap('.spot[data-id="db"]'); await g.shot('5-mainboard');
-    await g.tap('.spot[data-id="db.L"]'); await g.shot('6-in-hand');
-    await g.tap('.spot[data-id="lamp2"]'); await g.shot('7-lamp-open'); await g.tap('.spot[data-id="lamp2.a"]');
+    await g.tap('.spot[data-id="db.L"]'); await g.shot('6-tighten'); await g.tighten(); await g.shot('6-in-hand');
+    await g.tap('.spot[data-id="lamp2"]'); await g.shot('7-lamp-open'); await g.tap('.spot[data-id="lamp2.a"]'); await g.tighten();
     await g.wire('db.N', 'lamp2.b'); await g.shot('8-wired');
     await g.power(); await g.shot('9-lit'); await win(g); await g.shot('10-win');
     assert.equal(await g.page.locator('.score div.on').count(), 3);
@@ -72,8 +74,15 @@ const tests = {
     for (const [a, b] of [['db.L', 'board.s1i'], ['board.s1i', 'board.s2i'], ['board.s1o', 'lamp1.a'], ['board.s2o', 'lamp2.a'], ['db.N', 'lamp1.b'], ['lamp1.b', 'lamp2.b']]) await g.wire(a, b);
     await g.power(); await g.tap('[data-w="s1"]'); await g.shot('one-on'); await g.tap('[data-w="s2"]'); await win(g); return g;
   },
+  async burningSmell() {
+    const g = await open('burn', 'en'); await g.job(5); await g.shot('start'); await g.power();
+    await g.page.waitForFunction(() => /very hot/.test(document.querySelector('.say p').textContent), null, { timeout: 30000 }); await g.shot('smoke');
+    await g.page.waitForSelector('.card.bad', { timeout: 40000 }); assert.match(await g.page.textContent('.card'), /MCB did not trip/); await g.card();
+    await g.tap('.spot[data-id="socket1"]'); await g.shot('scorched'); await g.tap('.spot[data-id="socket1.L"]'); assert.match(await g.page.textContent('.card'), /loose/); await g.card(); await g.tighten();
+    await g.power(); await win(g); return g;
+  },
   async socketAndOverload() {
-    const g = await open('free', 'en', { width: 900, height: 520 }); await g.job(5);
+    const g = await open('free', 'en', { width: 900, height: 520 }); await g.job(6);
     for (const n of [1, 2]) for (const t of ['L', 'N', 'E']) await g.wire(`db.${t}`, `socket${n}.${t}`);
     await g.power();
     const plug = async (n, i) => { await g.tap(`.spot[data-id="socket${n}"]`); await g.page.click(`.card button:nth-of-type(${i})`); };

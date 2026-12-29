@@ -95,7 +95,7 @@ It is designed for phones first. Wires are connected by tapping one screw and th
 
 ## First playable version
 
-**Built.** World 1 has five jobs and free practice with two lights, two switches and two sockets. It shows short circuits, overload, earth leakage and a live appliance body.
+**Built.** Every screw is tightened by hand, and a loose one flickers, heats and burns (D16). World 1 has six jobs and free practice with two lights, two switches and two sockets. It shows short circuits, overload, earth leakage and a live appliance body.
 
 **Done:** the solver gives hand-checked answers for open, short, overloaded and leaking circuits, and every job is played automatically or solved in tests.
 

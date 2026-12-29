@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import params from '../src/sim/parameters.json';
 import { P } from '../src/sim/parameters';
-import { heat, overloadSeconds } from '../src/sim/protection';
+import { heat, overloadSeconds, warm } from '../src/sim/protection';
 import { EARTH, solve } from '../src/sim/solver';
-import { diagnose, level, nextHint, problems, run, volts } from '../src/game/engine';
+import { diagnose, jointWatts, level, nextHint, problems, run, volts } from '../src/game/engine';
 import { LEVELS } from '../src/game/levels';
 import { wireMm } from '../src/game/routing';
 import type { ApplianceId, Level, Setup } from '../src/game/types';
@@ -138,4 +138,29 @@ describe('levels', () => {
 
 it('every parameter states its source and status', () => {
   for (const p of Object.values(params)) { expect(p.source.length).toBeGreaterThan(10); expect(p.verification).toBeTruthy(); }
+});
+
+describe('loose joints', () => {
+  const l = lv('burning-smell'), wires = l.guide.map(([a, b], id) => ({ id, a, b, colour: 'red' as const }));
+  const s: Setup = { wires, switches: {}, plugged: { socket1: 'iron' }, power: true, tight: { 'socket1.L': 0 } };
+  it('by hand: iron 52.9 ohm + 1.5 joint + 0.4 supply + 0.02 breakers + 0.11 wire = 54.9 ohm, 4.19 A, 26.3 W', () => {
+    const r = run(l.devices, s);
+    expect(r.live).toBeCloseTo(4.19, 1);
+    expect(jointWatts(s, r, 'socket1.L')).toBeCloseTo(26.3, 0);
+    expect(r.tripped).toBeNull(); // the breaker cannot feel it
+    expect(overloadSeconds(r.live)).toBe(Infinity);
+  });
+  it('26.3 W at 8 K/W settles at 30 + 210 = 240 degC, and gets 63% of the way in one time constant', () => {
+    expect(warm(30, 26.3, 1e6)).toBeCloseTo(240.4, 1);
+    expect(warm(30, 26.3, 60)).toBeCloseTo(30 + 210.4 * 0.632, 0);
+  });
+  it('a 60 W lamp through the same joint stays cool', () => {
+    const f = lv('first-light'), x: Setup = { wires: [{ id: 0, a: 'db.L', b: 'lamp2.a', colour: 'red' }, { id: 1, a: 'db.N', b: 'lamp2.b', colour: 'black' }], switches: {}, plugged: {}, power: true, tight: { 'lamp2.a': 0 } };
+    expect(warm(30, jointWatts(x, run(f.devices, x), 'lamp2.a'), 1e6)).toBeLessThan(P.insulationLimit);
+    expect(problems(f, x)).toEqual(['looseScrew']);
+  });
+  it('tightening it finishes the job', () => {
+    expect(problems(l, s)).toContain('looseScrew'); expect(nextHint(l, s)).toEqual({ kind: 'tighten', a: 'socket1.L' });
+    expect(problems(l, { ...s, tight: { 'socket1.L': 1 } })).toEqual([]); expect(jointWatts({ ...s, tight: {} }, run(l.devices, { ...s, tight: {} }), 'socket1.L')).toBe(0);
+  });
 });

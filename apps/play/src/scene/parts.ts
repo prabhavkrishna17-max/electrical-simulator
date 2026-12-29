@@ -45,24 +45,29 @@ export interface Body {
   /** Width and height to frame when zoomed, and the size of the hole in the wall. */
   frame: [number, number]; hole?: [number, number];
   rockers: Record<string, T.Object3D>;
+  /** Screw heads that turn, and the burn marks behind them. */
+  screws: Record<string, T.Group>; marks: Record<string, T.MeshBasicMaterial>; stain?: T.MeshBasicMaterial;
   bulb?: { glass: T.MeshPhysicalMaterial; filament: T.MeshBasicMaterial; halo: T.SpriteMaterial; light: T.PointLight; now: number; shown: number };
   levers?: T.Object3D[]; appliances?: T.Group;
 }
 
 /** Brass terminal with a slotted screw, turned by hand to a random angle. */
-function screw(x: number, y: number, z: number): T.Group {
+function screw(x: number, y: number, z: number): [T.Group, T.Group] {
   const g = new T.Group(), head = new T.Group(); head.position.z = 0.0072; head.rotation.z = Math.random() * 3;
   g.add(box(0.0165, 0.02, 0.013, MAT.brass, 0, 0, 0, 0.0016), cyl(0.0068, 0.0009, MAT.zinc, 0, 0, 0.0069));
   const cap = lathe([[0, 0.0032], [0.003, 0.0031], [0.0048, 0.0022], [0.0055, 0.0008], [0.0055, 0]], MAT.steel); cap.rotation.x = Math.PI / 2;
   head.add(cap, box(0.0098, 0.0013, 0.0018, MAT.hole, 0, 0, 0.0026)); g.add(head);
-  g.position.set(x, y, z); return g;
+  g.position.set(x, y, z); return [g, head];
 }
+const sootTexture = (() => { const el = document.createElement('canvas'); el.width = el.height = 128; const c = el.getContext('2d')!; for (let i = 0; i < 90; i++) { const a = Math.random() * 6.3, d = Math.random() ** 1.6 * 34, x = 64 + Math.cos(a) * d, y = 58 + Math.sin(a) * d - d * 0.25, r = 8 + Math.random() * 16, g = c.createRadialGradient(x, y, 0, x, y, r), k = d < 16 ? '10,7,5' : '48,27,12'; g.addColorStop(0, `rgba(${k},.42)`); g.addColorStop(1, `rgba(${k},0)`); c.fillStyle = g; c.fillRect(0, 0, 128, 128); } const t = new T.CanvasTexture(el); t.colorSpace = T.SRGBColorSpace; return t; })();
+/** Burn mark that darkens as a joint overheats. */
+function soot(size: number, x: number, y: number, z: number): [T.Mesh, T.MeshBasicMaterial] { const m = new T.MeshBasicMaterial({ map: sootTexture, transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }), o = mesh(new T.PlaneGeometry(size, size), m, x, y, z, false); return [o, m]; }
 const glowTexture = (() => { const el = document.createElement('canvas'); el.width = el.height = 128; const c = el.getContext('2d')!, g = c.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.12, 'rgba(255,240,215,.55)'); g.addColorStop(0.35, 'rgba(255,215,160,.14)'); g.addColorStop(1, 'rgba(255,190,120,0)'); c.fillStyle = g; c.fillRect(0, 0, 128, 128); return new T.CanvasTexture(el); })();
 
 export function buildBody(d: Device): Body {
   const root = new T.Group(), cover = new T.Group(); root.position.set(d.x * M, d.y * M, 0);
-  const b: Body = { device: d, root, cover, open: 0, openTo: 0, swing: () => {}, terminals: {}, entry: 0, via: {}, top: 0.05, frame: [0.2, 0.2], rockers: {} };
-  const term = (id: string, x: number, y: number, z = 0.02) => { root.add(screw(x, y, z)); b.terminals[`${d.id}.${id}`] = new T.Vector3(x, y, z + 0.0085); };
+  const b: Body = { device: d, root, cover, open: 0, openTo: 0, swing: () => {}, terminals: {}, entry: 0, via: {}, top: 0.05, frame: [0.2, 0.2], rockers: {}, screws: {}, marks: {} };
+  const term = (id: string, x: number, y: number, z = 0.02) => { const key = `${d.id}.${id}`, [body, head] = screw(x, y, z), [mark, m] = soot(0.06, x, y, z + 0.0068); root.add(body, mark); b.screws[key] = head; b.marks[key] = m; b.terminals[key] = new T.Vector3(x, y, z + 0.0085); };
   const tray = (w: number, h: number, depth: number, m: T.Material) => {
     b.hole = [w, h]; root.add(box(w, h, 0.004, m, 0, 0, 0.002));
     for (const s of [-1, 1]) root.add(box(0.0022, h, depth, m, s * w / 2, 0, depth / 2), box(w, 0.0022, depth, m, 0, s * h / 2, depth / 2));
@@ -142,6 +147,7 @@ export function buildBody(d: Device): Body {
     const face = lathe([[0, 0.0045], [0.029, 0.0045], [0.0315, 0.0052], [0.033, 0.0048], [0.0345, 0.002]], MAT.white); face.rotation.x = Math.PI / 2; face.position.set(w / 2, 0, 0.003); cover.add(face);
     for (const [x, y, r] of [[0, 0.0145, 0.0043], [-0.0095, -0.0075, 0.0031], [0.0095, -0.0075, 0.0031]]) { const rim = mesh(new T.TorusGeometry(r, 0.0006, 8, 28), MAT.plastic, w / 2 + x, y, 0.0077); cover.add(cyl(r, 0.0006, MAT.hole, w / 2 + x, y, 0.0074), rim); }
     for (const s of [-1, 1]) cover.add(cyl(0.0032, 0.0012, MAT.steel, w / 2, s * (h / 2 - 0.007), 0.0043));
+    const [stain, sm] = soot(0.1, w / 2 + 0.012, -0.004, 0.0088); cover.add(stain); b.stain = sm;
     b.appliances = new T.Group(); root.add(b.appliances);
   }
   root.add(cover); return b;
@@ -150,7 +156,7 @@ export function buildBody(d: Device): Body {
 export function buildAppliance(id: ApplianceId, tableTop: number): T.Group {
   const g = new T.Group(), plug = lathe([[0, 0.034], [0.012, 0.034], [0.017, 0.031], [0.0215, 0.02], [0.0235, 0.008], [0.0235, 0.001], [0.022, 0]], MAT.dark); plug.rotation.x = Math.PI / 2; plug.position.z = 0.051;
   const lead = new T.CatmullRomCurve3([[0, -0.012, 0.07], [0.004, -0.045, 0.078], [0.03, -0.12, 0.1], [0.07, tableTop + 0.006, 0.13], [0.09, tableTop + 0.0045, 0.21], [0.05, tableTop + 0.01, 0.25]].map((p) => new T.Vector3(...p)));
-  g.add(plug, mesh(new T.TubeGeometry(lead, 60, 0.0036, 12), MAT.dark));
+  const cord = new T.Group(); cord.name = 'cord'; cord.add(plug, mesh(new T.TubeGeometry(lead, 60, 0.0036, 12), MAT.dark)); g.add(cord);
   const a = new T.Group(); a.position.set(0, tableTop, 0.27); g.add(a);
   if (id === 'iron') {
     const shape = (k: number) => { const s = new T.Shape(); s.moveTo(-0.046 * k, -0.09 * k); s.bezierCurveTo(-0.02 * k, -0.1 * k, 0.02 * k, -0.1 * k, 0.046 * k, -0.09 * k); s.bezierCurveTo(0.06 * k, -0.02 * k, 0.035 * k, 0.07 * k, 0, 0.122 * k); s.bezierCurveTo(-0.035 * k, 0.07 * k, -0.06 * k, -0.02 * k, -0.046 * k, -0.09 * k); return s; };
@@ -170,6 +176,15 @@ export function buildAppliance(id: ApplianceId, tableTop: number): T.Group {
   }
   return g;
 }
+
+/** Screwdriver with a ribbed acetate handle. The tip is at the origin. */
+export function buildDriver(): { root: T.Group; spin: T.Group } {
+  const root = new T.Group(), spin = new T.Group(), yellow = new T.MeshPhysicalMaterial({ color: 0xe8a312, roughness: 0.18, transparent: true, opacity: 0.92, clearcoat: 1 });
+  spin.add(box(0.0085, 0.0012, 0.006, MAT.steel, 0, 0, 0.003), cyl(0.0029, 0.075, MAT.steel, 0, 0, 0.043)); const grip = lathe([[0, 0.08], [0.0075, 0.08], [0.0095, 0.084], [0.0085, 0.09], [0.0125, 0.102], [0.0135, 0.125], [0.012, 0.15], [0.006, 0.156], [0, 0.157]], yellow); grip.rotation.x = Math.PI / 2; spin.add(grip);
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; spin.add(cyl(0.0022, 0.042, MAT.red, Math.cos(a) * 0.0125, Math.sin(a) * 0.0125, 0.125)); }
+  root.add(spin); root.rotation.set(0.5, 0.42, 0); root.visible = false; return { root, spin };
+}
+export const smokeTexture = () => { const el = document.createElement('canvas'); el.width = el.height = 64; const c = el.getContext('2d')!, g = c.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(38,35,33,.85)'); g.addColorStop(0.5, 'rgba(46,43,41,.4)'); g.addColorStop(1, 'rgba(50,47,45,0)'); c.fillStyle = g; c.fillRect(0, 0, 64, 64); const t = new T.CanvasTexture(el); t.colorSpace = T.SRGBColorSpace; return t; };
 
 /** Neon screwdriver tester. The tip is at the origin and the handle points at the viewer. */
 export function buildTester(): { root: T.Group; neon: T.MeshStandardMaterial; light: T.PointLight } {

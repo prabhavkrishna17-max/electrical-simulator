@@ -36,5 +36,11 @@ export const LEVELS: Level[] = [
     goals: [{ kind: 'socket', socket: 'socket1' }],
     guide: [['db.L', 'socket1.L'], ['db.N', 'socket1.N'], ['db.E', 'socket1.E']],
   },
+  {
+    id: 'burning-smell', devices: [db, socket1], prewired: [['db.L', 'socket1.L', 'red'], ['db.N', 'socket1.N', 'black'], ['db.E', 'socket1.E', 'green']],
+    tight: { 'socket1.L': 0.1 }, plugged: { socket1: 'iron' },
+    goals: [{ kind: 'socket', socket: 'socket1' }],
+    guide: [['db.L', 'socket1.L'], ['db.N', 'socket1.N'], ['db.E', 'socket1.E']],
+  },
   { id: 'free', devices: [db, board2, lamp1, lamp2, socket1, socket2], prewired: [], goals: [], guide: [] },
 ];
