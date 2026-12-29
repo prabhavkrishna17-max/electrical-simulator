@@ -28,7 +28,7 @@ export function run(devices: Device[], s: Setup, shake = 1): Reading {
     { id: 'neutral', a: 'db.N', b: 'street.N', ohms: P.contactResistance },
   );
   for (const w of s.wires)
-    br.push({ id: `w${w.id}`, a: w.a, b: w.b, ohms: (wireMm(devices, w.a, w.b) / 1e6) * P.wireResistancePerKm + (jointOhms(s, w.a) + jointOhms(s, w.b)) * shake });
+    if (!w.broken) br.push({ id: `w${w.id}`, a: w.a, b: w.b, ohms: (wireMm(devices, w.a, w.b) / 1e6) * P.wireResistancePerKm + (jointOhms(s, w.a) + jointOhms(s, w.b)) * shake });
   for (const d of devices) {
     if (d.type === 'board')
       for (const w of d.ways)
@@ -51,7 +51,7 @@ export function run(devices: Device[], s: Setup, shake = 1): Reading {
 export const looseScrews = (s: Setup) => [...new Set(s.wires.flatMap((w) => [w.a, w.b]))].filter((t) => jointOhms(s, t) > 0);
 /** Heat made in a joint: current squared times resistance, for every wire under the screw. */
 export const jointWatts = (s: Setup, r: Reading, terminal: string, shake = 1) =>
-  s.wires.reduce((sum, w) => sum + (w.a === terminal || w.b === terminal ? r.amps[`w${w.id}`] ** 2 * jointOhms(s, terminal) * shake : 0), 0);
+  s.wires.reduce((sum, w) => sum + (!w.broken && (w.a === terminal || w.b === terminal) ? r.amps[`w${w.id}`] ** 2 * jointOhms(s, terminal) * shake : 0), 0);
 
 export const volts = (r: Reading, terminal: string) => Math.abs(r.volts[terminal] ?? 0);
 /** Voltage across a lamp or appliance as a share of the supply. */
@@ -135,7 +135,7 @@ export function nextHint(l: Level, s: Setup): Hint {
     if (hits > bestHits) [best, bestHits] = [g, hits];
   }
   const want = new Set(best.map(([a, b]) => key(a, b)));
-  const extra = s.wires.find((w) => !want.has(key(w.a, w.b)));
+  const extra = s.wires.find((w) => w.broken || !want.has(key(w.a, w.b)));
   if (extra) return { kind: 'remove', id: extra.id };
   const miss = best.find(([a, b]) => !have.has(key(a, b)));
   if (miss) return { kind: 'add', a: miss[0], b: miss[1] };

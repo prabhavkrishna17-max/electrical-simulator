@@ -1,3 +1,4 @@
+import { makeCall, solvable, symptomOf } from '../src/game/calls';
 import { describe, expect, it } from 'vitest';
 import params from '../src/sim/parameters.json';
 import { P } from '../src/sim/parameters';
@@ -162,5 +163,31 @@ describe('loose joints', () => {
   it('tightening it finishes the job', () => {
     expect(problems(l, s)).toContain('looseScrew'); expect(nextHint(l, s)).toEqual({ kind: 'tighten', a: 'socket1.L' });
     expect(problems(l, { ...s, tight: { 'socket1.L': 1 } })).toEqual([]); expect(jointWatts({ ...s, tight: {} }, run(l.devices, { ...s, tight: {} }), 'socket1.L')).toBe(0);
+  });
+});
+
+describe('service calls', () => {
+  const calls = Array.from({ length: 200 }, (_, n) => makeCall(n));
+  it('the same number is always the same call', () => expect(makeCall(17)).toEqual(makeCall(17)));
+  it('every call has something to notice, is not already fixed, and the hints repair it', () => {
+    for (const c of calls) {
+      expect(symptomOf(c, c.setup), `call ${c.n}`).toBe(c.symptom);
+      expect(problems(c, c.setup).length, `call ${c.n}`).toBeGreaterThan(0);
+      expect(solvable(c, c.setup), `call ${c.n}`).toBe(true);
+    }
+  });
+  it('each fault shows itself the way it does in a house', () => {
+    const seen = new Map<string, Set<string>>();
+    for (const c of calls) seen.set(c.fault, (seen.get(c.fault) ?? new Set()).add(c.symptom));
+    const got = Object.fromEntries([...seen].map(([k, v]) => [k, [...v].sort()]));
+    expect(got).toEqual({
+      broken: ['lampDead', 'socketDead'], loose: ['flicker', 'smell'], neutralSwitched: ['shockBulb'], swapped: ['socketSwapped'],
+      noEarth: ['tingle'], short: ['tripsOnSwitch'], crossed: ['wrongSwitch'],
+    });
+  });
+  it('a broken wire is live at one end and dead at the other', () => {
+    const c = calls.find((x) => x.fault === 'broken' && x.setup.wires.some((w) => w.broken && w.a === 'db.L'))!;
+    const w = c.setup.wires.find((x) => x.broken)!, r = run(c.devices, { ...c.setup, power: true });
+    expect(volts(r, w.a)).toBeGreaterThan(200); expect(volts(r, w.b)).toBeLessThan(P.testerGlowVoltage);
   });
 });

@@ -19,7 +19,7 @@ async function open(name, lang, view = { width: 390, height: 844 }) {
     page, errors,
     shot: async (n) => { if (shots) { await page.waitForTimeout(500); await page.screenshot({ path: `${shots}/${name}-${n}.png` }); } },
     tap: (sel) => page.click(sel, { timeout: 15000 }),
-    card: () => page.click('.card .main'),
+    card: () => page.click('.card button >> nth=0'),
     say: () => page.textContent('.say p'),
     job: async (n) => { await page.click(`[data-j="${n}"]`); await page.waitForSelector('#power'); },
     /** Open a part, then tap one of its screws. */
@@ -33,10 +33,10 @@ async function open(name, lang, view = { width: 390, height: 844 }) {
     },
     power: () => page.click('#power'),
   };
-  await g.shot('1-language'); await page.click(`[data-l="${lang}"]`); await g.shot('2-safety'); await g.card(); await g.shot('3-jobs');
+  await g.shot('1-language'); await page.click(`[data-l="${lang}"]`); await g.shot('2-safety'); await g.card(); await g.shot('3-home'); await page.click('#play'); await g.shot('3-jobs');
   return g;
 }
-const win = async (g) => { await g.page.waitForSelector('.score', { timeout: 20000 }); };
+const win = async (g) => { await g.page.waitForSelector('.got', { timeout: 20000 }); };
 
 const tests = {
   async tamilFirstJobs() {
@@ -47,7 +47,7 @@ const tests = {
     await g.tap('.spot[data-id="lamp2"]'); await g.shot('7-lamp-open'); await g.tap('.spot[data-id="lamp2.a"]'); await g.tighten();
     await g.wire('db.N', 'lamp2.b'); await g.shot('8-wired');
     await g.power(); await g.shot('9-lit'); await win(g); await g.shot('10-win');
-    assert.equal(await g.page.locator('.score div.on').count(), 3);
+    assert.equal(await g.page.locator('.got div.on').count(), 3);
     return g;
   },
   async shortCircuitAndShockGuard() {
@@ -80,6 +80,18 @@ const tests = {
     await g.page.waitForSelector('.card.bad', { timeout: 40000 }); assert.match(await g.page.textContent('.card'), /MCB did not trip/); await g.card();
     await g.tap('.spot[data-id="socket1"]'); await g.shot('scorched'); await g.tap('.spot[data-id="socket1.L"]'); assert.match(await g.page.textContent('.card'), /loose/); await g.card(); await g.tighten();
     await g.power(); await win(g); return g;
+  },
+  async serviceCall() {
+    const g = await open('call', 'ta'); await g.tap('#call'); await g.shot('ringing'); await g.tap('#answer'); await g.page.waitForSelector('#power');
+    assert.match(await g.say(), /பல்பு/); await g.shot('complaint'); await g.tap('#power'); await g.tap('[data-w="s1"]'); await g.tap('#tester');
+    // Follow the live end: the first wire that is live at one end and dead at the other is the broken one.
+    const wires = [['db.L', 'board.s1i'], ['board.s1o', 'lamp2.a'], ['db.N', 'lamp2.b']]; let bad;
+    const live = async (x) => { await g.at(x); await g.page.waitForFunction(() => /\d \S+$/.test(document.querySelector('.say p').textContent)); const v = +(await g.say()).match(/(\d+) \S+$/)[1]; await g.tap('#back'); return v > 100; };
+    for (const [a, b] of wires) if (await live(a) !== await live(b)) { bad = [a, b]; break; }
+    await g.shot('tested'); await g.tap('#tester'); await g.power(); bad ??= wires[2];
+    await g.at(bad[0]); await g.shot('wires'); await g.page.click('.card button:nth-of-type(2)'); assert.match(await g.say(), /அறுந்திருந்தது/);
+    await g.wire(...bad); await g.power(); if (await g.page.getAttribute('[data-w="s1"]', 'aria-pressed') === 'false') await g.tap('[data-w="s1"]');
+    await win(g); await g.shot('fixed'); assert.equal(await g.page.locator('.got div.on').count(), 2); return g;
   },
   async socketAndOverload() {
     const g = await open('free', 'en', { width: 900, height: 520 }); await g.job(6);

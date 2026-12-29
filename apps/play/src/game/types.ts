@@ -8,7 +8,7 @@ export type Device = Base & (
   | { type: 'socket' }
 );
 /** Terminal ids look like "db.L", "board.s1i", "lamp1.a". */
-export interface Wire { id: number; a: string; b: string; colour: Colour }
+export interface Wire { id: number; a: string; b: string; colour: Colour; /** Copper snapped inside the insulation: looks fine, carries nothing. */ broken?: boolean }
 export interface Setup {
   wires: Wire[];
   switches: Record<string, boolean>;

@@ -18,7 +18,7 @@ function tone(at: number, freq: number, length: number, vol: number) {
   o.frequency.value = freq; o.type = 'triangle'; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + length);
   o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + length);
 }
-export function play(name: 'tap' | 'screw' | 'switch' | 'breaker' | 'trip' | 'win' | 'turn' | 'tight' | 'crackle') {
+export function play(name: 'tap' | 'screw' | 'switch' | 'breaker' | 'trip' | 'win' | 'turn' | 'tight' | 'crackle' | 'ring') {
   if (!sound.on || !ctx) return;
   if (name === 'tap') noise(0, 0.03, 2200, 0.25);
   if (name === 'screw') for (let i = 0; i < 4; i++) noise(i * 0.06, 0.04, 3200 + i * 200, 0.3);
@@ -28,6 +28,7 @@ export function play(name: 'tap' | 'screw' | 'switch' | 'breaker' | 'trip' | 'wi
   if (name === 'switch') { noise(0, 0.02, 2600, 0.8); noise(0.025, 0.03, 1300, 0.5); }
   if (name === 'breaker') { noise(0, 0.05, 900, 1.2); noise(0.04, 0.06, 400, 1); }
   if (name === 'trip') { noise(0, 0.28, 3500, 1.1, 'highpass'); noise(0.05, 0.12, 500, 2); navigator.vibrate?.([60, 40, 160]); }
+  if (name === 'ring') for (let i = 0; i < 2; i++) for (let k = 0; k < 9; k++) tone(i * 1.1 + k * 0.05, k % 2 ? 1320 : 1047, 0.06, 0.12);
   if (name === 'win') [523, 659, 784, 1047].forEach((f, i) => tone(i * 0.11, f, 0.45, 0.16));
 }
 /** Faint 50 Hz mains hum while current flows. */
