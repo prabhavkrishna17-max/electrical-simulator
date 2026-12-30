@@ -104,6 +104,24 @@ export function strands(r: number, from: number, to: number, mat: T.Material = c
   m.castShadow = true;
   return m;
 }
+/** The insulating cap over the bare end of a wire that is left over while the power is on. */
+export function cap(r: number) {
+  const pts = [
+      [1.32, -0.13],
+      [1.4, -0.11],
+      [1.4, -0.05],
+      [1.24, -0.03],
+      [1.18, 0.36],
+      [1.02, 0.45],
+      [0.62, 0.5],
+      [0, 0.51],
+    ].map(([x, y]) => new T.Vector2(x * r, y)),
+    m = new T.Mesh(new T.LatheGeometry(pts, 24), nylon);
+  m.castShadow = true;
+  m.visible = false;
+  return m;
+}
+const nylon = new T.MeshStandardMaterial({ color: 0xe9e4d4, roughness: 0.42, side: T.DoubleSide });
 const letters = new Map<string, T.Texture>();
 /** The white marker sleeve near the end of a wire, printed with a letter: colour is never the only sign. */
 export function sleeve(c: string, r: number) {

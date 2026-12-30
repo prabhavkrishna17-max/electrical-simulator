@@ -157,13 +157,13 @@ export function shrink(root: HTMLElement) {
       h.style.fontSize = `${size}px`;
     }
   });
-  // a long lesson in large letters, on a phone held sideways
+  // a long lesson in large letters, on a phone held sideways. Measured without the title's jump, which reaches further for a moment
   const msg = root.querySelector<HTMLElement>('.msg'),
     why = msg?.querySelector<HTMLElement>('.why');
   if (!msg || !why) return;
   why.style.fontSize = '';
   let size = parseFloat(getComputedStyle(why).fontSize);
-  for (let i = 0; i < 12 && msg.scrollHeight > msg.clientHeight + 1; i++) {
+  for (let i = 0; i < 12 && why.offsetTop + why.offsetHeight > msg.clientHeight + 1; i++) {
     size *= 0.95;
     why.style.fontSize = `${size}px`;
   }

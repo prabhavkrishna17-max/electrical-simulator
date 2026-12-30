@@ -3,7 +3,7 @@ import { forget, makeGear, type Gear } from './gear';
 import { BOARD, type Level, type Placed, type Place, type Result, type State } from './levels';
 import { blocks, ground, makeLying, mouth, mouths, N, seat, settle, TIP, type Block, type Lying } from './lay';
 import { FILL, Photo, TALL, type View } from './photo';
-import { flowing, pvc, PVC, Rope, sleeve, strands } from './wires';
+import { cap, flowing, pvc, PVC, Rope, sleeve, strands } from './wires';
 import { DRUM, STEP } from './sound';
 import { Sparks } from './sparks';
 
@@ -63,6 +63,7 @@ interface Cable {
   vel: T.Vector3;
   aim: T.Vector3;
   tip: T.Group;
+  cap: T.Mesh;
   mark: T.Mesh;
   rope: Rope;
   glow: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
@@ -254,7 +255,8 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
         end = new T.Mesh(new T.CylinderGeometry(r * 0.97, r, 0.05, 14), mat);
       end.position.y = -0.1;
       end.castShadow = true;
-      const tip = new T.Group().add(cu, end),
+      const cover = cap(r),
+        tip = new T.Group().add(cu, end, cover),
         rope = new Rope(mat, N),
         rest = lie.end.clone(),
         glow = new T.Mesh(rope.mesh.geometry, flowing());
@@ -274,6 +276,7 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
         vel: new T.Vector3(),
         aim: rest.clone(),
         tip,
+        cap: cover,
         mark: mk,
         rope,
         glow,
@@ -559,6 +562,7 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
     plugAt: (id: string) => cables.find((c) => c.id === id)!.pos,
     power(on: boolean) {
       power = on;
+      for (const c of cables) c.cap.visible = on && !placed[c.id]; // no bare end is left hanging on a live board
       wake();
     },
     /** Draw again even if nothing seems to move. */
@@ -634,6 +638,7 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
       wantZoom = 0;
       (soot.material as T.MeshBasicMaterial).opacity *= 0.55;
       for (const c of cables) {
+        c.cap.visible = false;
         c.mat.emissiveIntensity = 0;
         c.mat.color.set(PVC[lv.plugs.find((p) => p.id === c.id)!.colour]);
       }

@@ -1,6 +1,7 @@
 // Plays the built game with real drags and taps. Run: npm run build && npm run e2e [test ...]
 // Needs Playwright with Chromium. Screenshots go to $SHOTS if set.
 import { createRequire } from 'node:module';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -8,9 +9,9 @@ import { createServer as sources } from 'vite';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.env.SHOTS,
   only = process.argv.slice(2);
-const browser = await chromium.launch({
-  args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-});
+/** Each worker has a browser of its own: one browser draws only one page at a time. */
+const browser = new AsyncLocalStorage(),
+  launch = () => chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 // The game is opened from a web address, as players do. Opened as a file, Chromium sometimes forgets what a test stored.
 const html = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
 /** The same page with every letter `k` times larger, as on a phone set to large text. Sizes in em follow their parent by themselves. */
@@ -79,15 +80,24 @@ const ENDS = {
 
 async function open(
   name,
-  { lang = 'en', done = 0, view = { width: 390, height: 844 }, scale = 1, touch = false, text = 1 } = {},
+  {
+    lang = 'en',
+    done = 0,
+    view = { width: 390, height: 844 },
+    // words and buttons keep their places with half the dots, and the picture is drawn four times faster
+    scale = shots ? 1 : 0.5,
+    touch = false,
+    text = 1,
+    motion = !!process.env.MOTION,
+  } = {},
 ) {
-  const ctx = await browser.newContext({
+  const ctx = await browser.getStore().newContext({
     viewport: view,
     deviceScaleFactor: scale,
     hasTouch: touch,
     isMobile: touch,
     ignoreHTTPSErrors: true,
-    reducedMotion: process.env.MOTION ? 'no-preference' : 'reduce',
+    reducedMotion: motion ? 'no-preference' : 'reduce',
   });
   await ctx.addInitScript(
     ([l, d]) => {
@@ -144,7 +154,7 @@ async function open(
     play: async () => {
       await page.click('#play');
       await page.waitForSelector('#points button');
-      await page.waitForTimeout(process.env.MOTION ? 1500 : 120);
+      await page.waitForTimeout(motion ? 1500 : 120);
     },
     drag: async (plug, hole) => {
       const a = await mid(`[data-p="${plug}"]`),
@@ -361,6 +371,17 @@ const tests = {
     await g.fill({ red: 'a.L', black: 'a.N' });
     await g.power();
     await g.ends('win');
+    return g;
+  },
+  async lesson() {
+    // with everything moving, as on most phones: the lesson keeps its full size
+    const g = await open('lesson', { done: 15, motion: true });
+    await g.play();
+    await g.fill(RIGHT[15]);
+    await g.run('win', 1);
+    await g.page.waitForTimeout(1500);
+    await g.shot('won');
+    assert.equal(await g.page.evaluate(() => getComputedStyle(document.querySelector('.why p')).fontSize), '21px');
     return g;
   },
   again: () => again(['pop', 'half', 'over', 'guard']),
@@ -614,9 +635,9 @@ const tests = {
 };
 let failed = 0;
 const queue = Object.entries(tests).filter(([name]) => !only.length || only.includes(name));
-/** Two tests at a time: every page draws its 3D picture on the processor here. */
 await Promise.all(
-  Array.from({ length: Number(process.env.JOBS ?? 2) }, async () => {
+  Array.from({ length: Math.min(queue.length, Number(process.env.JOBS ?? 2)) }, async () => {
+    browser.enterWith(await launch());
     for (let next = queue.shift(); next; next = queue.shift()) {
       const [name, run] = next;
       try {
@@ -629,8 +650,8 @@ await Promise.all(
         console.log('FAIL', name, e.message.slice(0, 1200));
       }
     }
+    await browser.getStore().close();
   }),
 );
-await browser.close();
 process.exit(failed ? 1 : 0);
 export {};
