@@ -10,8 +10,8 @@ const url = new URL('../dist/index.html', import.meta.url).href;
 const RIGHT = [{ red: 'a.L' }, { red: 'a.L', black: 'a.N' }, { red: 'a.L', black: 'a.N' }, { red: 's.in', loop: 'a.L', black: 'a.N' }, { red: 'a.L', black: 'a.N', green: 'a.E' }, { red: 'a.L', black: 'a.N', red2: 'a.L2', black2: 'a.N2' },
   { red: 'a.L', black: 'a.N' }, { red: 's.in', loop: 'a.L', black: 'a.N', green: 'a.E' }, { red: 'a.L', black: 'a.N', green: 'a.E' }, { red: 's.in', loop: 'a.L', black: 'a.N', green: 'a.E' }];
 
-async function open(name, { lang = 'en', done = 0, view = { width: 390, height: 844 }, scale = 1 } = {}) {
-  const ctx = await browser.newContext({ viewport: view, deviceScaleFactor: scale, ignoreHTTPSErrors: true, reducedMotion: process.env.MOTION ? 'no-preference' : 'reduce' });
+async function open(name, { lang = 'en', done = 0, view = { width: 390, height: 844 }, scale = 1, touch = false } = {}) {
+  const ctx = await browser.newContext({ viewport: view, deviceScaleFactor: scale, hasTouch: touch, isMobile: touch, ignoreHTTPSErrors: true, reducedMotion: process.env.MOTION ? 'no-preference' : 'reduce' });
   await ctx.addInitScript(([l, d]) => { if (!localStorage.getItem('current.lang')) { localStorage.setItem('current.lang', l); localStorage.setItem('current.done', d); } }, [lang, String(done)]);
   const page = await ctx.newPage(), errors = [];
   page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && !/ERR_|net::/.test(m.text()) && errors.push(m.text()));
@@ -49,6 +49,13 @@ const tests = {
       const g = await open(r, { done }); await g.play(); await g.fill(map); await g.shot('wired'); await g.power(); await g.ends(r); await g.shot('end', 700); assert.deepEqual(g.errors, []); await g.page.context().close();
     }
     return open('dangers');
+  },
+  async fingers() { // a real touch drag on a small phone, on the level with the most plugs
+    const g = await open('touch', { lang: 'ta', done: 9, view: { width: 360, height: 640 }, touch: true }), cdp = await g.page.context().newCDPSession(g.page);
+    const mid = async (s) => { const b = await g.page.locator(s).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }, send = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
+    await g.page.tap('#play'); await g.page.waitForSelector('#points button'); await g.page.waitForTimeout(150);
+    for (const [k, v] of Object.entries(RIGHT[9])) { const a = await mid(`[data-p="${k}"]`), b = await mid(`[data-h="${v}"]`); await send('touchStart', a); for (const u of [0.3, 0.7, 1]) await send('touchMove', { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u }); await send('touchEnd'); }
+    await g.page.tap('#power'); await g.page.tap('#press'); await g.ends('win'); return g;
   },
   async tapsAndKeys() { // no dragging: tap a plug, tap a hole; or use only the keyboard
     const g = await open('taps', { lang: 'hi', done: 1 }); await g.play();
