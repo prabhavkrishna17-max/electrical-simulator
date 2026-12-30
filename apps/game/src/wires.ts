@@ -9,9 +9,9 @@ export const pvc = (c: number) => new T.MeshPhysicalMaterial({ color: c, roughne
 /** A round flexible wire. Its shape is changed in place, so nothing is thrown away while a finger moves. */
 export class Rope {
   readonly mesh: T.Mesh; readonly points: T.Vector3[];
-  private pos: Float32Array; private nor: Float32Array;
-  constructor(mat: T.Material, private n = 36, private m = 10) {
-    const g = new T.BufferGeometry(), count = (n + 1) * (m + 1), idx: number[] = [], uv = new Float32Array(count * 2);
+  private pos: Float32Array; private nor: Float32Array; private uv: Float32Array;
+  constructor(mat: T.Material, private n = 36, private m = 12) {
+    const g = new T.BufferGeometry(), count = (n + 1) * (m + 1), idx: number[] = [], uv = this.uv = new Float32Array(count * 2);
     this.pos = new Float32Array(count * 3); this.nor = new Float32Array(count * 3); this.points = Array.from({ length: n + 1 }, () => new T.Vector3());
     for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) { const k = i * (m + 1) + j; uv[k * 2] = i / n; uv[k * 2 + 1] = j / m; if (i < n && j < m) idx.push(k, k + 1, k + m + 1, k + 1, k + m + 2, k + m + 1); }
     g.setAttribute('position', new T.BufferAttribute(this.pos, 3)); g.setAttribute('normal', new T.BufferAttribute(this.nor, 3)); g.setAttribute('uv', new T.BufferAttribute(uv, 2)); g.setIndex(idx);
@@ -19,12 +19,13 @@ export class Rope {
   }
   along(c: T.Curve<T.Vector3>) { for (let i = 0; i <= this.n; i++) c.getPoint(i / this.n, this.points[i]); return this; }
   build(r: number) {
-    const P = this.points, w = this.m + 1; A.set(0, 0, 1);
+    const P = this.points, w = this.m + 1; let long = 0; A.set(0, 0, 1);
     for (let i = 0; i <= this.n; i++) {
+      if (i) long += P[i].distanceTo(P[i - 1]); for (let j = 0; j < w; j++) this.uv[(i * w + j) * 2] = long;
       B.subVectors(P[Math.min(this.n, i + 1)], P[Math.max(0, i - 1)]).normalize(); A.addScaledVector(B, -A.dot(B)); if (A.lengthSq() < 1e-6) A.set(1, 0, 0).addScaledVector(B, -B.x); A.normalize(); C.crossVectors(B, A);
       for (let j = 0; j < w; j++) { const a = j / this.m * Math.PI * 2, c = Math.cos(a), s = Math.sin(a), k = (i * w + j) * 3, x = A.x * c + C.x * s, y = A.y * c + C.y * s, z = A.z * c + C.z * s; this.nor[k] = x; this.nor[k + 1] = y; this.nor[k + 2] = z; this.pos[k] = P[i].x + x * r; this.pos[k + 1] = P[i].y + y * r; this.pos[k + 2] = P[i].z + z * r; }
     }
-    const g = this.mesh.geometry; g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
+    const g = this.mesh.geometry; g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = g.attributes.uv.needsUpdate = true;
   }
 }
 const A = new T.Vector3(), B = new T.Vector3(), C = new T.Vector3();
@@ -48,3 +49,10 @@ export function sleeve(c: Colour, r: number) {
   const g = new T.LatheGeometry(pts, 28), m = new T.Mesh(g, new T.MeshStandardMaterial({ map: t, roughness: 0.55 })), uv = g.attributes.uv, p = g.attributes.position;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) + 0.625, (p.getY(i) + h / 2) / h); m.castShadow = true; return m;
 }
+
+/** Light that runs along a wire while current flows in it. `uv.x` is the length along the wire. */
+export const flowing = () => new T.ShaderMaterial({
+  uniforms: { at: { value: 0 }, k: { value: 0 }, tint: { value: new T.Color(1, 0.72, 0.3) } }, transparent: true, depthWrite: false, toneMapped: false, blending: T.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+  vertexShader: 'varying float x;varying vec3 n,e;void main(){x=uv.x;vec4 q=modelViewMatrix*vec4(position,1.);n=normalMatrix*normal;e=-q.xyz;gl_Position=projectionMatrix*q;}',
+  fragmentShader: 'varying float x;varying vec3 n,e;uniform float at,k;uniform vec3 tint;void main(){float f=fract((x-at)/1.25)-.5,c=max(dot(normalize(n),normalize(e)),0.);gl_FragColor=vec4(tint*k*pow(c,2.2)*(1.5*exp(-f*f*70.)+.1),1.);\n#include <colorspace_fragment>\n}',
+});

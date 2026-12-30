@@ -22,6 +22,7 @@ else{float r=length(q),k=n(q*1.6+s)*.6+n(q*3.7-s)*.3+n(q*8.+s)*.1;float a=smooth
     for (let i = 0; i < n; i++) { const b = this.take(), s = o.spread ?? 0.4; b.p.copy(at); b.p.x += (Math.random() - 0.5) * s; b.p.y += (Math.random() - 0.5) * s; b.v.set((Math.random() - 0.5) * 0.7, o.rise * (0.6 + Math.random() * 0.8), 0.3 + Math.random() * 0.3); Object.assign(b, { full: o.life * (0.7 + Math.random() * 0.6), size: o.size * (0.7 + Math.random() * 0.6), smoke: true, fall: 0, heat: o.dark ?? 0.3, floor: -9 }); b.life = b.full; }
   }
   private take() { const b = this.bits[this.next]; this.next = (this.next + 1) % MAX; return b; }
+  get busy() { return this.mesh.visible; }
   clear() { for (const b of this.bits) b.life = 0; }
   tick(dt: number) {
     const { at, dir, look, tint } = this.a; let any = false;

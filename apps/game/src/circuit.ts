@@ -77,6 +77,8 @@ function measure(l: Level, placed: Placed, closed: boolean) {
     works: l.machines.map((m) => Math.abs(v(`${m}.L`) - v(`${m}.N`)) >= P.supplyVoltage * P.workingShare),
     /** Live even at the side that should be at rest. */
     swapped: l.machines.some((m) => Math.abs(v(`${m}.N`)) > P.touchVoltageLimit),
+    /** Current in each loose wire, positive from its fixed end to its plug. */
+    wires: Object.fromEntries(l.plugs.filter((p) => placed[p.id]).map((p) => [p.id, amps[`wire ${p.id}`] ?? 0])) as Record<string, number>,
     thin: Math.max(0, ...l.plugs.filter((p) => p.thin && placed[p.id]).map((p) => Math.abs(amps[`wire ${p.id}`]))),
   };
 }
@@ -102,3 +104,29 @@ export function remix(l: Level, night: number): Level {
 }
 /** Only for help after a mistake: the plugs that sit in a wrong hole. */
 export const wrong = (l: Level, placed: Placed) => l.plugs.filter((p) => placed[p.id] && l.holes.find((h) => h.id === placed[p.id])!.node !== p.goal).map((p) => p.id);
+
+/** The current in every wire, in amperes, from the fixed end to the plug. `closed`: the wall switch is pressed. */
+export const currents = (l: Level, placed: Placed, closed: boolean) => measure(l, placed, closed).wires;
+
+// ---------- jobs ----------
+export interface Job { n: number; level: Level; /** Which of the two photographed terminal orders. */ order: number; kind: 'wire' | 'repair'; /** How the board looks when the player arrives. */ start: Placed; /** Plugs that cannot be moved. */ fixed: string[]; symptom: Exclude<Result, 'win'> | null }
+export interface Mistake { placed: Placed; result: Exclude<Result, 'win'>; moves: number }
+
+/** Every way a careless electrician could have left this board: one or two plugs wrong, or one plug left loose. The circuit names the result. */
+export function mistakes(l: Level): Mistake[] {
+  const out: Mistake[] = [], add = (placed: Placed, moves: number) => { const result = judge(l, placed); if (result !== 'win') out.push({ placed, result, moves }); };
+  const fill = (i: number, placed: Placed) => {
+    if (i === l.holes.length) { const moves = wrong(l, placed).length; if (moves) add({ ...placed }, moves); else for (const id of Object.keys(placed)) { const { [id]: _, ...rest } = placed; add(rest, 1); } return; }
+    for (const p of l.plugs) if (!placed[p.id]) fill(i + 1, { ...placed, [p.id]: l.holes[i].id });
+  };
+  fill(0, {}); return out.filter((m) => m.moves <= 2);
+}
+/** The same small number for the same job, so a job can be opened again. */
+const pick = (n: number, of: number) => (Math.imul(n + 7, 2654435761) >>> 8) % of;
+/** Job number n. The first night is wiring; from the second night on, somebody was there before and made a mistake. */
+export function job(n: number): Job {
+  const night = Math.floor(n / LEVELS.length), base = LEVELS[n % LEVELS.length], order = night % 2, level = remix(base, order);
+  if (!night) return { n, level, order, kind: 'wire', start: { ...GIVEN[level.id] }, fixed: Object.keys(GIVEN[level.id] ?? {}), symptom: null };
+  const all = mistakes(level), kinds = [...new Set(all.map((m) => m.result))].sort(), kind = kinds[(n + night) % kinds.length], same = all.filter((m) => m.result === kind), easy = night === 1 ? same.filter((m) => m.moves === Math.min(...same.map((x) => x.moves))) : same;
+  const m = easy[pick(n, easy.length)]; return { n, level, order, kind: 'repair', start: { ...m.placed }, fixed: [], symptom: m.result };
+}

@@ -1,8 +1,9 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { BOARD, type Level, type Placed, type Place, type Result } from './circuit';
+import { blocks, DEEP, ground, makeLying, N, settle, TIP, type Block, type Lying } from './lay';
 import { FILL, Photo, TALL, type View } from './photo';
-import { pvc, PVC, Rope, sleeve, strands } from './wires';
+import { flowing, pvc, PVC, Rope, sleeve, strands } from './wires';
 import { DRUM, STEP } from './sound';
 import { Sparks } from './sparks';
 
@@ -15,8 +16,7 @@ const WAKE: Record<Place, (t: number) => number> = { bulb: soft(0.07), fan: tube
 /** The speakers shake with the drum that sound.ts plays. */
 const thump = (t: number) => { const k = (t / STEP) % 16; let last = 99; for (const h of DRUM) { const d = (k - h + 16) % 16; if (d < last) last = d; } return Math.exp(-last * STEP * 11); };
 
-interface Cable { id: string; r: number; down: boolean; base: T.Vector3; rest: T.Vector3; pos: T.Vector3; vel: T.Vector3; aim: T.Vector3; tip: T.Group; mark: T.Mesh; rope: Rope; mat: T.MeshPhysicalMaterial; tilt: number; lean: number; still: boolean; curve: T.CubicBezierCurve3 }
-const ground = (r: number) => r * 1.25 + 0.03;
+interface Cable { id: string; r: number; lie: Lying; rest: T.Vector3; pos: T.Vector3; vel: T.Vector3; aim: T.Vector3; tip: T.Group; mark: T.Mesh; rope: Rope; glow: T.Mesh<T.BufferGeometry, T.ShaderMaterial>; mat: T.MeshPhysicalMaterial; tilt: number; lean: number; /** How far each point is lifted by what lies under it. */ lift: Float64Array; amps: number }
 
 export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
   const gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -46,37 +46,44 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
   const halo = haze(0xffe2a8, 2.3), open = [0, 1, 2, 3, 4].map(() => haze(0xffe2a8, 1.7)); scene.add(halo, ...open);
   const arcMat = new T.MeshBasicMaterial({ color: new T.Color(3.2, 3.8, 6), toneMapped: false, blending: T.AdditiveBlending, transparent: true, depthWrite: false }), arcs = [0, 1, 2].map(() => { const r = new Rope(arcMat, 14, 5); r.mesh.castShadow = false; r.mesh.visible = false; scene.add(r.mesh); return r; });
 
-  let cables: Cable[] = [], fixed: T.Object3D[] = [], lv: Level, home = true, placed: Placed = {}, held = '', over = '', power = false, pressed = false, live = -1, lit = 0, wantLit = false, dead = 0, shake = 0, flash = 0, burning = -1, arcing = 0, poke = 0, bulbs: number[] = new Array(10).fill(0), bulbGoal = 0;
+  let cables: Cable[] = [], /** From the bottom wire to the top one. */ pile: Cable[] = [], parts: Block[] = [], still = false, awake = 60, flow = 0, wantFlow = 0, run = 0, fade = 0, busy = true, fixed: T.Object3D[] = [], lv: Level, home = true, placed: Placed = {}, held = '', over = '', power = false, pressed = false, live = -1, lit = 0, wantLit = false, dead = 0, shake = 0, flash = 0, burning = -1, arcing = 0, poke = 0, bulbs: number[] = new Array(10).fill(0), bulbGoal = 0;
   let size = { w: 1, h: 1 }, night = 0, zoom = 0, wantZoom = 0, turn = 0, envs: { off: T.Texture | null; on: T.Texture | null } = { off: null, on: null };
   const view: View = { e: 1, x: 0, y: 0, asp: 1 }, V = new T.Vector3(), Q = new T.Vector3(), wide = () => size.w / size.h > 0.56;
 
   function setWires() {
-    cables.forEach((c) => { c.rope.mesh.geometry.dispose(); scene.remove(c.rope.mesh, c.tip, c.mark); }); fixed.forEach((o) => scene.remove(o)); board.clear(); cables = []; fixed = [];
+    cables.forEach((c) => { c.rope.mesh.geometry.dispose(); scene.remove(c.rope.mesh, c.glow, c.tip, c.mark); }); fixed.forEach((o) => scene.remove(o)); board.clear(); cables = []; fixed = []; parts = blocks(lv); still = false; const lying = makeLying(lv);
     solid(6.16, 7.35, 0.02, 0, 3.325, -0.02); solid(BOX.w - 0.06, BOX.h, 0.97, BOX.at[0], BOX.at[1]);
     if (lv.switched) solid(1.6, 1.48, 0.4, SW.at[0], SW.at[1]);
     const mouth = (x: number, y: number, small: boolean) => { const [w, h, d, up] = small ? [0.66, 0.62, 0.5, 0.21] : [0.95, 1.36, 0.62, 0.35]; solid(w, h - up, d, x, y + up + (h - up) / 2); };
     for (const h of lv.holes) mouth(h.at[0], h.at[1], h.id === 's.in'); if (lv.switched) mouth(SW.out[0], SW.out[1], true);
     const row = lv.holes.filter((h) => h.id !== 's.in'), first = row.length > 3 ? [...row].sort((a, b) => a.at[0] - b.at[0]).slice(0, 2) : row; solid(0.44, 0.5, 0.5, first.reduce((s, h) => s + h.at[0], 0) / first.length, 6.88);
-    const heavy = lv.plugs.some((p) => p.thin);
     lv.plugs.forEach((p, i) => {
-      const up = p.from.startsWith('src'), mat = pvc(PVC[p.colour]), r = p.thin ? 0.05 : heavy && p.colour === 'L' && up ? 0.165 : 0.112, z = p.from === 's.out' ? 0.37 : up ? 0.34 : ground(r);
+      const lie = lying[i], r = lie.r, z = lie.base.z, mat = pvc(PVC[p.colour]);
       const cu = strands(r * 0.62, -0.12, 0.44), mk = sleeve(p.colour, r), end = new T.Mesh(new T.CylinderGeometry(r * 0.97, r, 0.05, 14), mat); end.position.y = -0.1; end.castShadow = true;
-      const tip = new T.Group().add(cu, end), rope = new Rope(mat), rest = new T.Vector3(p.rest[0], p.rest[1], ground(r));
-      const c: Cable = { id: p.id, r, down: !up, base: new T.Vector3(p.base[0], p.base[1] - (up ? 0.12 : p.from === 's.out' ? 0.04 : 0), z), rest, pos: rest.clone(), vel: new T.Vector3(), aim: rest.clone(), tip, mark: mk, rope, mat, tilt: (i % 2 ? -1 : 1) * (0.1 + (i * 0.37 % 1) * 0.16), lean: 0, still: false, curve: new T.CubicBezierCurve3(new T.Vector3(), new T.Vector3(), new T.Vector3(), new T.Vector3()) };
+      const tip = new T.Group().add(cu, end), rope = new Rope(mat, N), rest = lie.end.clone(), glow = new T.Mesh(rope.mesh.geometry, flowing()); glow.frustumCulled = false; glow.renderOrder = 4;
+      const c: Cable = { id: p.id, r, lie, rest, pos: rest.clone(), vel: new T.Vector3(), aim: rest.clone(), tip, mark: mk, rope, glow, mat, tilt: (i % 2 ? -1 : 1) * (0.1 + (i * 0.37 % 1) * 0.16), lean: 0, lift: new Float64Array(N + 1 + TIP).fill(-1), amps: 0 };
       if (p.from === 's.out') { const s = strands(r * 0.62, -0.06, 0.24); s.position.set(p.base[0], p.base[1], z); fixed.push(s); }
       if (p.from.startsWith('b.')) { const [x, y] = p.base, s = new Rope(mat, 18).along(new T.CatmullRomCurve3([[x, y + 0.02, z], [x, y + 0.3, z + 0.02], [x, 7.0, z + 0.05], [x, 7.12, 0], [x * 0.98, 7.0, -0.5]].map((q) => new T.Vector3(...q as [number, number, number])))); s.build(r); fixed.push(s.mesh); }
-      cables.push(c); scene.add(rope.mesh, tip, mk);
-    });
+      cables.push(c); scene.add(rope.mesh, glow, tip, mk);
+    }); pile = [...cables];
     if (fixed.length) scene.add(...fixed); rocker.visible = lv.switched;
   }
-  function bend(c: Cable) {
-    const e = c.curve, end = c.tip.position, s = Math.sin(c.lean), k = Math.cos(c.lean); e.v0.copy(c.base); e.v3.set(end.x + s * 0.1, end.y - k * 0.1, end.z); const gap = c.base.distanceTo(e.v3), low = ground(c.r), d = clamp(gap * 0.5, c.down ? 1.3 : 0.45, 2.2);
-    e.v1.set(c.base.x - c.vel.x * 0.02, c.down ? Math.min(c.base.y - 0.9, end.y - 1.5) : c.base.y + d, c.down ? Math.max(low, c.base.z) : c.base.z + 0.3); e.v2.set(e.v3.x + s * d * 0.8 - c.vel.x * 0.03, e.v3.y - k * d * 0.85, Math.max(low, lerp(end.z, low, 0.35)));
-    c.rope.along(e); for (const p of c.rope.points) { if (p.y > BOX.at[1] + BOX.h / 2 + 0.25 && p.z < low) p.z = low; } c.rope.build(c.r);
-    const P = c.rope.points; let i = P.length - 1, far = 0; while (i > 1 && far < 0.45) { far += P[i].distanceTo(P[i - 1]); i--; } c.mark.position.copy(P[i]); c.mark.quaternion.setFromUnitVectors(UP, V.subVectors(P[i + 1], P[i - 1]).normalize()); // the sleeve sits on the wire, however it bends
+  /** All wires together: each one rests on the wires under it. */
+  function drape(dt: number) {
+    for (const c of cables) { const w = c.lie; w.end.copy(c.pos); w.lean = c.lean; w.sway = calm ? 0 : c.vel.x; w.hole = c.id === held ? '' : placed[c.id] ?? ''; w.free = !w.hole && c.id !== held; if (w.free) w.end.z = Math.max(w.end.z, ground(c.r)); }
+    settle(pile.map((c) => c.lie), parts); let moving = false; const k = calm ? 1 : Math.min(1, dt * 16);
+    for (const c of cables) {
+      const { pts, z } = c.lie, P = c.rope.points, L = c.lift, last = N + TIP;
+      for (let i = 0; i <= last; i++) { const want = z[i]; if (L[i] < 0) L[i] = want; const d = (want - L[i]) * k; if (Math.abs(want - L[i]) > 0.002) moving = true; L[i] += d; pts[i].z += L[i] - want; if (i <= N) P[i].copy(pts[i]); }
+      c.rope.build(c.r); const a = pts[N], b = pts[last]; c.tip.position.lerpVectors(a, b, 0.1 / 0.54); c.tip.quaternion.setFromUnitVectors(UP, V.subVectors(b, a).normalize());
+      let i = N, far = 0; while (i > 1 && far < 0.45) { far += P[i].distanceTo(P[i - 1]); i--; } c.mark.position.copy(P[i]); c.mark.quaternion.setFromUnitVectors(UP, V.subVectors(P[i + 1], P[i - 1]).normalize()); // the sleeve sits on the wire, however it bends
+    }
+    return moving;
   }
 
   // ---------- what the screen shows ----------
+  /** When nothing moves, nothing is drawn: that saves the battery. */
+  const wake = () => { awake = 45; };
   let ease = 0, slow = 0, frames = 0;
   const ratio = () => Math.min(devicePixelRatio, [2, 1.5, 1][ease]);
   /** On a slow phone the picture gets a little softer before it ever stutters. */
@@ -88,34 +95,43 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
     const q = NEAR * HALF; cam.projectionMatrix.makePerspective(q * (view.x - e * asp), q * (view.x + e * asp), q * (y + e), q * (y - e), NEAR, END); if (shake > 0 && !calm) { cam.projectionMatrix.elements[8] += (Math.random() - 0.5) * 0.02 * shake; cam.projectionMatrix.elements[9] += (Math.random() - 0.5) * 0.02 * shake; } cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   }
   const where = (x: number, y: number, z: number) => { V.set(x, y, z).project(cam); return { x: (V.x + 1) / 2 * size.w, y: (1 - V.y) / 2 * size.h }; };
-  const deep = (id: string) => id === 's.in' ? 0.37 : 0.44, holeAt = (id: string) => lv.holes.find((h) => h.id === id)!;
+  const deep = (id: string) => id === 's.in' ? DEEP.small : DEEP.row, holeAt = (id: string) => lv.holes.find((h) => h.id === id)!;
   function blast(x: number, y: number, z: number, k: number) { V.set(x, y, z).project(cam); flash = k; photo.blast(k, V.x * view.e * view.asp + view.x, V.y * view.e + view.y); spark.position.set(x, y, z + 1); }
   async function pictures(shot: Place | 'home') {
     const my = ++turn; canvas.style.transition = 'none'; canvas.style.opacity = '0'; try { await photo.show(shot, night, wide()); } catch (e) { console.error(e); } if (my !== turn) return; // even without a picture the wires must be seen
     for (const k of ['off', 'on'] as const) { envs[k]?.dispose(); envs[k] = photo.env[k] ? pm.fromEquirectangular(photo.env[k]!).texture : null; } scene.environment = envs.off;
-    frames = slow = 0; requestAnimationFrame(() => requestAnimationFrame(() => { canvas.style.transition = calm ? 'none' : 'opacity .45s'; canvas.style.opacity = '1'; }));
+    wake(); frames = slow = 0; requestAnimationFrame(() => requestAnimationFrame(() => { canvas.style.transition = calm ? 'none' : 'opacity .45s'; canvas.style.opacity = '1'; }));
   }
+
+  // Android may take the graphics memory away while the game is in the background.
+  canvas.addEventListener('webglcontextrestored', () => { still = false; torch.shadow.map?.dispose(); torch.shadow.map = null; void pictures(home ? 'home' : lv.id); });
 
   return {
     calm,
-    resize(w: number, h: number) { const was = wide(); size = { w, h }; gl.setPixelRatio(ratio()); gl.setSize(w, h, false); look(); if (was !== wide() && turn) void pictures(home ? 'home' : lv.id); },
+    resize(w: number, h: number) { wake(); const was = wide(); size = { w, h }; gl.setPixelRatio(ratio()); gl.setSize(w, h, false); look(); if (was !== wide() && turn) void pictures(home ? 'home' : lv.id); },
     /** The first screen: a house in the evening, with one bulb burning for every finished place. */
-    lobby(done: number, fresh: boolean) { home = true; night = 0; live = -1; lit = zoom = wantZoom = 0; wantLit = power = false; sparks.clear(); bulbGoal = done; bulbs = bulbs.map((_, i) => i < done - (fresh ? 1 : 0) ? 1 : 0); dead = 0; look(); void pictures('home'); },
+    lobby(done: number, fresh: boolean) { home = true; wantFlow = flow = 0; wake(); night = 0; live = -1; lit = zoom = wantZoom = 0; wantLit = power = false; sparks.clear(); bulbGoal = done; bulbs = bulbs.map((_, i) => i < done - (fresh ? 1 : 0) ? 1 : 0); dead = 0; look(); void pictures('home'); },
     load(level: Level, order: number) {
-      home = false; lv = level; night = order; placed = {}; held = over = ''; power = pressed = wantLit = false; live = burning = -1; lit = flash = arcing = zoom = wantZoom = 0; sparks.clear(); (soot.material as T.MeshBasicMaterial).opacity = 0; setWires(); look(); void pictures(level.id);
+      wantFlow = flow = fade = 0; wake();      home = false; lv = level; night = order; placed = {}; held = over = ''; power = pressed = wantLit = false; live = burning = -1; lit = flash = arcing = zoom = wantZoom = 0; sparks.clear(); (soot.material as T.MeshBasicMaterial).opacity = 0; setWires(); look(); void pictures(level.id);
     },
     /** Fetch the next place while the player is busy with this one. */
     soon(id: Place, order: number) { void photo.ready(id, order, wide()); },
-    place(p: Placed) { placed = { ...p }; },
-    hold(id: string, x?: number, y?: number) { held = id; if (id && x !== undefined) cables.find((q) => q.id === id)!.aim.set(x, y!, 1.15); },
-    lift(id: string) { held = id; const c = cables.find((q) => q.id === id); if (c) c.aim.set(c.pos.x, c.pos.y, 1.15); },
+    place(p: Placed) { placed = { ...p }; still = false; wake(); },
+    /** Put the plugs where they are at once, as somebody left them. */
+    settled(p: Placed) { placed = { ...p }; still = false; wake(); for (const c of cables) { const h = p[c.id] && holeAt(p[c.id]); c.pos.set(h ? h.at[0] : c.rest.x, h ? h.at[1] : c.rest.y, h ? deep(h.id) : c.rest.z); c.vel.set(0, 0, 0); c.lift.fill(-1); } },
+    /** Current in each wire: light runs along the ones that carry it. */
+    current(amps: Record<string, number>) { for (const c of cables) c.amps = amps[c.id] ?? 0; wantFlow = 1; run = 0; wake(); },
+    hold(id: string, x?: number, y?: number) { held = id; still = false; wake(); if (id && x !== undefined) cables.find((q) => q.id === id)!.aim.set(x, y!, 1.15); },
+    lift(id: string) { held = id; still = false; wake(); pile.sort((a, b) => +(a.id === id) - +(b.id === id)); const c = cables.find((q) => q.id === id); if (c) c.aim.set(c.pos.x, c.pos.y, 1.15); },
     hover(id: string) { over = id; },
     /** Pointer position on the board. */
     point(px: number, py: number) { V.set(px / size.w * 2 - 1, 1 - py / size.h * 2, 0.5).unproject(cam).sub(cam.position); const k = (0.44 - cam.position.z) / V.z; return { x: cam.position.x + V.x * k, y: cam.position.y + V.y * k }; },
     screen: (x: number, y: number, z = 0.44) => where(x, y, z),
     plugAt: (id: string) => cables.find((c) => c.id === id)!.pos,
-    power(on: boolean) { power = on; },
-    press(on: boolean) { pressed = on; },
+    power(on: boolean) { power = on; wake(); },
+    press(on: boolean) { pressed = on; wake(); },
+    /** Draw again even if nothing seems to move. */
+    wake,
     outcome(r: Result) {
       const runs = r === 'win' || r === 'swap' || r === 'stuck', top = Q.set(lv.holes[0].at[0] * 0.5, ROW + 0.1, 0.7);
       if (runs) { wantLit = true; live = 0; wantZoom = r === 'win' && !calm ? 1 : 0; }
@@ -123,26 +139,29 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
       if (r === 'trip') { shake = 0.25; blast(BOX.at[0], BOX.at[1], 1.1, 0.35); sparks.spray(Q.set(BOX.at[0], BOX.at[1], 1.2), 16, { speed: 5, life: 0.4, size: 0.8 }); }
       if (r === 'zap') { shake = 0.8; arcing = calm ? 0.2 : 1.5; blast(top.x, ROW + 1, 0.8, 0.8); }
       if (r === 'burn') { burning = 0; shake = 0.15; }
-      power = runs; dead = 0;
+      power = runs; dead = 0; still = false; wake(); if (!runs) fade = 1.5;
     },
-    calmDown() { wantLit = power = pressed = false; live = burning = -1; arcing = 0; wantZoom = 0; (soot.material as T.MeshBasicMaterial).opacity *= 0.55; for (const c of cables) { c.mat.emissiveIntensity = 0; c.mat.color.set(PVC[c.id === 'thin' ? 'L' : lv.plugs.find((p) => p.id === c.id)!.colour]); } },
+    calmDown() { wantFlow = 0; still = false; wake(); wantLit = power = pressed = false; live = burning = -1; arcing = 0; wantZoom = 0; (soot.material as T.MeshBasicMaterial).opacity *= 0.55; for (const c of cables) { c.mat.emissiveIntensity = 0; c.mat.color.set(PVC[c.id === 'thin' ? 'L' : lv.plugs.find((p) => p.id === c.id)!.colour]); } },
     /** One picture. */
     tick(t: number, dt: number) {
-      pace(dt); shake = Math.max(0, shake - dt * 1.9); flash = Math.max(0, flash * Math.exp(-dt * 9) - dt * 0.05); zoom = clamp(zoom + (wantZoom - zoom) * Math.min(1, dt * 1.6), 0, 1); look();
+      busy = shake > 0 || flash > 0 || Math.abs(wantZoom - zoom) > 0.002 || live >= 0 || burning >= 0 || arcing > 0 || !!held || sparks.busy || (home && bulbs.some((b, i) => b !== +(i < bulbGoal))) || lit > 0 && !wantLit;
+      if (fade > 0 && (fade -= dt) <= 0) wantFlow = 0;
+      shake = Math.max(0, shake - dt * 1.9); flash = Math.max(0, flash * Math.exp(-dt * 9) - dt * 0.05); zoom = clamp(zoom + (wantZoom - zoom) * Math.min(1, dt * 1.6), 0, 1); look();
       if (live >= 0) live += dt; const goal = wantLit ? calm ? 1 : WAKE[lv.id](live) : 0; lit = wantLit ? lerp(lit, goal, Math.min(1, dt * 40)) : Math.max(0, lit - dt * 5);
       const beat = lv && !home && lv.id === 'sound' && live > 0 && !calm ? thump(live) : 0;
       if (home) { dead += dt; bulbs = bulbs.map((b, i) => i < bulbGoal ? calm ? 1 : i === bulbGoal - 1 && b < 1 ? dead < 0.9 ? 0 : dead > 1.7 ? 1 : tube(dead - 0.9) * 0.98 : 1 : 0); photo.bulbs(bulbs); }
       photo.blast(flash, photo.mesh.material.uniforms.flashAt.value.x, photo.mesh.material.uniforms.flashAt.value.y); spark.intensity = flash * 260;
       photo.tick(t, dt, beat ? lit * (0.8 + 0.2 * beat) : lit, wantLit ? live : -1, beat, calm);
-      for (const o of [torch, room, board, catcher, lever, neon, neonGlow, rocker, soot, halo, ...open, ...fixed, ...cables.flatMap((c) => [c.rope.mesh, c.tip, c.mark])]) o.visible = !home; if (!home && !lv.switched) rocker.visible = false;
+      for (const o of [torch, room, board, catcher, lever, neon, neonGlow, rocker, soot, halo, ...open, ...fixed, ...cables.flatMap((c) => [c.rope.mesh, c.tip, c.mark])]) o.visible = !home; if (home) for (const c of cables) c.glow.visible = false; if (!home && !lv.switched) rocker.visible = false;
       photo.wheel.visible = !home && lv.id === 'wheel';
       if (!home) {
         const fill = FILL[lv.id] ?? [0, 0, 0]; room.color.setRGB(...fill as [number, number, number]); room.intensity = lit * 3.2; const on = lit > 0.5 && envs.on; if (scene.environment !== (on ? envs.on : envs.off)) scene.environment = on ? envs.on : envs.off; shade.opacity = 0.66 - 0.22 * lit;
         const l = Math.min(1, dt * 26); lever.rotation.x = lerp(lever.rotation.x, power ? -0.62 : 0.62, l); neonMat.emissiveIntensity = lerp(neonMat.emissiveIntensity, power ? 5 : 0, l); (neonGlow.material as T.SpriteMaterial).opacity = neonMat.emissiveIntensity * 0.11; rocker.rotation.x = lerp(rocker.rotation.x, pressed ? 0.17 : -0.17, l);
-        for (const c of cables) step(c, dt);
+        let moving = false; for (const c of cables) if (step(c, dt)) moving = true; if (moving || !still) { still = !drape(dt) && !moving; busy = true; }
+        run += dt; flow += (wantFlow - flow) * Math.min(1, dt * (wantFlow ? 7 : 3)); for (const c of cables) { const u = c.glow.material.uniforms, k = Math.abs(c.amps) > 0.02 ? flow : 0; c.glow.visible = k > 0.01; u.k.value = calm ? k * 0.6 : k; u.at.value = calm ? 0 : run * 3.4 * Math.sign(c.amps); if (c.glow.visible) busy = true; }
         hints(t, dt); trouble(t, dt);
       }
-      sparks.tick(dt); gl.render(scene, cam);
+      sparks.tick(dt); if (busy) awake = Math.max(awake, 6); if (awake <= 0) return; awake--; pace(dt); gl.render(scene, cam);
     },
   };
   function step(c: Cable, dt: number) {
@@ -150,9 +169,9 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
     const free = !hole && c.id !== held;
     if (calm) { c.vel.set(0, 0, 0); c.pos.copy(V); }
     else if (c.id === held) { Q.copy(c.pos); c.pos.lerp(V, Math.min(1, dt * 34)); c.vel.lerp(Q.subVectors(c.pos, Q).divideScalar(Math.max(dt, 0.008)), 0.4).clampLength(0, 30); }
-    else { const s = Math.min(dt, 0.032); c.vel.addScaledVector(V.sub(c.pos), (hole ? 420 : 150) * s).multiplyScalar(Math.exp(-(hole ? 34 : 17) * s)); c.pos.addScaledVector(c.vel, s); if (c.pos.z < ground(c.r)) { c.pos.z = ground(c.r); c.vel.z *= -0.2; } }
+    else { const s = Math.min(dt, 0.032); c.vel.addScaledVector(Q.subVectors(V, c.pos), (hole ? 420 : 150) * s).multiplyScalar(Math.exp(-(hole ? 34 : 17) * s)); c.pos.addScaledVector(c.vel, s); if (c.pos.z < ground(c.r)) { c.pos.z = ground(c.r); c.vel.z *= -0.2; } }
     c.lean = lerp(c.lean, free ? c.tilt : clamp(-c.vel.x * 0.018, -0.45, 0.45), calm ? 1 : Math.min(1, dt * 14));
-    c.tip.position.copy(c.pos); c.tip.rotation.set(0, 0, c.lean); if (free) c.tip.position.z = Math.max(c.pos.z, ground(c.r)); if (!c.still || c.vel.lengthSq() > 1e-5 || !free) bend(c); c.still = free && c.vel.lengthSq() < 1e-5 && Math.abs(c.lean - c.tilt) < 1e-3;
+    return c.id === held || c.vel.lengthSq() > 1e-4 || c.pos.distanceToSquared(V) > 1e-5 || Math.abs(c.lean - (free ? c.tilt : 0)) > 2e-3;
   }
   /** Soft light on the terminals that are still free while a wire is in the hand. */
   function hints(t: number, dt: number) {

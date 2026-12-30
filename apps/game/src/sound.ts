@@ -40,7 +40,8 @@ const RUN: Record<Place, () => void> = {
 };
 export function run(p: Place) { if (!sound.on || !ctx) return; quiet(); bed = ctx.createGain(); bed.connect(out); RUN[p](); }
 export function quiet() { if (!ctx || !bed) return; const b = bed; bed = null; b.gain.setTargetAtTime(0, ctx.currentTime, 0.08); setTimeout(() => b.disconnect(), 600); }
-const FX = {
+const FX: Record<'tap' | 'pick' | 'drop' | 'snap' | 'power' | 'switch' | 'win' | 'star' | 'boom' | 'zap' | 'burn' | 'trip' | 'dark', (at: number) => void> = {
+  star: (at) => { const f = 880 * 2 ** (Math.round(at / 0.22) / 6); note(at, f, f, 0.5, 0.2, 'sine'); note(at, f * 2.76, f * 2.76, 0.25, 0.05, 'sine'); },
   tap: () => hiss(0, 0.025, 1700, 0.7), pick: () => hiss(0, 0.07, 1100, 0.35), drop: () => { hiss(0, 0.04, 700, 0.7); note(0, 140, 80, 0.06, 0.4, 'sine'); },
   snap: () => { hiss(0, 0.03, 2600, 0.9); hiss(0.05, 0.03, 1500, 0.5); note(0, 190, 80, 0.08, 0.5, 'sine'); navigator.vibrate?.(25); },
   power: () => { hiss(0, 0.03, 1900, 1.2); hiss(0.02, 0.05, 700, 1); note(0, 150, 60, 0.08, 0.8, 'sine'); },
@@ -51,7 +52,7 @@ const FX = {
   burn: () => hiss(0, 1.8, 3200, 0.4, 'highpass'), trip: () => { hiss(0, 0.06, 900, 1.2); note(0.03, 300, 80, 0.3, 0.5, 'square'); },
   dark: () => { hiss(0, 0.03, 1900, 0.6); hiss(0.4, 0.03, 1900, 0.4); note(0.75, 196, 160, 0.5, 0.18); },
 };
-export function play(name: keyof typeof FX) { if (sound.on && ctx) FX[name](); }
+export function play(name: keyof typeof FX, at = 0) { if (sound.on && ctx) FX[name](at); }
 export const bad = (r: string) => play((r in FX ? r : 'dark') as keyof typeof FX);
 /** The phone's own voice, if it has one for the language. */
 export function speak(text: string, lang: string) {
@@ -60,3 +61,6 @@ export function speak(text: string, lang: string) {
   u.lang = lang; u.rate = 0.95; if (v) u.voice = v; s.speak(u);
 }
 export const hush = () => { globalThis.speechSynthesis?.cancel(); };
+/** The phone was locked or another app is in front. */
+export const rest = () => { void ctx?.suspend().catch(() => {}); };
+export const wake = () => { void ctx?.resume().catch(() => {}); };

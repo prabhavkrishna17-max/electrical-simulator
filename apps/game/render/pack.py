@@ -85,5 +85,39 @@ for x, y, z, turn in places.SPEAKERS:
     for q, up in ((0.205, 0.29), (0.118, 0.71)):
         a, b, k = seen_at(x + 0.2 * math.sin(turn), y - 0.2 * math.cos(turn), z + up, (0, 0, 1.2), 5)
         info["cones"].append([a, b, round(q * 0.95 * k, 4)])
+
+
+def wheel_on(p, state):
+    """The giant wheel is a picture of its own; put it into the scene for the small preview."""
+    hx, hy, k = info["wheel"]["hub"]
+    w, h = p.size
+    put = lambda name, cx, cy, half, cut: paste(p, Image.open(out / f"wheel-{state}-{name}.webp").convert("RGB"), (w / 2 + cx * h / 2, h / 2 - cy * h / 2), half * h / 2, cut)
+    put("wheel", hx, hy, info["wheel"]["span"] * k, (0, 1))
+    for i in range(places.SPOKES):
+        a = i / places.SPOKES * math.tau
+        put("cars", hx + places.WHEEL[3] * k * math.cos(a), hy + (places.WHEEL[3] * math.sin(a) * 1.03 - 0.7) * k, 0.9 * k, (i % 5 / 5, (i % 5 + 1) / 5))
+    return p
+
+
+def paste(p, sprite, mid, half, cut):
+    w, h = sprite.size
+    box = (int(cut[0] * w), 0, int(cut[1] * w), h // 2)
+    size = (max(1, round(half * 2)),) * 2
+    colour, mask = sprite.crop(box).resize(size), sprite.crop((box[0], h // 2, box[2], h)).convert("L").resize(size)
+    p.paste(colour, (round(mid[0] - half), round(mid[1] - half)), mask)
+
+
+# Small previews of all places, five in a row, for the screen where the player chooses one.
+W, H = 320, 200
+for state in ("off", "on"):
+    sheet = Image.new("RGB", (W * 5, H * 2))
+    for i, place in enumerate(p for p in PLACES if p != "home"):
+        p = Image.open(out / f"{place}-{state}-center.webp").convert("RGB")
+        if place == "wheel":
+            p = wheel_on(p, state)
+        w, h = p.size
+        top = round(h * 0.055)
+        sheet.paste(p.crop((round(w * 0.12), top, round(w * 0.88), top + round(w * 0.76 * H / W))).resize((W, H), Image.LANCZOS), (i % 5 * W, i // 5 * H))
+    save(sheet, f"small-{state}", 72)
 (out / "info.json").write_text(json.dumps(info, separators=(",", ":")) + "\n")
 print(sum(f.stat().st_size for f in out.iterdir()) // 1024, "KB", len(list(out.iterdir())), "files")

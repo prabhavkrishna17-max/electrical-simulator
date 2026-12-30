@@ -1,127 +1,172 @@
 import './style.css';
-import { atPowerOn, BOARD, GIVEN, judge, LEVELS, ready, remix, wrong, type Level, type Placed, type Result } from './circuit';
-import { bad, hush, play, quiet, run, sound, speak, unlock } from './sound';
-import { makeStage } from './stage';
-import { WORDS, type Lang } from './words';
+import { atPowerOn, BOARD, currents, job, judge, ready, wrong, type Job, type Placed, type Result } from './circuit';
+import { LANGS, progress, starsFor } from './progress';
+import * as screens from './screens';
+import { bad, hush, play, quiet, rest, run, sound, speak, unlock, wake } from './sound';
+import { makeStage, type Stage } from './stage';
 
-const $ = <E extends HTMLElement>(s: string) => document.querySelector<E>(s)!;
-const store = { get(k: string) { try { return localStorage.getItem(`current.${k}`); } catch { return null; } }, set(k: string, v: unknown) { try { localStorage.setItem(`current.${k}`, String(v)); } catch { /* private window */ } } };
-const ui = $('#ui'), points = $('#points'), canvas = $<HTMLCanvasElement>('#world');
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, stage = makeStage(canvas, calm);
-const LANGS: Lang[] = ['ta', 'hi', 'en'];
-let lang = (store.get('lang') ?? LANGS.find((l) => navigator.language.startsWith(l)) ?? 'en') as Lang, done = Math.max(0, Number(store.get('done')) || 0), fresh = false, warned = false;
-sound.on = store.get('mute') !== '1';
-const w = () => WORDS[lang], say = (x: string) => speak(x, w().voice);
-const night = (n: number) => Math.floor(n / LEVELS.length);
+type Point = { x: number; y: number };
+type State = 'lobby' | 'places' | 'settings' | 'wire' | 'live' | 'switch' | 'end';
+const find = <E extends HTMLElement>(s: string) => document.querySelector<E>(s)!;
+const ui = find('#ui'), points = find('#points'), canvas = find<HTMLCanvasElement>('#world');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FINGER = 0.6; // a held plug sits this far above a finger, so the finger does not hide it
 
-type State = 'lobby' | 'wire' | 'live' | 'switch' | 'end';
-let state: State = 'lobby', lv: Level = LEVELS[0], placed: Placed = {}, held = '', drag: { id: string; x: number; y: number; moved: boolean } | null = null, idle = 0, help = false, timer = 0;
-const free = () => lv.plugs.filter((p) => !GIVEN[lv.id]?.[p.id]);
-const later = (ms: number, f: () => void) => { clearTimeout(timer); timer = window.setTimeout(f, ms); };
-const ICON = { say: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.500 8.500a5 5 0 010 7M19 6a8.500 8.500 0 010 12" fill="none"/>', mute: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9.500l5 5M22 9.500l-5 5" fill="none"/>', back: '<path d="M15 5l-7 7 7 7" fill="none"/>', bolt: '<path d="M14 2L4 14h6l-1.500 8L19 9.500h-6z"/>' };
-const icon = (k: keyof typeof ICON) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
-/** Big words, sized by how many letters they have, so they always fit on one line. */
-const slam = (x: string) => `<h1 class="slam">${x}</h1>`;
-/** Big words shrink until they fit. Measured again after each step: phones set to large text enlarge every size we ask for. */
-const shrink = () => ui.querySelectorAll<HTMLElement>('.slam, .logo span, .go span, .job h2').forEach((h) => {
-  h.style.fontSize = ''; let size = parseFloat(getComputedStyle(h).fontSize);
-  const box = h.parentElement!, words = document.createRange(), button = box.matches('.go'); words.selectNodeContents(h);
-  for (let i = 0; i < 5; i++) {
-    const r = words.getBoundingClientRect(), k = button ? Math.min((box.clientWidth - 28) / r.width, (box.clientHeight - 10) / (r.height * 0.7)) : h.tagName === 'H2' ? box.clientWidth / r.width : box.clientWidth / (h.offsetWidth + h.offsetHeight * 0.25);
-    if (k >= 1) break; size *= k; h.style.fontSize = `${size}px`;
-  }
-});
-const on = (s: string, f: () => void) => ui.querySelector(s)?.addEventListener('click', () => { unlock(); f(); });
+let stage: Stage;
+let state: State = 'lobby', now: Job = job(0), placed: Placed = {};
+/** `replay`: a finished place was opened again from the list of places. `touched`: something on a repair board was changed. */
+let replay = false, touched = false, slips = 0, fresh = false, warned = false, asking = false;
+let held = '', drag: (Point & { id: string; moved: boolean }) | null = null, idle = 0, help = false, timer = 0;
 
-// ---------- lobby ----------
+const say = (text: string) => { if (progress.voice) speak(text, screens.words().voice); };
+const later = (ms: number, then: () => void) => { clearTimeout(timer); timer = window.setTimeout(then, ms); };
+const on = (selector: string, then: () => void) => ui.querySelector(selector)?.addEventListener('click', () => { unlock(); then(); });
+function show(name: string, html: string) { ui.className = name; ui.innerHTML = html; screens.shrink(ui); }
+const free = () => now.level.plugs.filter((p) => !now.fixed.includes(p.id));
+
+// ---------- the back button of the phone goes one screen back, not out of the game ----------
+let deep = false;
+function enter() { if (deep) return; deep = true; try { history.pushState({ deep }, ''); } catch { deep = false; } }
+function leave() {
+  if (deep) { deep = false; try { history.back(); setTimeout(() => { if (state !== 'lobby') lobby(); }, 250); return; } catch { /* no history here */ } }
+  lobby();
+}
+addEventListener('popstate', () => { deep = false; if (state !== 'lobby') lobby(); });
+
+// ---------- first screen, places, settings ----------
 function lobby() {
-  clearTimeout(timer); hush(); quiet(); state = 'lobby'; points.innerHTML = ''; document.documentElement.lang = lang;
-  const all = done > 0 && done % LEVELS.length === 0 && store.get('party') === String(done), i = all ? LEVELS.length - 1 : done % LEVELS.length, lit = all ? LEVELS.length : i;
-  stage.lobby(lit, fresh); fresh = false; stage.soon(LEVELS[all ? 0 : i].id, night(done) % 2);
-  ui.className = 'lobby'; ui.innerHTML = `<div class="corner"><button class="chip" id="lang" aria-label="தமிழ், हिन्दी, English">${LANGS.map((l) => `<b lang="${l}" class="${l === lang ? 'on' : ''}">${WORDS[l].name}</b>`).join('')}</button><button class="chip round" id="mute" aria-label="${w().mute}" aria-pressed="${sound.on}">${icon(sound.on ? 'say' : 'mute')}</button></div>
-    <h1 class="logo"><span>${w().title}</span></h1>
-    <div class="foot">${all ? `<p class="shout">${w().all}</p>` : ''}<p id="lamps" class="unseen" role="img" data-lit="${lit}" aria-label="${lit} / ${LEVELS.length}"></p>
-    <button class="go" id="play"><span>${all ? w().again : w().play}</span></button><p class="safe">${w().safety}</p></div>`;
-  shrink(); on('#play', () => { play('tap'); store.set('party', ''); start(); });
-  on('#lang', () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % 3]; store.set('lang', lang); play('tap'); lobby(); say(w().title); });
-  on('#mute', () => { sound.on = !sound.on; store.set('mute', sound.on ? 0 : 1); lobby(); play('tap'); });
+  clearTimeout(timer); hush(); quiet(); state = 'lobby'; asking = false; held = ''; drag = null; points.innerHTML = '';
+  document.documentElement.lang = progress.lang; sound.on = progress.sound;
+  const lit = screens.lamps(), next = job(progress.done);
+  stage.lobby(lit, fresh); fresh = false; stage.soon(next.level.id, next.order);
+  show('lobby', screens.lobby(lit, progress.party));
+  on('#play', () => { play('tap'); progress.party = false; progress.save(); begin(job(progress.done)); });
+  on('#map', () => { play('tap'); places(); });
+  on('#settings', () => { play('tap'); settings(); });
+  on('#lang', () => { nextLanguage(); lobby(); say(screens.words().title); });
+  on('#mute', () => { progress.sound = !progress.sound; progress.save(); lobby(); play('tap'); });
+}
+function nextLanguage() { progress.lang = LANGS[(LANGS.indexOf(progress.lang) + 1) % LANGS.length]; progress.save(); play('tap'); }
+function places() {
+  clearTimeout(timer); hush(); quiet(); enter(); points.innerHTML = '';
+  if (state !== 'lobby') { const lit = screens.lamps(); stage.lobby(lit, false); }
+  state = 'places'; show('sheet places', screens.places()); on('#back', leave);
+  ui.querySelectorAll<HTMLElement>('[data-place]').forEach((tile) => tile.addEventListener('click', () => {
+    unlock(); play('tap'); const n = Number(tile.dataset.place); if (n < progress.done) begin(job(n), true); else begin(job(progress.done));
+  }));
+}
+function settings() {
+  enter(); state = 'settings'; document.documentElement.lang = progress.lang; show('sheet settings', screens.settings(asking));
+  const change = (then: () => void) => () => { then(); progress.save(); sound.on = progress.sound; settings(); play('tap'); };
+  on('#back', leave);
+  on('#sound', change(() => { progress.sound = !progress.sound; }));
+  on('#voice', change(() => { progress.voice = !progress.voice; if (!progress.voice) hush(); }));
+  on('#lang', () => { nextLanguage(); settings(); say(screens.words().language); });
+  on('#restart', change(() => { asking = true; })); on('#no', change(() => { asking = false; }));
+  on('#yes', () => { progress.restart(); play('tap'); leave(); });
 }
 
-// ---------- a level ----------
-function start() {
-  const i = done % LEVELS.length; lv = remix(LEVELS[i], night(done)); placed = { ...GIVEN[lv.id] }; held = ''; drag = null; idle = 0; help = done < 2;
-  stage.load(lv, night(done) % 2); stage.place(placed); state = 'wire'; stage.soon(LEVELS[(i + 1) % LEVELS.length].id, night(done + 1) % 2);
-  points.innerHTML = [...free().map((p) => `<button data-p="${p.id}" aria-label="${p.thin ? w().thin : w()[p.colour === 'L' ? 'red' : p.colour === 'N' ? 'black' : 'green']}"></button>`), ...lv.holes.map((h) => `<button data-h="${h.id}" aria-label="${w()[h.want === 'L' ? 'red' : h.want === 'N' ? 'black' : 'green'].split(' ')[0]} ${w().hole}"></button>`)].join('');
-  points.querySelectorAll<HTMLElement>('button').forEach((b) => b.addEventListener('click', () => { if (state !== 'wire') return; unlock(); if (b.dataset.p) take(b.dataset.p); else if (held) put(held, b.dataset.h!); }));
-  hud(); say(`${warned ? '' : `${w().safety} `}${w().places[lv.id]}. ${w().jobs[lv.id]}`); warned = true;
+// ---------- a job ----------
+function begin(next: Job, again = false) {
+  enter(); clearTimeout(timer); quiet(); now = next; replay = again; placed = { ...now.start }; held = ''; drag = null; idle = 0; slips = 0; touched = false; help = now.n < 2 && !again;
+  stage.load(now.level, now.order); stage.settled(placed); state = 'wire';
+  const after = job(now.n + 1); if (!again) stage.soon(after.level.id, after.order);
+  points.innerHTML = screens.targets(now);
+  points.querySelectorAll<HTMLElement>('button').forEach((b) => b.addEventListener('click', () => {
+    if (state !== 'wire') return; unlock(); if (b.dataset.p) take(b.dataset.p); else if (held) put(held, b.dataset.h!);
+  }));
+  board(); const w = screens.words(); say(`${warned ? '' : `${w.safety} `}${w.places[now.level.id]}. ${screens.task(now, false)}`); warned = true;
 }
-function hud() {
-  const full = state === 'wire' && ready(lv, placed);
-  ui.className = `level ${state}`; ui.innerHTML = `<div class="corner"><button class="chip round" id="back" aria-label="${w().back}">${icon('back')}</button><button class="chip round" id="say" aria-label="${w().say}">${icon('say')}</button></div>
-    <div class="job"><h2>${w().places[lv.id]}</h2><p>${state === 'switch' ? w().press : w().jobs[lv.id]}</p></div>
-    ${full ? `<div class="foot"><button class="go" id="power"><span>${icon('bolt')}${w().power}</span></button></div>` : ''}${state === 'switch' ? `<button id="press" aria-label="${w().switch}"><i></i></button>` : ''}<div id="hand" hidden><svg viewBox="0 0 64 72"><path d="M24 6a7 7 0 0114 0v24l3-1a6 6 0 018 4 6 6 0 018 5v14c0 12-8 18-19 18-10 0-15-4-20-13L8 40c-3-6 4-11 9-6l7 7z"/></svg></div>`;
-  on('#back', lobby); on('#say', () => say(state === 'switch' ? w().press : w().jobs[lv.id])); on('#power', power); on('#press', press); shrink();
+/** Power is offered when every terminal has a wire. On a repair job something must have been changed first. */
+const canPower = () => state === 'wire' && ready(now.level, placed) && (now.kind === 'wire' || touched);
+function board() {
+  show(`level ${state}`, screens.board(now, state, canPower()));
+  on('#back', () => { if (replay) places(); else leave(); }); on('#say', () => say(screens.task(now, state === 'switch'))); on('#power', power); on('#press', press);
 }
-function take(id: string) { play('pick'); held = id; delete placed[id]; stage.place(placed); stage.lift(id); idle = 0; if (ui.querySelector('#power')) hud(); }
+function take(id: string) { play('pick'); held = id; touched = true; delete placed[id]; stage.place(placed); stage.lift(id); idle = 0; if (ui.querySelector('#power')) board(); }
 function put(id: string, hole: string) {
-  for (const [k, v] of Object.entries(placed)) if (v === hole) { if (GIVEN[lv.id]?.[k]) { drop(); return; } delete placed[k]; }
-  placed[id] = hole; held = ''; drag = null; idle = 0; stage.hold(''); stage.hover(''); stage.place(placed); play('snap'); hud();
+  for (const [other, h] of Object.entries(placed)) if (h === hole) { if (now.fixed.includes(other)) { drop(); return; } delete placed[other]; }
+  placed[id] = hole; held = ''; drag = null; idle = 0; stage.hold(''); stage.hover(''); stage.place(placed); play('snap'); board();
 }
 function drop() { held = ''; drag = null; stage.hold(''); stage.hover(''); play('drop'); }
 function power() {
-  if (state !== 'wire' || !ready(lv, placed)) return;
-  if (held) drop(); state = 'live'; stage.power(true); play('power'); hud();
-  later(calm ? 100 : 620, () => { const r = lv.switched ? atPowerOn(lv, placed) : judge(lv, placed); if (r) end(r); else { state = 'switch'; hud(); say(w().press); } });
+  if (!canPower()) return; if (held) drop();
+  const { level } = now; state = 'live'; stage.power(true); stage.current(currents(level, placed, !level.switched)); play('power'); board();
+  later(calm ? 100 : 620, () => { const early = level.switched ? atPowerOn(level, placed) : judge(level, placed); if (early) end(early); else { state = 'switch'; board(); say(screens.words().press); } });
 }
-function press() { if (state !== 'switch') return; play('switch'); stage.press(true); state = 'live'; hud(); later(calm ? 50 : 160, () => end(judge(lv, placed))); }
-function end(r: Result) {
-  state = 'end'; stage.outcome(r); hush();
-  if (r === 'win') {
-    done++; fresh = true; store.set('done', done); if (done % LEVELS.length === 0) store.set('party', done);
-    play('win'); later(300, () => run(lv.id)); say(w().title);
-    ui.className = 'level won'; ui.innerHTML = `<div class="msg">${slam(w().title)}</div><div class="foot"><button class="go" id="next"><span>${w().next}</span></button></div>`; shrink();
-    on('#next', () => { clearTimeout(timer); quiet(); play('tap'); if (done % LEVELS.length === 0) lobby(); else start(); });
+function press() {
+  if (state !== 'switch') return; play('switch'); stage.press(true); stage.current(currents(now.level, placed, true)); state = 'live'; board();
+  later(calm ? 50 : 160, () => end(judge(now.level, placed)));
+}
+function end(result: Result) {
+  const { level } = now, w = screens.words(); state = 'end'; stage.outcome(result); hush();
+  if (result === 'win') {
+    const stars = starsFor(slips); progress.earn(now.kind === 'repair' ? `fix.${level.id}` : level.id, stars); if (!replay) { progress.finish(now.n); fresh = true; }
+    play('win'); for (let i = 0; i < stars; i++) play('star', 0.55 + i * 0.22); later(300, () => run(level.id)); say(`${w.title} ${w.learnt[level.id]}`);
+    show('level won', screens.won(now, stars));
+    on('#next', () => { play('tap'); if (replay) places(); else if (progress.party) leave(); else begin(job(progress.done)); });
   } else {
-    const [a, b] = w().bad[r]; bad(r); if (r === 'swap' || r === 'stuck') run(lv.id); later(calm ? 0 : 500, () => say(`${a} ${b}`));
-    ui.className = `level lost ${r}`; ui.innerHTML = `<div class="msg">${slam(a)}<p class="why">${b}</p></div><div class="foot"><button class="go" id="retry"><span>${w().retry}</span></button></div>`; shrink();
-    // The power goes off first. Then only the plugs that were wrong come out.
-    on('#retry', () => { clearTimeout(timer); quiet(); play('tap'); const out = wrong(lv, placed); stage.calmDown(); out.forEach((id) => delete placed[id]); stage.place(placed); state = 'wire'; help = true; idle = 0; hud(); });
+    const [title, why] = w.bad[result]; slips++; bad(result); if (result === 'swap' || result === 'stuck') run(level.id); later(calm ? 0 : 500, () => say(`${title} ${why}`));
+    show(`level lost ${result}`, screens.lost(title, why)); on('#retry', retry);
   }
   ui.querySelector<HTMLElement>('.go')?.focus({ preventScroll: true });
 }
+/** The power goes off first. Then only the plugs that were wrong come out. */
+function retry() {
+  clearTimeout(timer); quiet(); hush(); play('tap'); const out = wrong(now.level, placed); stage.calmDown(); out.forEach((id) => delete placed[id]); stage.place(placed);
+  state = 'wire'; help = true; idle = 0; board();
+}
 
 // ---------- fingers ----------
-const near = <O,>(xs: O[], at: (o: O) => { x: number; y: number }, p: { x: number; y: number }, r: number) => xs.map((o) => ({ o, d: Math.hypot(at(o).x - p.x, at(o).y - p.y) })).filter((q) => q.d < r).sort((a, b) => a.d - b.d)[0]?.o;
-const hole = (p: { x: number; y: number }, r: number) => near(lv.holes, (h) => ({ x: h.at[0], y: h.at[1] }), p, r);
+function nearest<O>(all: O[], at: (o: O) => Point, p: Point, reach: number): O | undefined {
+  return all.map((o) => ({ o, d: Math.hypot(at(o).x - p.x, at(o).y - p.y) })).filter((q) => q.d < reach).sort((a, b) => a.d - b.d)[0]?.o;
+}
+const holeAt = (p: Point, reach: number) => nearest(now.level.holes, (h) => ({ x: h.at[0], y: h.at[1] }), p, reach);
 canvas.addEventListener('pointerdown', (e) => {
-  if (state !== 'wire') return; unlock(); const p = stage.point(e.clientX, e.clientY), [bx, by] = BOARD.box.at;
+  if (state !== 'wire' || drag) return; unlock();
+  const p = stage.point(e.clientX, e.clientY), [bx, by] = BOARD.box.at;
   if (!held && Math.abs(p.x - bx) < BOARD.box.w / 2 && Math.abs(p.y - by) < BOARD.box.h / 2) { power(); return; } // the real lever works too
-  if (held && !drag) { const h = hole(p, 1); if (h) { put(held, h.id); return; } drop(); }
-  const plug = near(free(), (q) => stage.plugAt(q.id), p, 1.05); if (!plug) return;
-  canvas.setPointerCapture(e.pointerId); take(plug.id); drag = { id: plug.id, ...p, moved: false };
+  if (held) { const h = holeAt(p, 1); if (h) { put(held, h.id); return; } drop(); }
+  const plug = nearest(free(), (q) => stage.plugAt(q.id), p, 1.05); if (!plug) return;
+  try { canvas.setPointerCapture(e.pointerId); } catch { /* the finger is gone already */ }
+  take(plug.id); drag = { id: plug.id, ...p, moved: false };
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (!drag) return; const p = stage.point(e.clientX, e.clientY); if (Math.hypot(p.x - drag.x, p.y - drag.y) > 0.22) drag.moved = true; if (!drag.moved) return;
-  const y = p.y + (e.pointerType === 'touch' ? 0.6 : 0); stage.hold(drag.id, p.x, y); stage.hover(hole({ x: p.x, y }, 1.1)?.id ?? '');
+  if (!drag || !e.isPrimary) return;
+  const p = stage.point(e.clientX, e.clientY); if (Math.hypot(p.x - drag.x, p.y - drag.y) > 0.22) drag.moved = true; if (!drag.moved) return;
+  const y = p.y + (e.pointerType === 'touch' ? FINGER : 0); stage.hold(drag.id, p.x, y); stage.hover(holeAt({ x: p.x, y }, 1.1)?.id ?? '');
 });
 canvas.addEventListener('pointerup', (e) => {
-  if (!drag) return; const { id, moved } = drag; drag = null; if (!moved) return; // a tap: the plug stays in hand, the next tap chooses the hole
-  const p = stage.point(e.clientX, e.clientY), h = hole({ x: p.x, y: p.y + (e.pointerType === 'touch' ? 0.6 : 0) }, 1.1); if (h) put(id, h.id); else drop();
+  if (!drag || !e.isPrimary) return; const { id, moved } = drag; drag = null; if (!moved) return; // a tap: the plug stays in hand, the next tap chooses the hole
+  const p = stage.point(e.clientX, e.clientY), h = holeAt({ x: p.x, y: p.y + (e.pointerType === 'touch' ? FINGER : 0) }, 1.1); if (h) put(id, h.id); else drop();
 });
 canvas.addEventListener('pointercancel', () => { if (drag) drop(); });
 
 // ---------- every frame ----------
-function overlay(t: number) {
-  const place = (el: HTMLElement, p: { x: number; y: number }) => { el.style.transform = `translate(${p.x}px,${p.y}px)`; };
-  points.querySelectorAll<HTMLElement>('button').forEach((b) => { const h = b.dataset.h && lv.holes.find((x) => x.id === b.dataset.h), a = h ? { x: h.at[0], y: h.at[1] } : stage.plugAt(b.dataset.p!); place(b, stage.screen(a.x, a.y)); });
-  const pr = ui.querySelector<HTMLElement>('#press'); if (pr) place(pr, stage.screen(...BOARD.switch.at, 0.6));
-  const hand = ui.querySelector<HTMLElement>('#hand'); if (!hand) return;
-  const plug = state === 'wire' && !drag && (help || idle > 7) ? free().find((p) => p.goal && !placed[p.id]) : undefined, goal = plug && lv.holes.find((h) => h.node === plug.goal && !Object.values(placed).includes(h.id));
-  hand.hidden = !goal || idle < 0.9; if (!goal) return;
-  const u = calm ? 0.5 : (t % 2.1) / 2.1, k = Math.min(1, Math.max(0, (u - 0.18) / 0.5)), s = k * k * (3 - 2 * k), a = stage.screen(plug!.rest[0], plug!.rest[1]), b = stage.screen(goal.at[0], goal.at[1]);
-  place(hand, { x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s }); hand.style.opacity = u > 0.86 ? '0' : '1';
+const move = (el: HTMLElement, p: Point) => { el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`; };
+/** The plug to move next, and where to: a loose one first, then one that sits in a wrong terminal. */
+function advice() {
+  const rest = free().filter((p) => p.goal), at = (id: string) => now.level.holes.find((h) => h.id === placed[id]);
+  const right = (id: string, goal?: string) => at(id)?.node === goal, taken = rest.filter((p) => right(p.id, p.goal)).map((p) => placed[p.id]);
+  const plug = rest.find((p) => !placed[p.id]) ?? rest.find((p) => !right(p.id, p.goal)); if (!plug) return null;
+  const goal = now.level.holes.find((h) => h.node === plug.goal && !taken.includes(h.id)); return goal ? { plug, goal } : null;
 }
-let was = 0;
-function loop(ms: number) { const t = ms / 1000, dt = Math.min(0.05, t - was); was = t; idle += dt; stage.tick(t, dt); overlay(t); requestAnimationFrame(loop); }
-const fit = () => { stage.resize(innerWidth, innerHeight); shrink(); };
-lobby(); fit(); addEventListener('resize', fit); requestAnimationFrame(loop); void document.fonts.ready.then(shrink);
+function overlay(t: number) {
+  points.querySelectorAll<HTMLElement>('button').forEach((b) => { const h = b.dataset.h && now.level.holes.find((x) => x.id === b.dataset.h), a = h ? { x: h.at[0], y: h.at[1] } : stage.plugAt(b.dataset.p!); move(b, stage.screen(a.x, a.y)); });
+  const button = ui.querySelector<HTMLElement>('#press'); if (button) move(button, stage.screen(...BOARD.switch.at, 0.6));
+  const hand = ui.querySelector<HTMLElement>('#hand'); if (!hand) return;
+  const show = state === 'wire' && !drag && !held && (help || idle > (now.kind === 'repair' ? 14 : 7)) && idle > 0.9, tip = show ? advice() : null;
+  hand.hidden = !tip; if (!tip) return;
+  const u = calm ? 0.5 : (t % 2.1) / 2.1, k = Math.min(1, Math.max(0, (u - 0.18) / 0.5)), s = k * k * (3 - 2 * k), from = stage.plugAt(tip.plug.id), a = stage.screen(from.x, from.y), b = stage.screen(tip.goal.at[0], tip.goal.at[1]);
+  move(hand, { x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s }); hand.style.opacity = u > 0.86 ? '0' : '1';
+}
+let was = 0, frame = 0;
+function loop(ms: number) { const t = ms / 1000, dt = Math.min(0.05, Math.max(0, t - was)); was = t; idle += dt; stage.tick(t, dt); overlay(t); frame = requestAnimationFrame(loop); }
+const fit = () => { stage.resize(innerWidth, innerHeight); screens.shrink(ui); };
+
+try {
+  stage = makeStage(canvas, calm); lobby(); fit(); addEventListener('resize', fit); frame = requestAnimationFrame(loop); void document.fonts.ready.then(() => screens.shrink(ui));
+  // In the background: no sound, no drawing.
+  document.addEventListener('visibilitychange', () => { cancelAnimationFrame(frame); if (document.hidden) { hush(); rest(); if (drag) drop(); } else { wake(); stage.wake(); frame = requestAnimationFrame(loop); } });
+} catch (e) { console.error(e); show('lobby', screens.sorry()); }
+find('#start')?.remove();
