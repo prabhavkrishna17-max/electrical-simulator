@@ -605,6 +605,9 @@ def speaker(at, turn=0.0, s=1.0):
     return g
 
 
+SPEAKERS = [(sx * x, y, z, sx * turn) for sx in (-1, 1) for x, y, z, turn in ((0.36, 3.1, 1.62, 0.1), (1.42, 3.3, 1.62, 0.2), (1.42, 3.3, 2.62, 0.2))]
+
+
 def sound(on):
     eye, pitch = (0, 0, 1.2), 5
     root = start(eye, pitch)
@@ -619,10 +622,9 @@ def sound(on):
     for i in range(30):
         curtain(-2.3 + i * 0.16, 2.58, base - 0.02, 0.165, 1.6, cream if i % 2 else red, 1, seed=1.5)
     for sx in (-1, 1):
-        speaker((sx * 0.36, 3.1, base), sx * 0.1)
-        speaker((sx * 1.42, 3.3, base), sx * 0.2)
-        speaker((sx * 1.42, 3.3, base + 1.0), sx * 0.2)
         k.rod(0.04, 4.8, k.photo("wood_table_worn", 0.5), (sx * 2.2, 2.75, 2.4), n=20)
+    for x, y, z, turn in SPEAKERS:
+        speaker((x, y, z), turn)
     garland((-2.2, 2.7, 4.25), (0, 2.7, 4.15), 0.4, 90, 0.034, 5)
     garland((0, 2.7, 4.15), (2.2, 2.7, 4.25), 0.4, 90, 0.034, 6)
     colours = [(1, 0.12, 0.35), (1, 0.6, 0.1), (0.15, 0.5, 1), (0.6, 0.15, 1)]

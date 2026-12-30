@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { BOARD, type Level, type Placed, type Place, type Result } from './circuit';
 import { FILL, Photo, type View } from './photo';
 import { pvc, PVC, Rope, sleeve, strands } from './wires';
@@ -32,9 +33,10 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
   const hidden = new T.MeshBasicMaterial({ colorWrite: false }), shade = new T.ShadowMaterial({ color: 0x0c0603, opacity: 0.6 });
   const solid = (w: number, h: number, d: number, x: number, y: number, z = d / 2) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), hidden); m.position.set(x, y, z); m.renderOrder = -5; board.add(m); return m; };
   const catcher = new T.Mesh(new T.PlaneGeometry(6.16, 7.35), shade); catcher.position.set(0, 3.325, 0.012); catcher.receiveShadow = true; catcher.renderOrder = 5; scene.add(catcher);
-  const plastic = new T.MeshPhysicalMaterial({ color: 0xe6e3d8, roughness: 0.4, clearcoat: 0.2, clearcoatRoughness: 0.2 });
+  const plastic = new T.MeshPhysicalMaterial({ color: 0xdde0e4, roughness: 0.4, clearcoat: 0.2, clearcoatRoughness: 0.2 });
   // the breaker's lever, the neon lamp and the rocker of the wall switch
-  const lever = new T.Group(), knob = new T.Mesh(new T.BoxGeometry(0.54, 0.2, 0.34, 1, 1, 1), new T.MeshPhysicalMaterial({ color: 0x24262b, roughness: 0.42, clearcoat: 0.25 })), mark = new T.Mesh(new T.BoxGeometry(0.4, 0.035, 0.01), new T.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.6 })); knob.position.z = 0.17; mark.position.set(0, 0, 0.345); knob.castShadow = true; lever.add(knob, mark); lever.position.set(BOX.at[0], BOX.at[1] - 0.02, 0.86);
+  const lever = new T.Group(), grip = new T.MeshPhysicalMaterial({ color: 0x33363c, roughness: 0.38, clearcoat: 0.4, clearcoatRoughness: 0.3 }), knob = new T.Mesh(new RoundedBoxGeometry(0.52, 0.2, 0.42, 4, 0.06), grip), mark = new T.Mesh(new T.BoxGeometry(0.34, 0.03, 0.01), new T.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.6 }));
+  knob.position.z = 0.17; mark.position.set(0, 0, 0.381); knob.castShadow = knob.receiveShadow = true; lever.add(knob, mark); for (const y of [-1, 0, 1]) for (const side of [-1, 1]) { const rib = new T.Mesh(new RoundedBoxGeometry(0.4, 0.03, 0.03, 2, 0.012), grip); rib.position.set(0, side * 0.1, 0.24 + y * 0.055); lever.add(rib); } lever.position.set(BOX.at[0], BOX.at[1] - 0.02, 0.86);
   const neonMat = new T.MeshPhysicalMaterial({ color: 0x5a1410, roughness: 0.2, clearcoat: 1, emissive: 0xff3a10, emissiveIntensity: 0 }), neon = new T.Mesh(new T.SphereGeometry(0.1, 20, 12), neonMat); neon.scale.z = 0.6; neon.position.set(BOX.at[0] + 1.06, BOX.at[1] + 0.12, 1.02);
   const haze = (c: number, size: number) => { const s = new T.Sprite(new T.SpriteMaterial({ map: glowTexture(), color: c, blending: T.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true, toneMapped: false, opacity: 0 })); s.scale.setScalar(size); s.renderOrder = 15; return s; };
   const neonGlow = haze(0xff4a18, 1.1); neonGlow.position.copy(neon.position).setZ(1.1);
@@ -175,5 +177,5 @@ function paint(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void
 let glowMap: T.Texture | null = null;
 const glowTexture = () => glowMap ??= paint(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); for (let i = 0; i <= 10; i++) { const u = i / 10; r.addColorStop(u, `rgba(255,255,255,${(1 - u) ** 2.6})`); } g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
 const sootTexture = () => paint(256, 256, (g) => { let s = 5; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 90; i++) { const a = rnd() * 6.283, q = rnd() ** 1.6 * 78, x = 128 + Math.cos(a) * q, y = 128 + Math.sin(a) * q * 1.1, r = 14 + rnd() * 34, f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, `rgba(12,8,6,${0.24 * (1 - q / 95)})`); f.addColorStop(1, 'rgba(12,8,6,0)'); g.fillStyle = f; g.fillRect(0, 0, 256, 256); } });
-/** A rocker is hollow in the middle: its two halves lean a little. */
-function rockerShape() { const g = new T.BoxGeometry(0.67, 0.94, 0.3, 1, 12, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0) p.setZ(i, 0.15 + 0.045 * (p.getY(i) / 0.5) ** 2); g.computeVertexNormals(); return g; }
+/** A rocker is hollow in the middle: its two halves lean a little. Its edges are round, so they catch the light. */
+function rockerShape() { const g = new RoundedBoxGeometry(0.67, 0.94, 0.3, 6, 0.05), p = g.attributes.position, n = g.attributes.normal, v = new T.Vector3(); for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0.08) { const y = p.getY(i) / 0.47; p.setZ(i, p.getZ(i) + 0.05 * y * y); v.fromBufferAttribute(n, i); v.y -= 0.213 * y * v.z; v.normalize(); n.setXYZ(i, v.x, v.y, v.z); } return g; }

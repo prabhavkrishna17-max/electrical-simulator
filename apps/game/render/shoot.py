@@ -56,11 +56,20 @@ def develop(a, to, scene, quality=80, alpha=None, crop=None, after=None):
     im.save_render(tmp, scene=scene)
     p = Image.open(tmp).convert("RGB")
     if alpha is not None:
-        p.putalpha(Image.fromarray((np.clip(alpha, 0, 1) * 255 + 0.5).astype("uint8")))
+        # The mask lies below the colours as a grey picture: pictures with real transparency lose the glow round the lamps.
+        m = np.clip(alpha, 0, 1)
+        m = np.where(m < 0.0031308, m * 12.92, 1.055 * m ** (1 / 2.4) - 0.055)
+        mask = Image.fromarray((m * 255 + 0.5).astype("uint8")).convert("RGB")
     if after:
         p = after(p)
     if crop:
         p = p.crop(crop)
+    if alpha is not None:
+        mask = mask.crop(crop) if crop else mask
+        both = Image.new("RGB", (p.width, p.height * 2))
+        both.paste(p, (0, 0))
+        both.paste(mask, (0, p.height))
+        p = both
     p.save(to, quality=quality, method=6)
     os.remove(tmp)
 
@@ -133,6 +142,9 @@ def shoot(place, state, part, out, order=0, step=0, small=1.0, samples=64):
     box = row_box() if part == "row" else MOVES[part]["box"]
     frame(scene, SIZES["center"], small, box)
     scene.render.film_transparent = part == "front"
+    if part == "front" and on:  # the wheel is not in this picture, so its light has to be added
+        x, y, z, r = places.WHEEL
+        k.lamp("AREA", (x, y - 14, z), 1500, (1.0, 0.78, 0.55), 6, look=(x, y, z))
     a = render(scene, out)
     develop(bloom(a[..., :3], SIZES["center"][1] * small), out, scene, 80, a[..., 3] if part == "front" else None)
 
@@ -149,9 +161,9 @@ def sprite(scene, on, part, out, samples):
     c.data.sensor_width = 24
     if part == "wheel":
         places.giant_wheel((0, far, 0), r, on, show=("wheel",))
-        half, size = r * 1.1, (640, 640)
+        half, size = r * 1.1, (900, 900)
     else:
-        half, size = 0.9 * 5, (640, 128)
+        half, size = 0.9 * 5, (900, 180)
         c.location.z = -0.7
         for i in range(5):
             places.gondola(((i - 2) * 1.8, far, 0), i)

@@ -66,5 +66,10 @@ def seen_at(x, y, z, eye, pitch):
 
 info["bulbs"] = [seen_at(x, y, z - 0.03, (0, 0, 1.45), 1.5)[:2] for x, y, z in places.STRING]
 info["wheel"] = {"hub": seen_at(*places.WHEEL[:3], (0, 0, 1.3), -7), "r": places.WHEEL[3], "spokes": places.SPOKES, "span": places.WHEEL[3] * 1.1}
+info["cones"] = []
+for x, y, z, turn in places.SPEAKERS:
+    for q, up in ((0.205, 0.29), (0.118, 0.71)):
+        a, b, k = seen_at(x + 0.2 * math.sin(turn), y - 0.2 * math.cos(turn), z + up, (0, 0, 1.2), 5)
+        info["cones"].append([a, b, round(q * 0.95 * k, 4)])
 (out / "info.json").write_text(json.dumps(info, separators=(",", ":")) + "\n")
 print(sum(f.stat().st_size for f in out.iterdir()) // 1024, "KB", len(list(out.iterdir())), "files")

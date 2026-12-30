@@ -16,13 +16,13 @@ export const WHEEL = info.wheel as { hub: number[]; r: number; spokes: number; s
 /** The part of the picture on the screen: `e` is half the height, `y` the middle, `asp` width over height. */
 export interface View { e: number; y: number; asp: number }
 
-const FRAGMENT = `varying vec2 p;uniform sampler2D offC,onC,offW,onW,rowOff,rowOn,moveA,moveB;uniform float lit,night,home,grain,flash,partA,partB,sides;uniform vec4 row,box,gridA,gridB;uniform vec2 flashAt;uniform vec3 cone[4];uniform float beat;uniform vec2 bulb[10];uniform float glow[10];
+const FRAGMENT = `varying vec2 p;uniform sampler2D offC,onC,offW,onW,rowOff,rowOn,moveA,moveB;uniform float lit,night,home,grain,flash,partA,partB,sides;uniform vec4 row,box,gridA,gridB;uniform vec2 flashAt;uniform vec3 cone[12];uniform float beat;uniform vec2 bulb[10];uniform float glow[10];
 const float TW=${TALL.toFixed(5)},WW=${WIDE.toFixed(5)};
 vec3 pic(sampler2D tall,sampler2D wide,vec2 q){float s=sides*smoothstep(.925,.985,abs(q.x)/TW);vec3 a=texture2D(tall,.5+.5*q/vec2(TW,1.)).rgb;return s>0.?mix(a,texture2D(wide,.5+.5*q/vec2(WW,1.)).rgb,s):a;}
 float inside(vec2 t,vec4 b,out vec2 l){l=(t-b.xy)/(b.zw-b.xy);vec2 m=smoothstep(vec2(0.),vec2(.03),l)*smoothstep(vec2(0.),vec2(.03),1.-l);return m.x*m.y;}
 vec3 cell(sampler2D s,vec4 g,vec2 l){l=clamp(l,.004,.996);vec2 c=vec2(mod(g.z,g.x),floor(g.z/g.x));vec2 u=(c+l)/g.xy;return texture2D(s,vec2(u.x,1.-u.y)).rgb;}
 float hash(vec2 v){return fract(sin(dot(v,vec2(12.9898,78.233)))*43758.5453);}
-void main(){vec2 q=p;for(int i=0;i<4;i++){vec2 d=q-cone[i].xy;float r=length(d)/cone[i].z;q=r<1.?cone[i].xy+d*(1.-.075*beat*(1.-r*r)):q;}
+void main(){vec2 q=p;if(beat>0.&&(p.y>.3||abs(p.x)>.46))for(int i=0;i<12;i++){vec2 d=p-cone[i].xy;float r=length(d)/cone[i].z;if(r<1.)q=cone[i].xy+d*(1.-.075*beat*(1.-r*r));}
 vec3 off=pic(offC,offW,q),on=pic(onC,onW,q);vec2 t=vec2(.5+.5*q.x/TW,.5-.5*q.y),l;
 if(night>.5){float w=inside(t,row,l);l.y=1.-l.y;off=mix(off,texture2D(rowOff,l).rgb,w);on=mix(on,texture2D(rowOn,l).rgb,w);}
 if(partA+partB>0.){float w=inside(t,box,l);if(w>0.){vec3 a=cell(moveA,gridA,l);if(partB>0.)a=mix(a,cell(moveB,gridB,l),partB);on=mix(on,a,w);}}
@@ -47,7 +47,7 @@ export class Photo {
     const tex = () => ({ value: dark as T.Texture }), v4 = (a: number[]) => ({ value: new T.Vector4(...a as [number, number, number, number]) });
     this.u = { offC: tex(), onC: tex(), offW: tex(), onW: tex(), rowOff: tex(), rowOn: tex(), moveA: tex(), moveB: tex(), lit: { value: 0 }, night: { value: 0 }, home: { value: 1 }, grain: { value: 0 }, flash: { value: 0 }, flashAt: { value: new T.Vector2() }, partA: { value: 0 }, partB: { value: 0 }, sides: { value: 0 }, beat: { value: 0 },
       row: v4(info.row), box: v4([0, 0, 1, 1]), gridA: v4([1, 1, 0, 0]), gridB: v4([1, 1, 0, 0]), view: { value: new T.Vector3(1, 0, 1) }, bulb: { value: info.bulbs.map(([x, y]) => new T.Vector2(x, y)) }, glow: { value: new Array(10).fill(0) },
-      cone: { value: [0, 1, 2, 3].map(() => new T.Vector3(9, 9, 1)) } };
+      cone: { value: info.cones.map(([x, y, r]) => new T.Vector3(x, y, r)) } };
     this.mesh = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: this.u, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 p;uniform vec3 view;void main(){p=vec2(position.x*view.x*view.z,position.y*view.x+view.y);gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: FRAGMENT }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = -10;
   }
@@ -72,7 +72,6 @@ export class Photo {
     if (night) [u.rowOff.value, u.rowOn.value] = [await at('off-row'), await at('on-row')]; u.night.value = +!!night; u.home.value = +(shot === 'home');
     u.moveA.value = parts[0] ? await at(parts[0]) : this.dark; u.moveB.value = parts[1] ? await at(parts[1]) : this.dark;
     const m = MOVES[parts[0]]; if (m) { u.box.value.set(...m.box); u.gridA.value.set(m.cols, m.rows, 0, 0); } if (MOVES[parts[1]]) u.gridB.value.set(MOVES[parts[1]].cols, MOVES[parts[1]].rows, 0, 0);
-    (u.cone.value as T.Vector3[]).forEach((c, i) => shot === 'sound' && CONES[i] ? c.set(...CONES[i]) : c.set(9, 9, 1));
     this.shot = shot; this.angle = this.speed = 0; this.env = { off: ea, on: eb };
     this.wheel.clear(); this.spin = []; if (shot === 'wheel') this.build(await Promise.all(['off-wheel', 'on-wheel', 'off-cars', 'on-cars', 'off-front', 'on-front'].map(at)));
     for (const [k, t] of this.box) if (!all.includes(k) && this.box.size > 26) { this.box.delete(k); void t.then((x) => x !== this.dark && x.dispose()); }
@@ -90,7 +89,7 @@ export class Photo {
     const piece = (a: T.Texture, b: T.Texture, w: number, h: number, cut: number[], order: number, hang = false, i = 0) => {
       const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { a: { value: a }, b: { value: b }, lit: this.u.lit, view: this.u.view, at: { value: new T.Vector2(hub[0], hub[1]) }, turn: { value: 0 }, size: { value: new T.Vector2(w, h) }, cut: { value: new T.Vector4(...cut as [number, number, number, number]) } },
         vertexShader: `varying vec2 t;uniform vec3 view;uniform vec2 at,size;uniform float turn;uniform vec4 cut;void main(){t=mix(cut.xy,cut.zw,uv);vec2 q=position.xy*size*2.;float c=cos(turn),s=sin(turn);q=vec2(c*q.x-s*q.y,(s*q.x+c*q.y)*${tilt})+at;gl_Position=vec4(q.x/(view.x*view.z),(q.y-view.y)/view.x,.9999,1.);}`,
-        fragmentShader: 'varying vec2 t;uniform sampler2D a,b;uniform float lit;void main(){vec4 x=texture2D(a,t),y=texture2D(b,t);gl_FragColor=mix(x,y,clamp(lit,0.,1.));\n#include <colorspace_fragment>\n}' });
+        fragmentShader: 'varying vec2 t;uniform sampler2D a,b;uniform float lit;vec4 get(sampler2D s){vec2 q=clamp(t,.003,.997);return vec4(texture2D(s,vec2(q.x,.5+.5*q.y)).rgb,texture2D(s,vec2(q.x,.5*q.y)).g);}void main(){gl_FragColor=mix(get(a),get(b),clamp(lit,0.,1.));\n#include <colorspace_fragment>\n}' });
       const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), m); mesh.frustumCulled = false; mesh.renderOrder = order; this.wheel.add(mesh); this.spin.push({ m, hang, i }); return m;
     };
     piece(w0, w1, span * k, span * k, [0, 0, 1, 1], 1);
@@ -116,5 +115,3 @@ export class Photo {
     }
   }
 }
-/** The four speaker cones that shake with the drum: middle x, middle y, radius. */
-const CONES: [number, number, number][] = [];
