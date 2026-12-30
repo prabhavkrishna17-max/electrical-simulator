@@ -35,7 +35,7 @@ Work can begin on the proposed defaults. Changing them later has the cost shown.
 | 8 | Is factory wiring only for the game, or also for designing real factories? | Game first; design is Phase 9 | High: factory design is close to a second product |
 | 5 | How many developers, and what budget? | Unknown | Decides dates and parallel work |
 | 6 | Must it work without internet on site? | No; read-only report instead | High: affects where calculations run |
-| 7 | Is "GharSim" free to use as a trademark and domain? | Not checked | Medium, and rising |
+| 7 | Is "Minnal" free to use as a trademark and domain? | A short web search found no app or electrical brand with this name. The trademark register, domains and app stores are **not checked** | Medium, and rising |
 
 ## Engineering questions for the reviewers
 

@@ -201,3 +201,11 @@ All entries are **proposed** until the founder accepts them. Do not rewrite an a
 **Choice:** a third button beside Wiring and Water shows one bill, with one block for each trade: material, charge, and what to fix first. The core calculates both trades in one call and adds them (COST-08).
 **Why:** a homeowner asks what the whole job costs. Adding finished bills keeps every figure equal to the one on its own page.
 **Limits:** no discount, transport or contingency on the screen yet. A 2-bedroom house needs about 90 prices, which is too many to type. Saved shop rates, or reading a photo of a bill, should come next.
+
+## D31. The work app is called Minnal
+
+**Choice:** Minnal (மின்னல், Tamil for lightning) replaces GharSim, as the name of the work app and of the whole project. The simple game is still called Current!.
+**Why:** the founder asked for a cooler name. It is one short word, easy to say, and works in Tamil, Hindi and English lettering.
+**Not chosen:** Mestri or Mistri, because apps with nearly the same names already serve building work in India.
+**Unchanged:** the original brief and older decisions still say GharSim. Plans and prices saved under the old name still open.
+**Not checked:** trademark register, domains and app stores. Do this before printing or advertising the name.

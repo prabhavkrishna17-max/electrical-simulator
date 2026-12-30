@@ -3,10 +3,10 @@ from decimal import Decimal as D
 
 import pytest
 
-from gharsim_core import InputError, cost, electrical as el
-from gharsim_core.base import Params, dec, text
-from gharsim_core.geometry import Graph, couplers, segment_length, take_off
-from gharsim_core.quantities import allowances, boq_line, packs
+from minnal_core import InputError, cost, electrical as el
+from minnal_core.base import Params, dec, text
+from minnal_core.geometry import Graph, couplers, segment_length, take_off
+from minnal_core.quantities import allowances, boq_line, packs
 
 
 # --- geometry ---

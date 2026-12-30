@@ -1,4 +1,4 @@
-# GharSim: the work app
+# Minnal: the work app
 
 For homeowners and people in the trade: the house planner (`src/plan`), and realistic wiring practice. The simple game for everyone is a separate app, [apps/game](../game/README.md) ([D26](../../docs/decisions.md)). In the practice part, you connect wires in a 3D room, turn on the power and see what happens. Game design: [docs/18-game-design.md](../../docs/18-game-design.md).
 

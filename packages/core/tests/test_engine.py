@@ -7,9 +7,9 @@ from decimal import Decimal as D
 
 import pytest
 
-from gharsim_core import compute_json
-from gharsim_core.geometry import Graph, conduit_length, couplers, take_off
-from gharsim_core.routing import ceiling_tree
+from minnal_core import compute_json
+from minnal_core.geometry import Graph, conduit_length, couplers, take_off
+from minnal_core.routing import ceiling_tree
 
 PRICE = {"price": "100", "per": "pack", "taxInclusive": False, "gstRate": "0.18", "source": "test", "date": "2026-12-01"}
 QUANTITIES = ("specId", "theoretical", "installation", "required", "packs", "purchased", "leftover")

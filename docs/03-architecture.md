@@ -15,7 +15,7 @@ flowchart LR
   end
   subgraph Server["Server: Python + FastAPI"]
     API["API layer"]
-    Core["gharsim-core: pure calculation library"]
+    Core["minnal-core: pure calculation library"]
     Jobs["Report and file jobs"]
     API --> Core
     Jobs --> Core
@@ -33,7 +33,7 @@ It is **one deployable backend with clear internal modules**, not a set of micro
 
 ## The most important rule
 
-`gharsim-core` is a plain Python library. It knows nothing about HTTP, databases, users or screens.
+`minnal-core` is a plain Python library. It knows nothing about HTTP, databases, users or screens.
 
 ```python
 result = compute(design, catalogue_snapshot, price_snapshot, parameters, settings)
@@ -48,7 +48,7 @@ apps/
   web/                    React, Vite, TypeScript, Tailwind, react-konva
   api/                    FastAPI, SQLAlchemy, Alembic
 packages/
-  core/                   gharsim-core
+  core/                   minnal-core
     geometry/             scale, lengths, route graph, 3D rises and drops
     electrical/           loads, circuits, cables, protection, DB schedule
     plumbing/             demand, storage, supply, drainage

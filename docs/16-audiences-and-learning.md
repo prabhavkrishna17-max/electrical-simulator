@@ -1,6 +1,6 @@
 # 16. Audiences, learning and factory wiring
 
-GharSim serves homeowners, electrical engineers and workers, and students. This document explains how one app can do that without becoming three.
+Minnal serves homeowners, electrical engineers and workers, and students. This document explains how one app can do that without becoming three.
 
 ## One design, three ways to see it
 

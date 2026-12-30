@@ -6,8 +6,8 @@ from decimal import Decimal as D
 import pytest
 
 from conftest import LOADED
-from gharsim_core import InputError, compute_house, compute_house_json
-from gharsim_core.house import house_bill
+from minnal_core import InputError, compute_house, compute_house_json
+from minnal_core.house import house_bill
 
 
 def price(amount, inclusive=False):

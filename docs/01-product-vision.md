@@ -4,7 +4,7 @@
 
 Before building a house in India, an owner usually gets a one-line electrical and plumbing quote: a rate per point, or a rate per square foot. They cannot tell what is included, whether it is adequate, or whether the material bill is reasonable. The electrician or plumber works from experience and a hand sketch, and the real routes are decided on site.
 
-GharSim gives both sides one drawing. From it come the quantities, the cost and a list of things that need a professional's attention.
+Minnal gives both sides one drawing. From it come the quantities, the cost and a list of things that need a professional's attention.
 
 ## Who it is for
 
@@ -16,7 +16,7 @@ GharSim gives both sides one drawing. From it come the quantities, the cost and 
 | Small contractor | Several projects, revisions, procurement | Version comparison, brand comparison, exports |
 | Student, or anyone curious | What happens if I connect this? | A wiring game: build it, switch it on, see what happens |
 
-GharSim is one app for all of these people, not a homeowner app with extras. It has two halves: **Play**, a [wiring game](18-game-design.md), and **Plan**, the design and costing tool. See [audiences, learning and factory wiring](16-audiences-and-learning.md).
+Minnal is one app for all of these people, not a homeowner app with extras. It has two halves: **Play**, a [wiring game](18-game-design.md), and **Plan**, the design and costing tool. See [audiences, learning and factory wiring](16-audiences-and-learning.md).
 
 **First project type to get right:** a new independent house of one or two floors. A homeowner plans it and an electrician prices it. The game starts smaller still: one light and one switch. Apartments and renovation use the same engine but need extra data, such as existing wiring and building risers, so they follow.
 
@@ -63,6 +63,6 @@ Designing or estimating factory installations, 3D, supplier marketplace, payment
 | Share of BOQ value with a price newer than 90 days | Cost credibility |
 | Share of BOQ lines traceable to drawing elements (must be 100%) | Trust |
 | Share of new users who reach a first BOQ | Usability |
-| Professionals who send a GharSim BOQ to a customer | Real-world value |
+| Professionals who send a Minnal BOQ to a customer | Real-world value |
 
 The first measure needs real houses. Finding three to five recently completed or in-progress homes whose electrician will share actual consumption is the most valuable non-coding task in the plan.

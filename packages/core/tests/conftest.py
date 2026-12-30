@@ -27,7 +27,7 @@ def house():
 
 @pytest.fixture
 def run(params, catalogue):
-    from gharsim_core import compute
+    from minnal_core import compute
     return lambda design, settings=None, prices=None: compute(design, params, catalogue, settings, prices)
 
 
@@ -39,5 +39,5 @@ def wet_house():
 
 @pytest.fixture
 def plumb():
-    from gharsim_core import compute_plumbing
+    from minnal_core import compute_plumbing
     return lambda design, settings=None, prices=None: compute_plumbing(design, LOADED["water_params"], LOADED["water_catalogue"], settings, prices)

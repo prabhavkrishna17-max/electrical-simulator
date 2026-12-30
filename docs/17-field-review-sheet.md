@@ -1,6 +1,6 @@
-# GharSim field review sheet
+# Minnal field review sheet
 
-**Thank you for helping.** GharSim is an app that draws a house's wiring, then works out the material and cost. We need to know how the work is really done on site. There are no right answers; "it depends" is useful if you say on what.
+**Thank you for helping.** Minnal is an app that draws a house's wiring, then works out the material and cost. We need to know how the work is really done on site. There are no right answers; "it depends" is useful if you say on what.
 
 Name: ______________________  Work and years: ______________________
 

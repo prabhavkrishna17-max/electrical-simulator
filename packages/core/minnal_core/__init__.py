@@ -1,4 +1,4 @@
-"""GharSim planning calculations. Pure Python, standard library only."""
+"""Minnal planning calculations. Pure Python, standard library only."""
 from .base import InputError
 from .compute import ENGINE_VERSION, compute, compute_json
 from .house import compute_house, compute_house_json

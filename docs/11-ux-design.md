@@ -6,7 +6,7 @@
 
 ```text
 +--------------------------------------------------------------------------+
-| GharSim  Anand House v   Ground | First    Undo Redo   Saved     Export  |
+| Minnal  Anand House v   Ground | First    Undo Redo   Saved     Export  |
 +-----------+----------------------------------------------+---------------+
 | LIBRARY   |                                              | PROPERTIES    |
 | Search    |                                              | Switchboard   |

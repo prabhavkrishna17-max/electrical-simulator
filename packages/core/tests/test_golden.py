@@ -2,10 +2,10 @@
 from collections import Counter
 from decimal import Decimal as D
 
-from gharsim_core import electrical as el
-from gharsim_core.base import Params, metres
-from gharsim_core.geometry import Graph, conduit_length, take_off
-from gharsim_core.quantities import boq_line
+from minnal_core import electrical as el
+from minnal_core.base import Params, metres
+from minnal_core.geometry import Graph, conduit_length, take_off
+from minnal_core.quantities import boq_line
 
 NODES = {"DB": (0, 0, 1800), "T": (0, 0, 3000), "S": (6000, 0, 3000), "SB": (6000, 0, 1200),
          "L1": (8000, 0, 3000), "F1": (8000, 1800, 3000), "L2": (11000, 0, 3000)}

@@ -1,4 +1,4 @@
--- GharSim proposed schema (PostgreSQL 15+). Design reference, not a migration.
+-- Minnal proposed schema (PostgreSQL 15+). Design reference, not a migration.
 -- Rationale: docs/04-data-model.md
 -- Money: numeric rupees. Lengths inside design documents: integer millimetres.
 

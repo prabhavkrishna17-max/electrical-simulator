@@ -7,7 +7,7 @@ from decimal import Decimal as D
 import pytest
 
 from conftest import LOADED
-from gharsim_core import InputError, compute_plumbing_json, drainage as dr, water as wa
+from minnal_core import InputError, compute_plumbing_json, drainage as dr, water as wa
 
 PRICE = {"price": "100", "per": "pack", "taxInclusive": False, "gstRate": "0.18", "source": "test", "date": "2026-12-01"}
 

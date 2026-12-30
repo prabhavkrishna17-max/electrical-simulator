@@ -9,7 +9,7 @@ import { forTrade, type Design, type Trade } from './doc';
  * Runs the one calculation library (packages/core, plain Python) on the phone itself, so no server is needed
  * and the numbers are the same ones the Python tests check. This file never calculates anything.
  */
-const SOURCES = import.meta.glob<string>('../../../../packages/core/gharsim_core/*.py', { query: '?raw', import: 'default', eager: true });
+const SOURCES = import.meta.glob<string>('../../../../packages/core/minnal_core/*.py', { query: '?raw', import: 'default', eager: true });
 
 export interface Price { price: string; per: 'pack'; taxInclusive: boolean; gstRate: string; source: string; date: string }
 export interface Line { specId: string; category: string; unit: string; theoretical: string; ends: number | null; installation: string; required: string; packSize: string; packs: string; purchased: string; leftover: string; price: Price | null; amount: string | null; sources: { element: string; quantity: string }[] }
@@ -58,9 +58,9 @@ async function python(): Promise<Py> {
 }
 export function load() {
   ready ??= (async () => {
-    const py = await python(); py.FS.mkdirTree('/lib/gharsim_core');
-    for (const [path, code] of Object.entries(SOURCES)) py.FS.writeFile(`/lib/gharsim_core/${path.split('/').pop()}`, code);
-    return { wiring: py.runPython("import sys; sys.path.insert(0, '/lib')\nfrom gharsim_core import compute_house_json, compute_json, compute_plumbing_json\ncompute_json"), water: py.runPython('compute_plumbing_json'), house: py.runPython('compute_house_json') };
+    const py = await python(); py.FS.mkdirTree('/lib/minnal_core');
+    for (const [path, code] of Object.entries(SOURCES)) py.FS.writeFile(`/lib/minnal_core/${path.split('/').pop()}`, code);
+    return { wiring: py.runPython("import sys; sys.path.insert(0, '/lib')\nfrom minnal_core import compute_house_json, compute_json, compute_plumbing_json\ncompute_json"), water: py.runPython('compute_plumbing_json'), house: py.runPython('compute_house_json') };
   })();
   ready.catch(() => { ready = null; });
   return ready;

@@ -17,7 +17,7 @@ Everything below describes the **realistic practice** in the work app.
 
 ## The idea
 
-GharSim has two halves:
+Minnal has two halves:
 
 - **Play:** a wiring game. Anyone can pick it up, connect wires, switch on the power and see what happens. They learn by trying and failing.
 - **Plan:** the serious tool for homeowners, engineers and workers. It draws a real house and works out material and cost.

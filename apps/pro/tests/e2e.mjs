@@ -119,6 +119,13 @@ const tests = {
     // Only wiring is planned: the bill says so and leads to the water plan.
     await g.tap('[data-trade="house"]'); await g.tap('.row[data-to="water,draw"]'); assert.equal(await p.getAttribute('.plan', 'data-trade'), 'water'); return g;
   },
+  async oldName() { // a plan saved when the app was called GharSim still opens
+    const g = await open('old', 'en', undefined, true), p = g.page, T = { timeout: 40000, state: 'attached' };
+    await g.tap('#plan'); await g.tap('[data-s="sample"]'); await p.waitForSelector('.wires:not(.old) path', T); const n = await p.locator('.items > *').count(); assert.ok(n > 20);
+    await p.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.startsWith('minnal.')) { localStorage.setItem(k.replace('minnal.', 'gharsim.'), localStorage.getItem(k)); localStorage.removeItem(k); } });
+    await p.reload(); await p.click('[data-l="en"]'); await g.card(); await g.tap('#plan'); await g.tap('[data-s="keep"]'); await p.waitForSelector('.wires:not(.old) path', T);
+    assert.equal(await p.locator('.items > *').count(), n); return g;
+  },
   async planWater() {
     const g = await open('water', 'ta', undefined, true), p = g.page, T = { timeout: 40000 }, drawn = () => p.waitForSelector('.wires:not(.old) .cold path', { ...T, state: 'attached' });
     await g.tap('#plan'); await g.tap('[data-s="sample"]'); await g.tap('[data-trade="water"]'); await drawn(); await g.shot('sheet');

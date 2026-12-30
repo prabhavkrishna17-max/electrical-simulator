@@ -16,7 +16,7 @@ it('every job has a title, a task and a lesson', () => {
   for (const l of LEVELS.filter((x) => x.goals.length)) for (const s of ['', '.do', '.learn']) expect(WORDS.en).toHaveProperty([l.id + s]);
 });
 /** Read from the Python source, so a new engine warning cannot reach the screen untranslated or with an empty blank. */
-const RULES = import.meta.glob<string>('../../../packages/core/gharsim_core/*.py', { query: '?raw', import: 'default', eager: true });
+const RULES = import.meta.glob<string>('../../../packages/core/minnal_core/*.py', { query: '?raw', import: 'default', eager: true });
 it('every warning the engine can give has words, using only values the engine sends', () => {
   let n = 0;
   for (const [file, code] of Object.entries(RULES)) if (/validation|rules/.test(file)) for (const [, key, message] of code.matchAll(/^ {4}"([a-z_]+)": \("[A-Z][^"]*", \w+,\s*"([^"]*)"\)/gm)) {

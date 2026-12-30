@@ -1,4 +1,4 @@
-# gharsim-core
+# minnal-core
 
 Plan's calculation library: wire, conduit, protection, water, drains, material and cost for a single-phase home. Pure Python 3.12+, standard library only, so it also runs in the browser through Pyodide. It never reads a clock, file, network or database.
 
@@ -14,7 +14,7 @@ python -m pytest
 ## Use it
 
 ```python
-from gharsim_core import compute, compute_json
+from minnal_core import compute, compute_json
 
 result = compute(design, parameters, catalogue, settings, prices)  # dicts in, JSON-ready dict out
 text = compute_json('{"design": ..., "parameters": ..., "catalogue": ..., "settings": {}, "prices": {}}')
@@ -41,7 +41,7 @@ text = compute_json('{"design": ..., "parameters": ..., "catalogue": ..., "setti
 ## Plumbing
 
 ```python
-from gharsim_core import compute_plumbing, compute_plumbing_json  # same request, errors and number formats as compute
+from minnal_core import compute_plumbing, compute_plumbing_json  # same request, errors and number formats as compute
 ```
 
 - Data: `data/parameters/plumbing-v1.json` and `data/catalogue/plumbing-v1.json`. `data/samples/2bhk-plumbing.json` is a `plumbing` object for the sample house.
@@ -56,7 +56,7 @@ from gharsim_core import compute_plumbing, compute_plumbing_json  # same request
 ## Both trades in one bill
 
 ```python
-from gharsim_core import compute_house, compute_house_json
+from minnal_core import compute_house, compute_house_json
 
 result = compute_house({"wiring": {"design", "parameters", "catalogue", "settings", "prices"}, "water": {...}})
 result["bill"]["total"]  # also result["wiring"] and result["water"], as compute and compute_plumbing return them

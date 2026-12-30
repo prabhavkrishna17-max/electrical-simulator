@@ -16,8 +16,9 @@ const world = new World($('#world'));
 
 // ---------- saved on this phone only ----------
 const store = {
-  get<V>(k: string, d: V): V { try { return JSON.parse(localStorage.getItem('gharsim.' + k) ?? '') as V; } catch { return d; } },
-  set(k: string, v: unknown) { try { localStorage.setItem('gharsim.' + k, JSON.stringify(v)); } catch { /* private mode */ } },
+  /** The app was called GharSim before; plans and prices saved then must still open. */
+  get<V>(k: string, d: V): V { try { return JSON.parse(localStorage.getItem('minnal.' + k) ?? localStorage.getItem('gharsim.' + k) ?? '') as V; } catch { return d; } },
+  set(k: string, v: unknown) { try { localStorage.setItem('minnal.' + k, JSON.stringify(v)); } catch { /* private mode */ } },
 };
 let lang: Lang = store.get('lang', 'en');
 let calls: number = store.get('calls', 0);
@@ -348,7 +349,7 @@ function backdrop(lit: boolean) {
 /** The first thing anyone does here is press a switch, and the room lights up. */
 function language() {
   leave(); backdrop(false);
-  ui.innerHTML = `<div class="page first"><h1>GharSim</h1><div class="gang langs">${(Object.keys(NAMES) as Lang[]).map((l) => `<button class="rocker" data-l="${l}" lang="${l}"><b></b>${NAMES[l]}</button>`).join('')}</div></div>`;
+  ui.innerHTML = `<div class="page first"><h1>Minnal</h1><div class="gang langs">${(Object.keys(NAMES) as Lang[]).map((l) => `<button class="rocker" data-l="${l}" lang="${l}"><b></b>${NAMES[l]}</button>`).join('')}</div></div>`;
   on('[data-l]', (b) => {
     if (ui.querySelector('[aria-pressed=true]')) return;
     unlock(); lang = b.dataset.l as Lang; document.documentElement.lang = lang; store.set('lang', lang);

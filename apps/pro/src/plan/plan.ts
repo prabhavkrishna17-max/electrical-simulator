@@ -276,11 +276,11 @@ export function openPlan(host: Host) {
     const old = wage(x), v = sheetCard(t(x === 'water' ? 'workWater' : 'work'), t('perPoint'), old ?? '', '', [[t('done'), () => { const n = typed(v); if (n === null || Number(n) === 0) return wrong(v); store.set(wageKey(x), n); v.remove(); repriced(); }], [old ? t('clear') : t('back'), () => { if (old) { store.set(wageKey(x), null); repriced(); } v.remove(); }]]);
   }
   const listText = () => {
-    const r = result!; return [`GharSim, ${t(trade)}, ${t('list')}`, '', ...r.boq.map((l) => `${specName(l.specId)}: ${many(l)}`), '', t(trade === 'water' ? 'excludesWater' : 'excludes'), t(trade === 'water' ? 'honestWater' : 'honest')].join('\n');
+    const r = result!; return [`Minnal, ${t(trade)}, ${t('list')}`, '', ...r.boq.map((l) => `${specName(l.specId)}: ${many(l)}`), '', t(trade === 'water' ? 'excludesWater' : 'excludes'), t(trade === 'water' ? 'honestWater' : 'honest')].join('\n');
   };
   const billText = () => {
     const b = both!.bill, row = (word: string, v: string | null) => `${word}: ${v === null ? t('noPriceYet') : rupees(v)}`;
-    return [`GharSim, ${t('fullBill')}`, '', ...(['wiring', 'water'] as Trade[]).flatMap((x) => { const p = b.trades[x]; return [t(x), row(t('material'), p.materialTotal), row(t(x === 'water' ? 'workWater' : 'work'), p.labourAmount), ...(p.missingPrices.length ? [t('noPrice', { n: p.missingPrices.length })] : []), '']; }),
+    return [`Minnal, ${t('fullBill')}`, '', ...(['wiring', 'water'] as Trade[]).flatMap((x) => { const p = b.trades[x]; return [t(x), row(t('material'), p.materialTotal), row(t(x === 'water' ? 'workWater' : 'work'), p.labourAmount), ...(p.missingPrices.length ? [t('noPrice', { n: p.missingPrices.length })] : []), '']; }),
       row(t(b.incomplete ? 'sofarHouse' : 'billTotal'), b.total), '', t('excludes'), t('excludesWater'), t('honestBoth')].join('\n');
   };
   async function copyList(text: string) {
