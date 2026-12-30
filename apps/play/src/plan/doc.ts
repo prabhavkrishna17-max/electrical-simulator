@@ -1,15 +1,28 @@
 /** The house drawing as data, and every change a user can make to it. Whole millimetres only. No screen code here. */
 export type Use = 'bedroom' | 'hall' | 'kitchen' | 'bath' | 'passage' | 'other';
-export type Kind = 'db' | 'switchboard' | 'light' | 'fan' | 'exhaust' | 'tv' | 'socket6' | 'socket16' | 'ac' | 'geyser' | 'fridge' | 'washing_machine' | 'microwave' | 'oven' | 'induction' | 'pump';
+export type Kind = 'db' | 'switchboard' | 'light' | 'fan' | 'exhaust' | 'tv' | 'socket6' | 'socket16' | 'ac' | 'geyser' | 'fridge' | 'washing_machine' | 'microwave' | 'oven' | 'induction' | 'pump'
+  | 'wc' | 'basin' | 'shower' | 'kitchen_sink' | 'tap' | 'tank' | 'stack';
+export type Trade = 'wiring' | 'water';
 export interface Room { id: string; use: Use; name: string; x: number; y: number; w: number; d: number }
-export interface Item { id: string; type: Kind; floor: string; room: string; x: number; y: number; board?: string; watts?: number; heightMm?: number; circuit?: string }
+export interface Item { id: string; type: Kind; floor: string; room: string; x: number; y: number; board?: string; watts?: number; heightMm?: number; circuit?: string; /** Geysers only: a pressure-relief valve is planned. */ reliefValve?: boolean }
 export interface Design {
   schemaVersion: 1; supply: { voltage: number; phases: number };
   floors: { id: string; name: string; ceilingMm: number; rooms: Room[] }[];
   components: Item[]; twoWay?: { point: string; boardA: string; boardB: string }[];
+  /** Household facts for the water tank. */
+  water?: { people: number; daysBetweenSupply: number };
+}
+/** One drawing holds both trades. A geyser and a washing machine belong to both. */
+const WATER_ONLY: Kind[] = ['wc', 'basin', 'shower', 'kitchen_sink', 'tap', 'tank', 'stack'];
+const BOTH: Kind[] = ['geyser', 'washing_machine'];
+export const inTrade = (k: Kind, t: Trade) => BOTH.includes(k) || WATER_ONLY.includes(k) === (t === 'water');
+/** The part of the drawing that one trade's calculation needs. */
+export function forTrade(d: Design, t: Trade): object {
+  const { water, ...house } = d, mine = d.components.filter((c) => inTrade(c.type, t)).map(({ reliefValve, board, circuit, watts, ...c }) => (t === 'water' ? { ...c, ...(c.type === 'geyser' ? { reliefValve: !!reliefValve } : {}) } : { ...c, ...(board ? { board } : {}), ...(circuit ? { circuit } : {}), ...(watts ? { watts } : {}) }));
+  return t === 'wiring' ? { ...house, components: mine } : { ...house, components: [], twoWay: [], plumbing: { items: mine, ...water } };
 }
 export const SWITCHED: Kind[] = ['light', 'fan', 'exhaust', 'tv', 'socket6'];
-const CEILING: Kind[] = ['light', 'fan'];
+const CEILING: Kind[] = ['light', 'fan', 'tank'];
 const GRID = 50, MIN = 900, MAX = 12000;
 const snap = (v: number, g = GRID) => Math.round(v / g) * g;
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -50,7 +63,7 @@ function rewire(d: Design, only?: (c: Item) => boolean) {
 export function addItem(src: Design, type: Kind, x: number, y: number): { d: Design; id: string } | null {
   const d = copy(src), r = roomAt(d, x, y) ?? closest(d, x, y);
   if (!r) return null;
-  if (type === 'db') { const old = d.components.find((c) => c.type === 'db'); if (old) return { d: moveItem(d, old.id, x, y), id: old.id }; }
+  if (type === 'db' || type === 'tank') { const old = d.components.find((c) => c.type === type); if (old) return { d: moveItem(d, old.id, x, y), id: old.id }; }
   const id = type === 'db' ? 'db' : fresh(d, type), c: Item = { id, type, floor: d.floors[0].id, room: r.id, ...settle(r, type, x, y) };
   d.components.push(c); rewire(d, (o) => o.id === id || (type === 'switchboard' && o.room === r.id));
   return { d, id };
@@ -109,13 +122,18 @@ export function sizeText(mm: number, feet: boolean): string {
 const USUAL: Record<Use, [Kind, number, number][]> = {
   bedroom: [['switchboard', 0.15, 0], ['light', 0.5, 0.2], ['fan', 0.5, 0.5], ['socket6', 0, 0.6], ['ac', 1, 0.3]],
   hall: [['switchboard', 0.15, 0], ['light', 0.5, 0.18], ['light', 0.5, 0.82], ['fan', 0.5, 0.5], ['tv', 1, 0.5], ['socket6', 1, 0.7]],
-  kitchen: [['switchboard', 0.2, 0], ['light', 0.5, 0.5], ['exhaust', 1, 0.3], ['fridge', 0, 0.7], ['socket16', 0.6, 1]],
-  bath: [['light', 0.5, 0.5], ['exhaust', 0.7, 1], ['geyser', 1, 0.5]],
+  kitchen: [['switchboard', 0.2, 0], ['light', 0.5, 0.5], ['exhaust', 1, 0.3], ['fridge', 0, 0.7], ['socket16', 0.6, 1], ['kitchen_sink', 0.25, 1]],
+  bath: [['light', 0.5, 0.5], ['exhaust', 0.7, 1], ['geyser', 1, 0.5], ['wc', 1, 0.85], ['basin', 0, 0.75], ['shower', 1, 0.2]],
   passage: [['switchboard', 0.2, 0], ['light', 0.5, 0.5]], other: [['switchboard', 0.2, 0], ['light', 0.5, 0.5]],
 };
 export function fillRoom(src: Design, id: string): Design {
-  let d = copy(src); const r = room(d, id)!; d.components = d.components.filter((c) => c.room !== id || c.type === 'db');
+  let d = copy(src); const r = room(d, id)!; d.components = d.components.filter((c) => c.room !== id || c.type === 'db' || c.type === 'tank' || c.type === 'stack');
   if (!d.components.some((c) => c.type === 'db') && r.use !== 'bath') d = addItem(d, 'db', r.x + r.w * 0.45, r.y)!.d;
+  // Water needs a tank above and a pipe going down. The first wet room gets both.
+  if (r.use === 'bath' || r.use === 'kitchen') {
+    if (!d.components.some((c) => c.type === 'tank')) d = addItem(d, 'tank', r.x + r.w * 0.5, r.y + r.d * 0.5)!.d;
+    if (!d.components.some((c) => c.type === 'stack')) d = addItem(d, 'stack', r.x + r.w, r.y + r.d * 0.65)!.d;
+  }
   for (const [k, x, y] of USUAL[r.use]) {
     const made = addItem(d, k, r.x + r.w * x, r.y + r.d * y)!; d = made.d;
     const c = item(d, made.id)!; if (c.room !== id) { c.room = id; Object.assign(c, settle(r, k, r.x + r.w * x, r.y + r.d * y)); rewire(d, (o) => o.id === c.id); }

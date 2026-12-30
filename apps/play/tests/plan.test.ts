@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import sample from '../../../data/samples/2bhk.json';
-import { addItem, addRoom, bounds, empty, fillRoom, item, moveItem, moveRoom, remove, room, rooms, sizeRoom, sizeText, stepSize, type Design } from '../src/plan/doc';
+import { addItem, addRoom, bounds, empty, fillRoom, forTrade, item, moveItem, moveRoom, remove, room, rooms, sizeRoom, sizeText, stepSize, type Design } from '../src/plan/doc';
 
 const house = sample as unknown as Design;
 const whole = (d: Design) => [...rooms(d).flatMap((r) => [r.x, r.y, r.w, r.d]), ...d.components.flatMap((c) => [c.x, c.y])].every(Number.isInteger);
@@ -29,8 +29,16 @@ describe('drawing the house', () => {
   it('there is only ever one main board', () => expect(addItem(house, 'db', 100, 100)!.d.components.filter((c) => c.type === 'db')).toHaveLength(1));
   it('a filled bathroom has no switchboard or main board inside', () => {
     const d = fillRoom(addRoom(fillRoom(addRoom(empty(), 'bedroom').d, 'bedroom_1'), 'bath').d, 'bath_1');
-    expect(d.components.filter((c) => c.room === 'bath_1').map((c) => c.type).sort()).toEqual(['exhaust', 'geyser', 'light']); expect(item(d, 'light_2')!.board).toBe('switchboard_1');
+    expect(d.components.filter((c) => c.room === 'bath_1').map((c) => c.type).sort()).toEqual(['basin', 'exhaust', 'geyser', 'light', 'shower', 'stack', 'tank', 'wc']); expect(item(d, 'light_2')!.board).toBe('switchboard_1');
   });
+  it('each trade gets only its own parts, and the geyser goes to both', () => {
+    let { d } = addRoom(empty(), 'bath'); d = fillRoom(d, 'bath_1'); d.water = { people: 4, daysBetweenSupply: 2 };
+    const wiring = forTrade(d, 'wiring') as Design, water = forTrade(d, 'water') as Design & { plumbing: { people: number; items: { type: string; reliefValve?: boolean }[] } };
+    expect(wiring.components.map((c) => c.type).sort()).toEqual(['exhaust', 'geyser', 'light']); expect('water' in wiring).toBe(false);
+    expect(water.plumbing.items.map((c) => c.type).sort()).toEqual(['basin', 'geyser', 'shower', 'stack', 'tank', 'wc']); expect(water.plumbing.people).toBe(4); expect(water.components).toEqual([]);
+    expect(water.plumbing.items.find((c) => c.type === 'geyser')!.reliefValve).toBe(false);
+  });
+  it('a house has one roof tank, however often it is placed', () => expect(addItem(addItem(house, 'tank', 5000, 4000)!.d, 'tank', 1000, 1000)!.d.components.filter((c) => c.type === 'tank')).toHaveLength(1));
   it('dragging far outside keeps the item in the nearest room', () => expect(inside(moveItem(house, 'sb_hall', -9000, 90000))).toBe(true));
   it('reads sizes in feet: 3600 mm is 11 ft 10 in, one step up is 12 ft 0 in = 3658 mm', () => {
     expect(sizeText(3600, true)).toBe('11′ 10″'); expect(stepSize(3600, 1, true)).toBe(3658); expect(stepSize(3658, 1, true)).toBe(3810); expect(stepSize(3505, 1, true)).toBe(3658); expect(stepSize(3658, -1, true)).toBe(3505); expect(sizeText(3658, true)).toBe('12′ 0″'); expect(sizeText(3600, false)).toBe('3.6 m');

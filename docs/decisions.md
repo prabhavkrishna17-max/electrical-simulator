@@ -149,3 +149,17 @@ All entries are **proposed** until the founder accepts them. Do not rewrite an a
 
 **Choice:** any wiring passes if pressing either switch always changes the light, and the holder is dead whenever the light is off.
 **Why:** both straight and crossed joining wires are correct. The old shortcut, with phase and neutral at both switches, fails only the second test, which is the reason not to use it. It is also a service call.
+
+## D24. One drawing carries both trades
+
+**Choice:** wiring and water share one house drawing. A switch at the top chooses which trade is shown, listed and checked; the other trade's items stay faintly visible. A geyser and a washing machine belong to both.
+**Why:** a moved wall or geyser must change both lists. Two drawings would drift apart.
+**Cost:** each trade has its own bill and its own labour rate. There is no combined total yet, and nothing checks the distance between pipes and wires, which the Checks page says.
+
+## D25. Plumbing is planned from the roof tank by gravity
+
+**Choice:** cold water comes down from one roof tank, hot from each geyser, and waste goes to the nearest drain pipe. Routes are suggestions along walls.
+**Demand:** flows and the square-root rule for simultaneous use come from IS 12183 (Part 1):1987. They are visible parameters, to be confirmed against SP 7:2026. The minimum pressure at each tap has no source yet.
+**The only questions asked:** how many people, and how often water comes. The tank size follows from them.
+**Geyser:** a missing pressure-relief valve is a critical problem with a one-tap answer.
+**Not covered:** pressure pumps, the pump and pipe up to the tank, underground drains, upper floors.

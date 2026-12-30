@@ -52,7 +52,8 @@ def ceiling_tree(root, targets):
 
 
 def suggest(floors, components, db):
-    """floors: {id: {"ceilingZ": z}}. components: normalised, with x, y, z.
+    """floors: {id: {"ceilingZ": z}}, the level of the run. components: normalised, with x, y, z and, for
+    pipes, a rank (lower joins first).
     Returns (Graph, {component ID: node ID}, node details)."""
     ids, info, segments = {}, [], {}
 
@@ -78,7 +79,7 @@ def suggest(floors, components, db):
         for c in here:
             columns.setdefault((c["x"], c["y"]), set()).add((c["z"], fid))
         root_column |= {(top, fid)} | columns.pop(root, set())
-        targets = [(c["x"], c["y"], 0 if c["type"] == "switchboard" else 1 if c["board"] else 2) for c in here]
+        targets = [(c["x"], c["y"], c["rank"] if "rank" in c else 0 if c["type"] == "switchboard" else 1 if c["board"] else 2) for c in here]
         todo.append((fid, top, ceiling_tree(root, targets), columns))
     link([(*root, z, f) for z, f in sorted(root_column, key=lambda q: q[0])])  # board riser through all floors
     for fid, top, legs, columns in todo:

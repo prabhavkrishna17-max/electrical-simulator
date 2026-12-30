@@ -46,8 +46,8 @@ MESSAGES = {
 ORDER = {CRITICAL: 0, WARNING: 1, INFO: 2}
 
 
-def warn(key, elements=(), **values):
-    rule, severity, message = MESSAGES[key]
+def warn(key, elements=(), messages=MESSAGES, **values):
+    rule, severity, message = messages[key]
     values = {k: v if isinstance(v, (int, str)) else text(v) for k, v in values.items()}
     return {"id": rule, "severity": severity, "key": key, "params": values,
             "message": message.format(**values), "elements": list(elements)}
@@ -126,13 +126,13 @@ def warnings(plan, circuits, segments, load, protection, lines, settings, params
     assumed = [c["id"] for c in points if c["wattsAssumed"]]
     if assumed:
         out.append(warn("watts_assumed", assumed, count=len(assumed)))
-    out += _prices(lines, settings, params)
+    out += price_warnings(lines, settings, params)
     unverified = sum(p["verification"] != "user_input" for p in params.report())
     out.append(warn("unverified_parameters", count=unverified))
     return sorted(out, key=lambda w: ORDER[w["severity"]])
 
 
-def _prices(lines, settings, params):
+def price_warnings(lines, settings, params):
     out = []
     missing = [l["specId"] for l in lines if l["price"] is None]
     if missing:

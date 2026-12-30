@@ -1,0 +1,22 @@
+{
+ "people": 5,
+ "litresPerPerson": 135,
+ "daysBetweenSupply": 1,
+ "reserveDays": "0.5",
+ "items": [
+  {"id": "wc1", "type": "wc", "floor": "g", "room": "bath1", "x": 9900, "y": 2100},
+  {"id": "basin1", "type": "basin", "floor": "g", "room": "bath1", "x": 8700, "y": 2400},
+  {"id": "shower1", "type": "shower", "floor": "g", "room": "bath1", "x": 9900, "y": 600},
+  {"id": "geyser1", "type": "geyser", "floor": "g", "room": "bath1", "x": 9000, "y": 0, "reliefValve": true},
+  {"id": "wc2", "type": "wc", "floor": "g", "room": "bath2", "x": 9900, "y": 5100},
+  {"id": "basin2", "type": "basin", "floor": "g", "room": "bath2", "x": 8700, "y": 4800},
+  {"id": "shower2", "type": "shower", "floor": "g", "room": "bath2", "x": 9900, "y": 6600},
+  {"id": "geyser2", "type": "geyser", "floor": "g", "room": "bath2", "x": 9000, "y": 7200, "reliefValve": true},
+  {"id": "sink", "type": "kitchen_sink", "floor": "g", "room": "kitchen", "x": 3300, "y": 8400},
+  {"id": "wash_water", "type": "washing_machine", "floor": "g", "room": "balcony", "x": 9900, "y": 3000},
+  {"id": "tap", "type": "tap", "floor": "g", "room": "balcony", "x": 9900, "y": 2600},
+  {"id": "tank", "type": "tank", "floor": "g", "room": "passage", "x": 9000, "y": 4200},
+  {"id": "stack", "type": "stack", "floor": "g", "room": "passage", "x": 9900, "y": 3600},
+  {"id": "stack_kitchen", "type": "stack", "floor": "g", "room": "kitchen", "x": 2700, "y": 8400}
+ ]
+}

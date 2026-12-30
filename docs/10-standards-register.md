@@ -45,11 +45,13 @@ Checked on 28 December 2026. The texts marked **Read** came from the [Public.Res
 | **SP 7:2026** | Building code, including water supply and drainage | [Secondary](https://www.agileregulatory.com/latest-updates/bis-update-2026-national-building-code-2016-replaced-by-sp-7-2026): reported to replace SP 7:2016 on 30 April 2026 |
 | SP 7:2016 (NBC 2016) | Previous edition | Reported withdrawn. Do not use for new parameters |
 | IS 2065:1983 | Water supply in buildings | [Searched](https://law.resource.org/pub/in/bis/S03/is.2065.1983.pdf): no fixture-unit table or velocity limit found. [Listed by BIS in 2022](https://www.bis.gov.in/wp-content/uploads/2022/05/IS-in-Important-Govt-Dept_compressed.pdf) |
+| IS 12183 (Part 1):1987 | Plumbing in multi-storied buildings: flows, fixture units, simultaneous use, velocity | [Read in part](https://law.resource.org/pub/in/bis/S03/is.12183.1.1987.pdf); old edition, confirm still current |
+| IS 5329:1983 | Soil and waste pipes above ground: branch slopes, trap sizes | [Read in part](https://law.resource.org/pub/in/bis/S03/is.5329.1983.pdf); old edition, confirm still current |
 | IS 1742:1983 | Building drainage: slopes and velocities | [Read in part](https://law.resource.org/pub/in/bis/S03/is.1742.1983.pdf); listed by BIS in 2022 |
 | IS 1172:1993 | Water supply and sanitation needs | [Read in part](https://law.resource.org/pub/in/bis/S03/is.1172.1993.pdf); confirm still current |
-| IS 15778:2007 | CPVC hot and cold water pipe | [Secondary](https://www.bis.gov.in/product-manual-archive/?lang=en) |
-| IS 4985 | uPVC potable water pipe | Unconfirmed edition |
-| IS 13592:2013 | uPVC soil and waste pipe | Secondary |
+| IS 15778:2007 | CPVC hot and cold water pipe | [Dimensions read](https://law.resource.org/pub/in/bis/S03/is.15778.2007.pdf) |
+| IS 4985 | uPVC potable water pipe | 2000 edition used for dimensions; current edition unconfirmed |
+| IS 13592:2013 | uPVC soil and waste pipe | Not read; dimensions in use come from the 1992 edition |
 | IS 17650 Parts 1 and 2:2021 | Water-efficient fixtures | Secondary |
 | IS 12701 | Plastic water tanks | Unconfirmed edition |
 | IS 2470 | Septic tanks | Unconfirmed edition |

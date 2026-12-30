@@ -117,6 +117,22 @@ const tests = {
     await g.tap('[data-put="fan"]'); const [x, y] = await at('.rooms rect'); await p.mouse.click(x - 70, y); await g.tap('[data-put="fan"]');
     assert.equal(await p.locator('.items .fan').count(), 2); await p.waitForSelector('.wires:not(.old) path', { ...T, state: 'attached' }); await g.shot('mine'); return g;
   },
+  async planWater() {
+    const g = await open('water', 'ta', undefined, true), p = g.page, T = { timeout: 60000 }, drawn = () => p.waitForSelector('.wires:not(.old) .cold path', { ...T, state: 'attached' });
+    await g.tap('#plan'); await g.tap('[data-s="sample"]'); await g.tap('[data-trade="water"]'); await drawn(); await g.shot('sheet');
+    for (const n of ['cold', 'hot', 'drain']) assert.ok(await p.locator(`.wires .${n} path`).count(), n);
+    await g.tap('[data-tab="list"]'); await p.waitForSelector('[data-line]', T); await g.shot('list'); assert.ok(!/undefined|t_|pipe\.|swr/.test(await p.textContent('.panel')), 'every part has a name');
+    await g.tap('[data-line^="pipe.swr.110"]'); await g.tap('[data-show]'); await p.waitForSelector('.wires .drain .lit', { state: 'attached' }); await g.shot('lit');
+    await g.tap('[data-tab="checks"]'); await g.shot('checks'); assert.ok(!/undefined|w_/.test(await p.textContent('.panel')));
+    // By hand: 5 people x 135 L = 675 L a day; 8 people = 1,080 L.
+    assert.match(await p.textContent('.tankcard'), /675/); for (let i = 0; i < 3; i++) await g.tap('[data-count="people,1"]'); await p.waitForFunction(() => /1,080/.test(document.querySelector('.tankcard').textContent), null, T);
+    await p.evaluate(() => { document.querySelector('.panel').scrollTop = 420; }); await g.shot('checks2');
+    // Wiring is still there, untouched.
+    await g.tap('[data-trade="wiring"]'); await g.tap('[data-tab="list"]'); await p.waitForSelector('[data-line="wire.cu.fr.1_5.red"]', T);
+    // A new bathroom from nothing: tank and drain come by themselves, and the geyser asks for its valve.
+    await g.tap('#back'); await g.tap('#back'); await g.tap('[data-s="blank"]'); await g.tap('[data-trade="water"]'); await g.tap('[data-add="bath"]'); await g.tap('#fill'); await g.tap('#done'); await drawn(); await g.shot('mine');
+    await g.tap('[data-tab="checks"]'); await p.waitForSelector('.say1.critical', T); await g.shot('mine-checks'); assert.ok(!/[a-z]{4,}/.test(await p.textContent('.panel')), 'no English left on a Tamil page'); await g.tap('.say1.critical'); return g;
+  },
   async planWide() {
     const g = await open('wide', 'en', { width: 1180, height: 700 }, true), p = g.page; await g.tap('#plan'); await g.tap('[data-s="sample"]'); await g.tap('[data-tab="list"]');
     await p.waitForSelector('[data-line]', { timeout: 60000 }); await g.shot('list'); await g.tap('[data-line="conduit.pvc.20"]'); await g.tap('[data-show]'); await g.shot('lit'); return g;

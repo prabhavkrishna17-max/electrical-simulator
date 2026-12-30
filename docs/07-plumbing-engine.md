@@ -6,7 +6,7 @@
 
 **PLB-01 Daily demand:** `D = people × litres per person + other uses`
 
-Example: 5 × 135 = 675 L/day. The per-person figure is a visible choice (135, 150, 200 or custom), not a hidden constant. IS 1172:1993 gives 150–200 L, including 45 L for flushing, and allows 135 L for lower-income housing.
+Example: 5 × 135 = 675 L/day. The per-person figure is a visible choice (135, 150, 200 or custom), not a hidden constant. IS 1172:1993 gives 150–200 L, including 45 L for flushing, and allows 135 L for lower-income housing. The planner starts at 135 L, so it can undersize the tank for a home with normal flushing. **Open decision:** start at 150 L instead?
 
 **PLB-02 Storage:** `V_total = D × (days between supplies + reserve days)`
 
@@ -63,7 +63,9 @@ Units: metres and m³/s. `C = 150` † for smooth plastic pipe. The formula is f
 
 With only 2.55 m available, the smallest pipe would use up all the pressure. The bores here are only examples.
 
-**Open decision, simultaneous demand:** the fixture-unit (Hunter) method is widely used, but the Indian table and curve must be taken from SP 7:2026. Until then, use fixture flows entered by the user and an explicit simultaneity choice. Do not copy a foreign table silently.
+**Simultaneous demand:** [IS 12183 (Part 1):1987](https://law.resource.org/pub/in/bis/S03/is.12183.1.1987.pdf) gives flows and fixture units in Table 1, and in clause 4.4.4 the probable number in use as the **square root** of the number installed. The engine uses both: it rounds the root up and adds that many of the largest flows. Clause 7.7.2 limits velocity to 2.0 m/s because of noise. This edition is old, so confirm against SP 7:2026. Do not copy a foreign table silently.
+
+**Weakest assumption, pressure at the tap:** the minimum pressures are planning defaults (10 kPa for most fixtures, 15 for a shower, 30 for a washing machine). A tank one floor up gives only about 25 kPa. A plumber must confirm what common Indian taps need.
 
 ## 7.5 Drainage
 
@@ -81,7 +83,7 @@ Drainage works by gravity and has its own rules. It shares no code path with pre
 | 1 in 57 | 53 mm | 0.75 m/s | 1.03 m/s |
 | 1 in 100 | 30 mm | 0.57 m/s: **too slow** | 0.78 m/s |
 
-The 0.75 m/s slopes it lists are 1 in 57 for 100 mm and 1 in 100 for 150 mm. Use n = 0.015 by default because it is the cautious choice; a smoother value needs a reviewer's approval. These rules are for building drains, so slopes for small waste branches still need a source. IS 1742 also warns that a larger pipe at a flatter slope does not fix slow flow.
+The 0.75 m/s slopes it lists are 1 in 57 for 100 mm and 1 in 100 for 150 mm. Use n = 0.015 by default because it is the cautious choice; a smoother value needs a reviewer's approval. These rules are for building drains. For branches, [IS 5329:1983](https://law.resource.org/pub/in/bis/S03/is.5329.1983.pdf), clause 6.2.2, asks for no flatter than 1 in 50 and no steeper than 1 in 10. IS 1742 also warns that a larger pipe at a flatter slope does not fix slow flow.
 
 Confirm all limits, and find fixture-unit limits, in SP 7:2026.
 

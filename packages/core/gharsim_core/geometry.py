@@ -114,7 +114,7 @@ def conduit_length(graph, segment_ids=None):
     return sum(graph.length[s] for s in set(graph.segments if segment_ids is None else segment_ids))
 
 
-def _in_line(p, q, r):
+def in_line(p, q, r):
     """q lies on the straight line from p to r."""
     u, v = [b - a for a, b in zip(p, q)], [b - a for a, b in zip(q, r)]
     cross = (u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0])
@@ -140,7 +140,7 @@ def couplers(graph, conduits, stops, stock_m):
     for (group, n), here in at.items():
         if len(here) == 2 and (group, n) not in stops and here[0]["sizeMm"] == here[1]["sizeMm"]:
             a, b = (graph.nodes[other(c, n)] for c in here)
-            if _in_line(a, graph.nodes[n], b):
+            if in_line(a, graph.nodes[n], b):
                 parent[find(here[1]["id"])] = find(here[0]["id"])
     run = Counter()
     for c in conduits:

@@ -59,6 +59,8 @@ Added by the engine, not yet reviewed:
 | ID | Triggers when | Level |
 |---|---|---|
 | P-CON-01 | Fixture has no supply or no drain | Critical |
+| PLAN-DRN-01 | No listed drain pipe is large enough (not yet reviewed) | Warning |
+| PLAN-PMP-01 | Pump and rising main are not in the list (not yet reviewed) | Information |
 | P-CON-02 | Supply and drainage are joined | Critical |
 | P-CON-03 | Materials or sizes joined without a suitable adapter | Warning |
 | P-SUP-01 | Pressure at a fixture below its minimum | Warning |

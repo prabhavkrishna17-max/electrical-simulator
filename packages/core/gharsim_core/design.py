@@ -36,26 +36,16 @@ def _id(obj, what, seen):
     return i
 
 
-def read_design(design, params):
-    """Returns {"voltage", "supply", "floors", "rooms", "components", "db", "twoWay", "notes"}.
-    notes are (key, params, element IDs) for the validation step."""
-    _object(design, "design")
-    if design.get("schemaVersion") != 1:
-        raise InputError(f"schemaVersion must be 1, not {design.get('schemaVersion')!r}")
-    supply = _object(_need(design, "supply", "The design"), "supply")
-    volts = non_negative(_need(supply, "voltage", "supply"), "supply.voltage")
-    if not volts:
-        raise InputError("supply.voltage must be more than zero")
-    if supply.get("phases", 1) != 1:
-        raise InputError("Only single-phase homes can be calculated so far (supply.phases must be 1)")
-    seen, notes, floors, rooms, base = set(), [], {}, {}, 0
+def read_floors(design, params, seen, notes):
+    """({floor ID: floor}, {room ID: room}). Adds IDs to seen and overlaps to notes."""
+    floors, rooms, base = {}, {}, 0
     for f in _list(_need(design, "floors", "The design"), "floors"):
         fid = _id(_object(f, "A floor"), "A floor", seen)
         height = whole_mm(_need(f, "ceilingMm", f"Floor '{fid}'"), f"ceilingMm of '{fid}'")
         slab = whole_mm(f["slabMm"] if f.get("slabMm") is not None else params.value("floor.slab_mm"), f"slabMm of '{fid}'")
         if height <= 0 or slab < 0:
             raise InputError(f"Floor '{fid}' needs a ceiling height above zero", [fid])
-        floors[fid] = {"id": fid, "name": f.get("name") or fid, "baseZ": base, "ceilingZ": base + height, "ceilingMm": height}
+        floors[fid] = {"id": fid, "name": f.get("name") or fid, "baseZ": base, "ceilingZ": base + height, "ceilingMm": height, "slabMm": slab}
         base += height + slab
         for r in _list(f.get("rooms", []), f"rooms of '{fid}'"):
             rid = _id(_object(r, "A room"), "A room", seen)
@@ -71,6 +61,23 @@ def read_design(design, params):
             rooms[rid] = {"id": rid, "name": r.get("name") or rid, "use": r["use"], "floor": fid, **box}
     if not floors:
         raise InputError("The design needs at least one floor")
+    return floors, rooms
+
+
+def read_design(design, params):
+    """Returns {"voltage", "supply", "floors", "rooms", "components", "db", "twoWay", "notes"}.
+    notes are (key, params, element IDs) for the validation step."""
+    _object(design, "design")
+    if design.get("schemaVersion") != 1:
+        raise InputError(f"schemaVersion must be 1, not {design.get('schemaVersion')!r}")
+    supply = _object(_need(design, "supply", "The design"), "supply")
+    volts = non_negative(_need(supply, "voltage", "supply"), "supply.voltage")
+    if not volts:
+        raise InputError("supply.voltage must be more than zero")
+    if supply.get("phases", 1) != 1:
+        raise InputError("Only single-phase homes can be calculated so far (supply.phases must be 1)")
+    seen, notes = set(), []
+    floors, rooms = read_floors(design, params, seen, notes)
     components = {}
     for c in _list(design.get("components", []), "components"):
         c = _component(_object(c, "A component"), seen, floors, rooms, params, notes)
@@ -91,16 +98,17 @@ def read_design(design, params):
             "db": dbs[0] if dbs else None, "twoWay": _two_way(design, components), "notes": notes}
 
 
-def _component(c, seen, floors, rooms, params, notes):
+def place(c, types, seen, floors, rooms, notes):
+    """The part every placed item shares: {"id", "type", "floor", "room", "x", "y"}."""
     cid = _id(c, "A component", seen)
     kind = _need(c, "type", f"Component '{cid}'")
-    if kind not in TYPES:
-        raise InputError(f"Component '{cid}' has an unknown type {kind!r}. Use one of: {', '.join(TYPES)}", [cid])
+    if kind not in types:
+        raise InputError(f"Component '{cid}' has an unknown type {kind!r}. Use one of: {', '.join(types)}", [cid])
     fid = _need(c, "floor", f"Component '{cid}'")
     if not isinstance(fid, str) or fid not in floors:
         raise InputError(f"Component '{cid}' is on floor {fid!r}, which does not exist", [cid])
     x, y = (whole_mm(_need(c, k, f"Component '{cid}'"), f"{k} of '{cid}'") for k in "xy")
-    floor, inside = floors[fid], lambda r: r["x"] <= x <= r["x"] + r["w"] and r["y"] <= y <= r["y"] + r["d"]
+    inside = lambda r: r["x"] <= x <= r["x"] + r["w"] and r["y"] <= y <= r["y"] + r["d"]
     rid = c.get("room")
     if rid is None:
         rid = next((r["id"] for r in rooms.values() if r["floor"] == fid and inside(r)), None)
@@ -110,13 +118,25 @@ def _component(c, seen, floors, rooms, params, notes):
         raise InputError(f"Component '{cid}' is in room {rid!r}, which is not on floor '{fid}'", [cid])
     elif not inside(rooms[rid]):
         notes.append(("outside_its_room", {"item": cid, "room": rooms[rid]["name"]}, [cid, rid]))
+    return {"id": cid, "type": kind, "floor": fid, "room": rid, "x": x, "y": y}
+
+
+def height_z(c, item, floor, params):
+    """The z of an item from its heightMm, or from the usual height for its type."""
+    cid = item["id"]
     height = c.get("heightMm")
     if height is None:
-        height = params.value(f"mounting.height.{kind}")
+        height = params.value(f"mounting.height.{item['type']}")
     height = floor["ceilingMm"] if height == "ceiling" else whole_mm(height, f"heightMm of '{cid}'")
     if not 0 <= height <= floor["ceilingMm"]:
         raise InputError(f"Component '{cid}' must be between the floor and the ceiling ({floor['ceilingMm']} mm)", [cid])
-    out = {"id": cid, "type": kind, "floor": fid, "room": rid, "x": x, "y": y, "z": floor["baseZ"] + height,
+    return floor["baseZ"] + height
+
+
+def _component(c, seen, floors, rooms, params, notes):
+    item = place(c, TYPES, seen, floors, rooms, notes)
+    cid, kind = item["id"], item["type"]
+    out = {**item, "z": height_z(c, item, floors[item["floor"]], params),
            "board": c.get("board"), "circuit": c.get("circuit") or None}
     if out["circuit"] is not None and not isinstance(out["circuit"], str):
         raise InputError(f"The circuit of '{cid}' must be text", [cid])

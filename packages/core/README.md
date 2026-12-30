@@ -1,8 +1,8 @@
 # gharsim-core
 
-Plan's calculation library: wire, conduit, protection, material and cost for a single-phase home. Pure Python 3.12+, standard library only, so it also runs in the browser through Pyodide. It never reads a clock, file, network or database.
+Plan's calculation library: wire, conduit, protection, water, drains, material and cost for a single-phase home. Pure Python 3.12+, standard library only, so it also runs in the browser through Pyodide. It never reads a clock, file, network or database.
 
-Results are planning estimates. A licensed electrical professional must verify them.
+Results are planning estimates. A licensed electrical professional and a plumbing professional must verify them.
 
 ## Run the tests
 
@@ -38,6 +38,21 @@ text = compute_json('{"design": ..., "parameters": ..., "catalogue": ..., "setti
 
 - `design.supply.letThroughA2s` enables the short-circuit check. `component.pf` and `floor.slabMm` are optional.
 
+## Plumbing
+
+```python
+from gharsim_core import compute_plumbing, compute_plumbing_json  # same request, errors and number formats as compute
+```
+
+- Data: `data/parameters/plumbing-v1.json` and `data/catalogue/plumbing-v1.json`. `data/samples/2bhk-plumbing.json` is a `plumbing` object for the sample house.
+- `design.plumbing`: `{"items": [{"id", "type", "floor", "room", "x", "y", "heightMm"}], "people", "litresPerPerson", "daysBetweenSupply", "reserveDays", "tankDays"}`. Only `items` matters; the rest falls back to parameters.
+- Item types: `wc`, `basin`, `shower`, `kitchen_sink`, `washing_machine`, `tap`, `geyser`, `tank` (at most one), `stack` (any number; each fixture uses the nearest), `sump_pump` (at most one). IDs must differ from those in `design.components`.
+- Optional on an item: `flowLps`, `minKPa`, `trap: false`; on a geyser `reliefValve: true`, `litres`, `watts`; on the tank `litres`. The tank's `heightMm` is its outlet above the slab.
+- A geyser in `design.components` counts too, unless `plumbing.items` has one in that room.
+- `settings` are those of `compute` without `demandFactor` and `sanctionedLoadW`, plus `simultaneity`: `"root"` or a share above 0 and up to 1.
+- The result has `summary`, `demand`, `networks` (`cold`, `hot`, `drain`), `fixtures`, `geysers`, `pump`, `boq`, `totals`, `warnings`, `checksSummary`, `notCovered` and `parametersUsed`. Every `trace` in `demand`, segments, fixtures and pump is a list.
+- Supply segments run from the tank or geyser to the fixture; drain segments run from the fixture to the outlet. Drain nodes are drawn level, and the true fall is in `fallMm`, `invertStartMm` and `invertEndMm` (below the floor).
+
 ## Modules
 
 | File | Work |
@@ -48,6 +63,8 @@ text = compute_json('{"design": ..., "parameters": ..., "catalogue": ..., "setti
 | `quantities.py`, `cost.py` | Wastage and packs; tax and totals |
 | `validation.py` | Warnings, by key so the UI can translate them |
 | `compute.py` | Joins the steps |
+| `water.py`, `drainage.py` | Plumbing formulas and pipe sizes: pressure pipes; gravity pipes |
+| `plumbing.py`, `plumbing_rules.py` | `compute_plumbing`: networks and material; warnings |
 
 For your own routes, use `Graph`, `take_off`, `couplers` and `boq_line` directly, as `tests/test_golden.py` does.
 
@@ -57,6 +74,13 @@ For your own routes, use `Graph`, `take_off`, `couplers` and `boq_line` directly
 - Shared circuits are designed for at least their planning limit (800 W or 3,000 W), as in the worked example. An appliance alone uses its own watts.
 - Warnings whose ID starts with `PLAN-` are not in `docs/09-validation-rules.md` yet.
 
+- **Water flow:** the number of taps running together is the square root of the number installed, rounded up, taking the largest flows (IS 12183 Part 1:1987, 4.4.4).
+- **Pipe size:** each supply pipe starts at the smallest size under the velocity limit, then grows where a fixture lacks pressure. If no size can help, it stays small and the warning asks for a higher tank.
+- **Drain load:** fixture units come from IS 1742:1983. The table row used is the largest one not above the true bore.
+- **Hot water:** fixtures use the geyser in their own room, or else the nearest. Hot pipe stays low inside one room, and runs at the ceiling when it leaves.
+- **Tank:** without a sump pump the overhead tank holds all storage. With one, it holds `tankDays` and the sump holds the rest.
+- **Tees:** a tee has one size, with a reducer on each smaller arm, instead of a reducing tee.
+
 ## Not covered
 
-Three phase, plumbing, the incoming cable, main switch, earth electrode, bends, fixings, fittings and appliances, backup circuits, several RCCBs, avoiding doors and columns, distances from water, starting current and breaker coordination. The result lists these in `notCovered` and `checksSummary`.
+Three phase, the incoming cable, main switch, earth electrode, bends, fixings, fittings and appliances, backup circuits, several RCCBs, avoiding doors and columns, distances from water, starting current and breaker coordination. For plumbing: fixtures and taps, clamps, solvent cement, the drain from the stack to the chamber, the rising pipe and pump, and rainwater. The result lists these in `notCovered` and `checksSummary`.

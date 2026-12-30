@@ -28,6 +28,10 @@ def compute(design, parameters, catalogue, settings=None, prices=None):
 
 def compute_json(request):
     """JSON text in and out. Bad input gives {"error": {"type", "message", "elements"}}."""
+    return run_json(compute, request)
+
+
+def run_json(function, request):
     try:
         r = json.loads(request, parse_float=Decimal)
         if not isinstance(r, dict):
@@ -35,7 +39,7 @@ def compute_json(request):
         absent = [k for k in ("design", "parameters", "catalogue") if k not in r]
         if absent:
             raise InputError(f"The request needs: {', '.join(absent)}")
-        result = compute(r["design"], r["parameters"], r["catalogue"], r.get("settings"), r.get("prices"))
+        result = function(r["design"], r["parameters"], r["catalogue"], r.get("settings"), r.get("prices"))
     except ValueError as e:
         result = {"error": {"type": "invalid_input", "message": str(e), "elements": getattr(e, "elements", [])}}
     return json.dumps(result, ensure_ascii=False, separators=(",", ":"))
@@ -55,16 +59,33 @@ class Catalogue:
         return next((i for i, s in self.specs.items() if s["category"] == "wire" and s["sizeMm2"] == size and s["group"] == group), None)
 
 
-def _compute(design, parameters, catalogue, settings, prices):
+def read_settings(settings, prices, allowed):
+    """Checks the shape of settings and prices. Returns the parameter overrides."""
     for name, value in (("settings", settings), ("prices", prices)):
         if not isinstance(value, dict):
             raise InputError(f"{name} must be an object")
-    if set(settings) - SETTINGS:
-        raise InputError(f"Unknown settings: {', '.join(sorted(set(settings) - SETTINGS))}")
+    if set(settings) - allowed:
+        raise InputError(f"Unknown settings: {', '.join(sorted(set(settings) - allowed))}")
     overrides = settings.get("parameterOverrides") or {}
     if not isinstance(overrides, dict):
         raise InputError("settings.parameterOverrides must be an object")
-    params, cat = Params(parameters, overrides), Catalogue(catalogue)
+    return overrides
+
+
+def cost_totals(lines, points, settings, prices, not_sized):
+    """Prices each line in place and returns the totals (docs/08)."""
+    cost.price_lines(lines, prices)
+    labour = cost.labour_per_point(points, settings.get("labour"))
+    amount = lambda k: non_negative(settings[k], f"settings.{k}") if settings.get(k) is not None else Decimal(0)
+    totals = cost.totals(lines, discount=amount("discount"), transport=amount("transport"), equipment=amount("equipment"),
+                         labour=labour and labour["amount"], contingency_rate=cost.fraction(amount("contingencyRate"), "settings.contingencyRate"),
+                         not_sized=not_sized)
+    totals["labour"] = labour
+    return totals
+
+
+def _compute(design, parameters, catalogue, settings, prices):
+    params, cat = Params(parameters, read_settings(settings, prices, SETTINGS)), Catalogue(catalogue)
     plan = read_design(design, params)
     parts, db = plan["components"], plan["db"]
     points = [c for c in parts.values() if "watts" in c]
@@ -76,13 +97,7 @@ def _compute(design, parameters, catalogue, settings, prices):
     nets, segments, nodes, lines, protection = [], [], [], [], {}
     if db and points:
         nets, segments, nodes, protection, lines = _wire(plan, points, circuits, load, settings, params, cat)
-    cost.price_lines(lines, prices)
-    labour = cost.labour_per_point(len(points), settings.get("labour"))
-    amount = lambda k: non_negative(settings[k], f"settings.{k}") if settings.get(k) is not None else Decimal(0)
-    totals = cost.totals(lines, discount=amount("discount"), transport=amount("transport"), equipment=amount("equipment"),
-                         labour=labour and labour["amount"], contingency_rate=cost.fraction(amount("contingencyRate"), "settings.contingencyRate"),
-                         not_sized=protection.get("notSized", ()))
-    totals["labour"] = labour
+    totals = cost_totals(lines, len(points), settings, prices, protection.get("notSized", ()))
     circuits = [_circuit_out(c, plan, params) for c in circuits]
     found = warnings(plan, circuits, segments, load, protection, lines, settings, params)
     wire = [l for l in lines if l["category"] == "wire"]
@@ -166,7 +181,7 @@ def _wire(plan, points, circuits, load, settings, params, cat):
     segments = _segments(graph, nets, groups, params, cat, pipes)
     protection = _protection(circuits, points, load, plan["voltage"], params, cat)
     lines = _boq(plan, graph, at, points, circuits, nets, segments, protection, settings, params, cat)
-    return nets, segments, _nodes(details, graph), protection, lines
+    return nets, segments, node_kinds(details, graph), protection, lines
 
 
 def _segments(graph, nets, groups, params, cat, pipes):
@@ -200,7 +215,8 @@ def _segments(graph, nets, groups, params, cat, pipes):
     return out
 
 
-def _nodes(details, graph):
+def node_kinds(details, graph):
+    """Adds what each route node is: component, junction, bend or straight."""
     out = []
     for i, n in details.items():
         near = [graph.nodes[m] for m, _ in graph.near[i]]
@@ -354,13 +370,17 @@ def _circuit_out(c, plan, params):
 
 
 def _checks_summary(circuits, segments, load, protection):
-    """How often each check passed, failed or could not run, for the report."""
-    seen = {}
     results = [(k["id"], k["status"]) for c in circuits for k in c["checks"]]
     results += [("conduit-fill", k["status"]) for s in segments for k in s["conduits"]]
     results.append(("sanctioned-load", load["sanctionedCheck"]["status"]))
     if protection:
         results.append(("rccb-rating", protection["rccb"]["status"]))
+    return count_checks(results)
+
+
+def count_checks(results):
+    """How often each check passed, failed or could not run, for the report. results: (name, status) pairs."""
+    seen = {}
     for name, status in results:
         seen.setdefault(name, {PASS: 0, FAIL: 0, NOT_EVALUATED: 0})[status] += 1
     return [{"check": k, **v} for k, v in seen.items()]
