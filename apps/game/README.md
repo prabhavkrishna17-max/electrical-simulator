@@ -1,6 +1,6 @@
 # Current!
 
-A very simple cartoon wiring game. Drag a plug to its hole, press the big yellow button, and one more place on the street gets its power back. Design: [docs/18-game-design.md](../../docs/18-game-design.md).
+A very simple wiring game that looks like real life. Drag a wire to its terminal, switch the power on, and one more place in the village gets its power back. Design: [docs/18-game-design.md](../../docs/18-game-design.md).
 
 ```bash
 npm install
@@ -12,11 +12,29 @@ npm run e2e      # plays the built game with real drags; needs Playwright with C
 
 | File | Holds |
 |---|---|
-| `src/circuit.ts` | The ten levels, and the judge that runs the shared solver in `packages/circuit` |
+| `src/circuit.ts` | The ten levels, the positions on the board, and the judge that runs the shared solver in `packages/circuit` |
 | `src/machines.json` | Wattages, chosen for the game |
-| `src/stage.ts` | Street, wires, camera, sky, effects |
-| `src/hero.ts`, `src/props.ts`, `src/kit.ts` | The electrician, the machines, and the shapes and ink lines they are made of |
+| `src/photos/` | The pictures, and `info.json` with their measurements. Made by `render/`; do not edit by hand |
+| `src/photo.ts` | Shows the pictures and moves what runs: fan, television, drum, water, giant wheel |
+| `src/wires.ts`, `src/sparks.ts` | Live wires with copper ends; sparks and smoke |
+| `src/stage.ts` | Joins all of it: camera, light, lever, switch, accidents |
+| `src/sound.ts` | Every sound, made in the browser |
 | `src/words.ts` | Every word in Tamil, Hindi and English (first drafts) |
 | `src/main.ts` | Screens, fingers, keyboard |
 
-To add a level, add one `make(...)` line in `src/circuit.ts`, a machine in `src/props.ts`, its wattage and its words. The tests then prove that only the right wiring wins.
+## Making the pictures
+
+Needs Python 3.13 with `bpy` 5.3, `numpy` and `Pillow`, about 1 GB of downloads, and one to two hours on four processors.
+
+```bash
+node tools/levels.mjs > render/levels.json      # after any change to positions in circuit.ts
+export SCENE_CACHE=/somewhere/outside/the/repo
+python render/fetch.py $SCENE_CACHE             # free CC0 models, surfaces and skies from polyhaven.com
+python render/cricket.py $SCENE_CACHE           # the match on the television
+python render/all.py /somewhere/raw [place...]  # takes the pictures; finished ones are skipped
+python render/pack.py /somewhere/raw src/photos
+```
+
+`render/places.py` builds each place, `render/board.py` the wooden board, `render/shoot.py` takes one picture. `board.py` and `stage.ts` share the same four camera numbers: change both or neither.
+
+To add a level, add one `make(...)` line in `src/circuit.ts`, a place in `render/places.py`, its wattage, its words, how it wakes up (`WAKE` in `stage.ts`) and its sound. The tests then prove that only the right wiring wins.

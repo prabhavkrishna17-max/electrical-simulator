@@ -1,0 +1,52 @@
+{
+ "model": {
+  "Television_01": "1k",
+  "brass_diya_lantern": "1k",
+  "brass_pot_01": "1k",
+  "brass_pot_02": "1k",
+  "cleaner_tin_01": "1k",
+  "covered_car": "1k",
+  "metal_jug": "1k",
+  "painted_wooden_cabinet": "1k",
+  "plastic_container": "1k",
+  "plastic_jerrycan": "1k",
+  "plastic_monobloc_chair_01": "1k",
+  "pliers": "1k",
+  "potted_plant_01": "1k",
+  "potted_plant_02": "1k",
+  "potted_plant_04": "1k",
+  "screwdriver": "1k",
+  "shrub_01": "1k",
+  "side_table_01": "1k",
+  "small_lpg_tank": "1k",
+  "sofa_02": "1k",
+  "tree_small_02": "1k",
+  "vintage_day_bed": "1k",
+  "wall_clock": "1k",
+  "wicker_basket_01": "1k",
+  "wooden_ladder": "1k"
+ },
+ "surface": {
+  "blue_metal_plate": "2k",
+  "clay_roof_tiles_02": "2k",
+  "damaged_plaster": "2k",
+  "dirt_floor": "2k",
+  "dirty_concrete": "2k",
+  "floor_tiles_06": "2k",
+  "long_white_tiles": "2k",
+  "painted_metal_shutter": "2k",
+  "painted_plaster_wall": "2k",
+  "plywood": "2k",
+  "red_dirt_mud_01": "2k",
+  "rough_linen": "1k",
+  "scuffed_cement": "2k",
+  "wood_table_001": "2k",
+  "wood_table_worn": "2k",
+  "worn_asphalt": "2k"
+ },
+ "sky": {
+  "rooftop_night": "2k",
+  "solitude_night": "2k",
+  "stadium_01": "4k"
+ }
+}

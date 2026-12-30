@@ -1,180 +1,179 @@
 import * as T from 'three';
-import { LEVELS, type Colour, type Level, type Placed, type Result } from './circuit';
-import { makeHero } from './hero';
-import { ball, box, clamp, decal, group, lerp, mark, mesh, own, paint, pill, puck, put, ring, rope } from './kit';
-import { PROPS, type Prop } from './props';
+import { BOARD, type Level, type Placed, type Place, type Result } from './circuit';
+import { FILL, Photo, type View } from './photo';
+import { pvc, PVC, Rope, sleeve, strands } from './wires';
+import { DRUM, STEP } from './sound';
+import { Sparks } from './sparks';
 
-const GAP = 12, ROOF = 7.2, WHITE = 0xffffff, FOV = 30;
-const WIRE: Record<Colour, number> = { L: 0xff1f3a, N: 0x1b1a33, E: 0x12c45c };
-const CSS: Record<Colour, string> = { L: '#ff1f3a', N: '#1b1a33', E: '#12a850' };
-const WALLS = [0xff8a3c, 0x2f8bff, 0xff5a8a, 0x19b8a6, 0xffc02e, 0x3f6bff, 0xff6a3c, 0x2bb673, 0x36b7ff, 0xffb01f];
+// The camera, seen from the board, in board units. render/board.py took the photographs with the same numbers.
+const AIM = 4.83, FAR = 0.36 / 0.0277, LEAN = 12 * Math.PI / 180, HALF = Math.tan(28 * Math.PI / 180), NEAR = 1, END = 80;
+const { box: BOX, switch: SW, row: ROW } = BOARD, { clamp, lerp, smoothstep } = T.MathUtils;
+/** How each machine wakes up: 0 is dark, 1 is full light, by seconds since the power came. */
+const tube = (t: number) => t < 0.07 ? 0.6 : t < 0.22 ? 0.02 : t < 0.3 ? 0.45 : t < 0.52 ? 0.05 : t < 0.6 ? 0.85 : t < 0.68 ? 0.3 : 1, soft = (s: number) => (t: number) => 1 - Math.exp(-t / s);
+const WAKE: Record<Place, (t: number) => number> = { bulb: soft(0.07), fan: tube, tv: (t) => t < 0.5 ? 0.15 * soft(0.2)(t) : 0.15 + 0.85 * soft(0.18)(t - 0.5), street: (t) => t < 0.9 ? tube(t) * 0.45 : 0.45 + 0.55 * soft(0.5)(t - 0.9), wash: tube, lights: soft(0.1), sound: (t) => t < 0.25 ? 0.4 : t < 0.5 ? 0.75 : 1, pump: soft(0.09), cooler: tube, wheel: (t) => Math.min(1, Math.floor(t * 9) / 7) };
+/** The speakers shake with the drum that sound.ts plays. */
+const thump = (t: number) => { const k = (t / STEP) % 16; let last = 99; for (const h of DRUM) { const d = (k - h + 16) % 16; if (d < last) last = d; } return Math.exp(-last * STEP * 11); };
 
-const SKY = `varying vec2 u;uniform float lit,t,asp,calm;uniform vec2 c;
-void main(){vec2 p=vec2((u.x-c.x)*asp,u.y-c.y);float r=length(p);
-vec3 night=mix(vec3(.13,.47,1.),vec3(.03,.10,.62),smoothstep(.15,.95,u.y));
-vec2 q=gl_FragCoord.xy/PX;q=mat2(.8,-.6,.6,.8)*q;float d=length(fract(q/13.)-.5);
-night+=vec3(.05,.12,.12)*smoothstep(.04,-.04,d-.42*(1.-smoothstep(.2,.8,u.y)));
-float a=atan(p.y,p.x)+t*.12*(1.-calm);float ray=smoothstep(-.06,.06,sin(a*11.));
-vec3 day=mix(vec3(1.,.72,.02),vec3(1.,.88,.12),ray);day=mix(day,vec3(1.,.38,.08),smoothstep(.25,1.05,r));day=mix(vec3(1.,.97,.62),day,smoothstep(.0,.3,r));
-day-=vec3(.0,.12,.05)*smoothstep(.04,-.04,d-.46*smoothstep(.35,1.1,r));
-float w=lit*2.2;float m=smoothstep(w,w-.12,r);gl_FragColor=vec4(mix(night,day,m*step(.001,lit)),1.);}`;
-
-interface Cable { id: string; colour: Colour; base: T.Vector3; dir: number; pos: T.Vector3; vel: T.Vector3; aim: T.Vector3; plug: T.Group; tube: T.Mesh; r: number; mat: T.MeshToonMaterial; phase: number; curve: T.CubicBezierCurve3; free: boolean }
-interface Stop { root: T.Group; prop: Prop; k: number; lit: boolean; glass: T.MeshToonMaterial }
+interface Cable { id: string; r: number; down: boolean; base: T.Vector3; rest: T.Vector3; pos: T.Vector3; vel: T.Vector3; aim: T.Vector3; tip: T.Group; mark: T.Mesh; rope: Rope; mat: T.MeshPhysicalMaterial; tilt: number; lean: number; still: boolean; curve: T.CubicBezierCurve3 }
+const ground = (r: number) => r * 1.25 + 0.03;
 
 export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
   const gl = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap;
-  const scene = new T.Scene(), cam = new T.PerspectiveCamera(FOV, 1, 1, 200);
-  const sky = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { lit: { value: 0 }, t: { value: 0 }, asp: { value: 1 }, calm: { value: +calm }, c: { value: new T.Vector2(0.5, 0.7) } }, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,1.,1.);}', fragmentShader: SKY.replace('PX', String(Math.min(devicePixelRatio, 2).toFixed(1))) }));
-  sky.frustumCulled = false; sky.renderOrder = -10; scene.add(sky);
-  const hemi = new T.HemisphereLight(0x7fa2ff, 0x2440c8, 1.5), key = new T.DirectionalLight(0xffffff, 1.5), rim = new T.DirectionalLight(0x35c8ff, 1.4);
-  key.castShadow = true; key.shadow.mapSize.set(1024, 1024); Object.assign(key.shadow.camera, { left: -7, right: 7, top: 11, bottom: -3, near: 1, far: 50 }); key.shadow.bias = -0.002; key.shadow.normalBias = 0.06;
-  scene.add(hemi, key, key.target, rim, rim.target);
+  gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap; gl.toneMapping = T.AgXToneMapping; gl.info.autoReset = true;
+  const black = new T.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); black.needsUpdate = true;
+  const scene = new T.Scene(), cam = new T.PerspectiveCamera(), photo = new Photo(black), sparks = new Sparks(), pm = new T.PMREMGenerator(gl);
+  cam.position.set(0, AIM - FAR * Math.sin(LEAN), FAR * Math.cos(LEAN)); cam.rotation.x = LEAN; cam.updateMatrixWorld(); cam.matrixAutoUpdate = false;
+  scene.add(photo.mesh, photo.wheel, sparks.mesh);
+  const torch = new T.SpotLight(0xfff0d6, 1100, 0, 0.6, 0.35, 2); torch.position.set(-7.5, 13.5, 14); torch.target.position.set(0.2, 3.4, 0); torch.castShadow = true; torch.shadow.mapSize.set(2048, 2048); torch.shadow.camera.near = 8; torch.shadow.camera.far = 34; torch.shadow.bias = -0.0006; torch.shadow.normalBias = 0.02; torch.shadow.radius = 3;
+  const room = new T.HemisphereLight(0xffffff, 0x8a6a48, 0), spark = new T.PointLight(0xffc890, 0, 14, 2); scene.add(torch, torch.target, room, spark);
 
-  // ---------- the street ----------
-  const W = GAP * LEVELS.length;
-  scene.add(box(W + 60, 1, 5.2, 0x5f86ff, { at: [W / 2, -0.5, 0.4], r: 0.12 }), box(W + 60, 1, 14, 0x2647cf, { at: [W / 2, -0.95, 8.6], r: 0.05, line: 0 }));
-  for (let i = -3; i < LEVELS.length * 3 + 4; i++) scene.add(box(1.9, 0.06, 0.3, 0xffd60a, { at: [i * 4, -0.44, 8], r: 0.02, line: 0 }));
-  const town = own(0x2a56e8), town2 = own(0x2148d4);
-  for (const m of [town, town2]) m.userData.c = m.color.clone();
-  for (let i = -4; i < LEVELS.length * 2 + 5; i++) { // the town behind, in two blues
-    const h = 6 + ((i * 37) % 7 + 7) % 7; scene.add(box(5.4, h, 2, 0, { mat: i % 2 ? town : town2, at: [i * 6 + 3, h / 2 - 1, -9 - (i % 3)], line: 0, r: 0.15, flat: true }));
-  }
-  const palm = (x: number) => { const g = put(new T.Group(), x, 0, -1.6); g.add(rope([[0, 0, 0], [0.25, 2.6, 0], [0.1, 5.4, 0]], 0.2, 0xb5763f)); for (let i = 0; i < 7; i++) { const a = i * Math.PI * 2 / 7, l = pill(0.36, 1.7, i % 2 ? 0x18b86b : 0x0fa35a, { at: [0, 0.85, 0], scale: [0.8, 1, 0.22] }), s = put(group(l), 0.1, 5.4); s.rotation.set(0, a, 0); l.position.set(1.05, -0.12, 0); l.rotation.z = Math.PI / 2 + 0.5; g.add(s); } g.add(ball(0.2, 0xffa62b, { at: [0.35, 5.15, 0.2] }), ball(0.2, 0xffa62b, { at: [-0.1, 5.1, 0.3] })); return g; };
-  const stops: Stop[] = LEVELS.map((l, i) => {
-    const root = put(new T.Group(), i * GAP, 0), wall = WALLS[i], glass = own(0x1a2f9a), prop = PROPS[l.id]();
-    root.add(box(7.6, ROOF, 2.6, wall, { at: [0, ROOF / 2, -2.4], r: 0.16, line: 0.08 }), box(8.1, 0.45, 3.1, WHITE, { at: [0, ROOF - 0.1, -2.4], r: 0.14, line: 0.07 }));
-    root.add(box(3, 2.5, 0.2, 0xe8eeff, { at: [-1.75, 1.25, -1.06], r: 0.06 })); for (let k = 0; k < 5; k++) root.add(box(2.86, 0.07, 0.1, 0x9fb2ef, { at: [-1.75, 0.35 + k * 0.45, -0.95], r: 0.03, line: 0 }));
-    for (const x of [-2.1, 2.1]) root.add(box(1.7, 1.5, 0.2, WHITE, { at: [x, 4.4, -1.08], r: 0.08 }), mesh(new T.PlaneGeometry(1.36, 1.16), 0, { mat: glass, at: [x, 4.4, -0.96], line: 0 }));
-    root.add(put(prop.root, 0, ROOF + 1.55, -1.3)); scene.add(root, palm(i * GAP + GAP / 2)); return { root, prop, k: 0, lit: false, glass };
-  });
-  scene.add(palm(-GAP / 2));
+  // ---------- what is already in the photograph, so that wires can go behind it and throw shadows on it ----------
+  const board = new T.Group(); scene.add(board);
+  const hidden = new T.MeshBasicMaterial({ colorWrite: false }), shade = new T.ShadowMaterial({ color: 0x0c0603, opacity: 0.6 });
+  const solid = (w: number, h: number, d: number, x: number, y: number, z = d / 2) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), hidden); m.position.set(x, y, z); m.renderOrder = -5; board.add(m); return m; };
+  const catcher = new T.Mesh(new T.PlaneGeometry(6.16, 7.35), shade); catcher.position.set(0, 3.325, 0.012); catcher.receiveShadow = true; catcher.renderOrder = 5; scene.add(catcher);
+  const plastic = new T.MeshPhysicalMaterial({ color: 0xe6e3d8, roughness: 0.4, clearcoat: 0.2, clearcoatRoughness: 0.2 });
+  // the breaker's lever, the neon lamp and the rocker of the wall switch
+  const lever = new T.Group(), knob = new T.Mesh(new T.BoxGeometry(0.54, 0.2, 0.34, 1, 1, 1), new T.MeshPhysicalMaterial({ color: 0x24262b, roughness: 0.42, clearcoat: 0.25 })), mark = new T.Mesh(new T.BoxGeometry(0.4, 0.035, 0.01), new T.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.6 })); knob.position.z = 0.17; mark.position.set(0, 0, 0.345); knob.castShadow = true; lever.add(knob, mark); lever.position.set(BOX.at[0], BOX.at[1] - 0.02, 0.86);
+  const neonMat = new T.MeshPhysicalMaterial({ color: 0x5a1410, roughness: 0.2, clearcoat: 1, emissive: 0xff3a10, emissiveIntensity: 0 }), neon = new T.Mesh(new T.SphereGeometry(0.1, 20, 12), neonMat); neon.scale.z = 0.6; neon.position.set(BOX.at[0] + 1.06, BOX.at[1] + 0.12, 1.02);
+  const haze = (c: number, size: number) => { const s = new T.Sprite(new T.SpriteMaterial({ map: glowTexture(), color: c, blending: T.AdditiveBlending, depthTest: false, depthWrite: false, transparent: true, toneMapped: false, opacity: 0 })); s.scale.setScalar(size); s.renderOrder = 15; return s; };
+  const neonGlow = haze(0xff4a18, 1.1); neonGlow.position.copy(neon.position).setZ(1.1);
+  const rocker = new T.Mesh(rockerShape(), plastic), red = new T.Mesh(new T.PlaneGeometry(0.42, 0.05), new T.MeshStandardMaterial({ color: 0xb8261c, roughness: 0.5 })); red.position.set(0, 0.42, 0.176); rocker.add(red); rocker.position.set(SW.at[0], SW.at[1], 0.3); rocker.castShadow = rocker.receiveShadow = true;
+  const soot = new T.Mesh(new T.PlaneGeometry(1, 1), new T.MeshBasicMaterial({ map: sootTexture(), transparent: true, depthWrite: false, opacity: 0, toneMapped: false })); soot.position.z = 0.02; soot.renderOrder = 6;
+  scene.add(lever, neon, neonGlow, rocker, soot);
+  const halo = haze(0xffe2a8, 2.3), open = [0, 1, 2, 3, 4].map(() => haze(0xffe2a8, 1.7)); scene.add(halo, ...open);
+  const arcMat = new T.MeshBasicMaterial({ color: new T.Color(3.2, 3.8, 6), toneMapped: false, blending: T.AdditiveBlending, transparent: true, depthWrite: false }), arcs = [0, 1, 2].map(() => { const r = new Rope(arcMat, 14, 5); r.mesh.castShadow = false; r.mesh.visible = false; scene.add(r.mesh); return r; });
 
-  // ---------- the bench: power box, plate, switch, wires ----------
-  const bench = new T.Group(); scene.add(bench);
-  const lever = box(0.42, 0.62, 0.42, 0xff1f3a, { at: [0, 0, 0.2] }), led = own(0x5a0f20);
-  const source = put(group(box(2.7, 2.1, 1.1, 0xffd60a, { r: 0.2, line: 0.08, glow: 0.3 }), box(1, 1.2, 0.2, WHITE, { at: [-0.62, -0.05, 0.52], r: 0.08 }), put(lever, -0.62, -0.25, 0.62), decal(mark('L', '#0a1452'), 1, 1, [0.6, 0, 0.57]), ball(0.1, 0, { mat: led, at: [1.12, 0.78, 0.52] })), 1.75, 1.05, 0);
-  scene.add(source);
-  const rocker = box(0.66, 1, 0.3, WHITE, { r: 0.12 }), pip = own(0xff1f3a);
-  let cables: Cable[] = [], holes = new Map<string, { at: T.Vector3; ring: T.Object3D }>(), lv: Level = LEVELS[0], n = -1, placed: Placed = {}, held = '', over = '';
-  let power = false, lit = 0, wantLit = 0, sky2 = 0, shake = 0, mode: 'lobby' | 'level' = 'lobby', pulse = -1, switched = false, burning = '';
+  let cables: Cable[] = [], fixed: T.Object3D[] = [], lv: Level, home = true, placed: Placed = {}, held = '', over = '', power = false, pressed = false, live = -1, lit = 0, wantLit = false, dead = 0, shake = 0, flash = 0, burning = -1, arcing = 0, poke = 0, bulbs: number[] = new Array(10).fill(0), bulbGoal = 0;
+  let size = { w: 1, h: 1 }, night = 0, zoom = 0, wantZoom = 0, turn = 0, envs: { off: T.Texture | null; on: T.Texture | null } = { off: null, on: null };
+  const view: View = { e: 1, y: 0, asp: 1 }, V = new T.Vector3(), Q = new T.Vector3(), wide = () => size.w / size.h > 0.56;
 
-  const hero = makeHero(); scene.add(hero.root); hero.root.position.set(0, 0, 9);
-  const heroFrom = new T.Vector3(0, 0, 9), heroTo = new T.Vector3(0, 0, 9); let hop = 1, runs = 1;
-  const eye = new T.Vector3(0, 2.4, 22), look = new T.Vector3(0, 3.4, 0), eyeTo = eye.clone(), lookTo = look.clone();
-
-  // ---------- bits that fly ----------
-  const MAX = 140, bits = new T.InstancedMesh(new T.IcosahedronGeometry(0.16, 1), new T.MeshToonMaterial({ gradientMap: paint(0).gradientMap }), MAX); bits.frustumCulled = false; bits.instanceColor = new T.InstancedBufferAttribute(new Float32Array(MAX * 3), 3); scene.add(bits);
-  const bit = Array.from({ length: MAX }, () => ({ p: new T.Vector3(), v: new T.Vector3(), life: 0, full: 1, s: 1, fall: 0 })); let nextBit = 0; const M = new T.Matrix4(), Q = new T.Quaternion(), S = new T.Vector3(), C = new T.Color();
-  function throwBits(at: T.Vector3, count: number, colors: number[], o: { speed: number; fall: number; life: number; size: number; up?: number }) {
-    if (calm) count = Math.min(count, 8);
-    for (let i = 0; i < count; i++) { const b = bit[nextBit], a = Math.random() * 6.3, e = Math.random(); b.p.copy(at); b.v.set(Math.cos(a) * e, Math.sin(a) * e + (o.up ?? 0.3), Math.random() * 0.6).multiplyScalar(o.speed); b.full = b.life = o.life * (0.6 + Math.random() * 0.6); b.s = o.size * (0.6 + Math.random() * 0.8); b.fall = o.fall; bits.setColorAt(nextBit, C.set(colors[i % colors.length])); nextBit = (nextBit + 1) % MAX; }
-    bits.instanceColor!.needsUpdate = true;
-  }
-
-  const world = (x: number, y: number, z = 0) => new T.Vector3(n * GAP + x, y, z);
-  function socket(h: { want: Colour; at: [number, number] }) {
-    const c = h.want === 'N' ? 0x2b2a4a : WIRE[h.want], r = ring(0.55, 0.12, c, { line: 0.05, glow: 0.25 });
-    const g = put(group(puck(0.52, 0.1, h.want === 'N' ? 0xcfd8f5 : h.want === 'L' ? 0xffc9d0 : 0xbff5d3, { turn: [Math.PI / 2, 0, 0], line: 0, glow: 0.2 }), r, decal(mark(h.want, CSS[h.want]), 0.7, 0.7, [0, 0, 0.09], true)), h.at[0], h.at[1], -0.28); return { g, r };
-  }
-  function setBench() {
-    cables.forEach((c) => c.tube.geometry.dispose()); bench.clear(); cables = []; holes = new Map(); bench.position.x = n * GAP; source.position.x = n * GAP + 1.75;
-    const row = lv.holes.filter((h) => h.id !== 's.in'), xs = row.map((h) => h.at[0]), y = row[0].at[1];
-    bench.add(box(Math.max(...xs) - Math.min(...xs) + 1.55, 1.6, 0.5, WHITE, { at: [0, y, -0.62], r: 0.2, line: 0.08, glow: 0.12 }));
-    if (lv.switched) { bench.add(box(2.15, 1.6, 0.5, WHITE, { at: [-1.62, 4.35, -0.62], r: 0.2, line: 0.08, glow: 0.12 }), put(rocker, -1.12, 4.35, -0.3), ball(0.08, 0, { mat: pip, at: [-1.12, 4.7, -0.1], line: 0 })); }
-    for (const h of lv.holes) { const { g, r } = socket(h); bench.add(g); holes.set(h.id, { at: new T.Vector3(h.at[0], h.at[1], 0.1), ring: r }); }
+  function setWires() {
+    cables.forEach((c) => { c.rope.mesh.geometry.dispose(); scene.remove(c.rope.mesh, c.tip, c.mark); }); fixed.forEach((o) => scene.remove(o)); board.clear(); cables = []; fixed = [];
+    solid(6.16, 7.35, 0.02, 0, 3.325, -0.02); solid(BOX.w - 0.06, BOX.h, 0.97, BOX.at[0], BOX.at[1]);
+    if (lv.switched) solid(1.6, 1.48, 0.4, SW.at[0], SW.at[1]);
+    const mouth = (x: number, y: number, small: boolean) => { const [w, h, d, up] = small ? [0.66, 0.62, 0.5, 0.21] : [0.95, 1.36, 0.62, 0.35]; solid(w, h - up, d, x, y + up + (h - up) / 2); };
+    for (const h of lv.holes) mouth(h.at[0], h.at[1], h.id === 's.in'); if (lv.switched) mouth(SW.out[0], SW.out[1], true);
+    const row = lv.holes.filter((h) => h.id !== 's.in'), first = row.length > 3 ? [...row].sort((a, b) => a.at[0] - b.at[0]).slice(0, 2) : row; solid(0.44, 0.5, 0.5, first.reduce((s, h) => s + h.at[0], 0) / first.length, 6.88);
     const heavy = lv.plugs.some((p) => p.thin);
     lv.plugs.forEach((p, i) => {
-      const mat = own(WIRE[p.colour], p.colour === 'N' ? 0.05 : 0.3), r = p.thin ? 0.065 : heavy && p.colour === 'L' && p.from === 'src.L' ? 0.2 : 0.125, k = p.thin ? 0.8 : 1;
-      const plug = group(puck(0.47 * k, 0.34, 0, { mat, turn: [Math.PI / 2, 0, 0], edge: WHITE, line: 0.085 }), decal(mark(p.colour, '#ffffff'), 0.62 * k, 0.62 * k, [0, 0, 0.19], true), pill(r + 0.05, 0.14, 0, { mat, at: [0, -0.5 * k, 0], edge: WHITE, line: 0.07 }));
-      const tube = mesh(new T.BufferGeometry(), 0, { mat, edge: WHITE, line: 0.055 }); tube.frustumCulled = false; tube.children[0].frustumCulled = false; bench.add(plug, tube, puck(0.21, 0.3, 0, { mat, at: [p.base[0], p.base[1], p.from.startsWith('src') ? 0 : -0.3] }));
-      const at = new T.Vector3(...p.rest, 0.4);
-      cables.push({ id: p.id, colour: p.colour, base: new T.Vector3(...p.base, p.from.startsWith('src') ? 0 : -0.3), dir: p.from.startsWith('src') ? 1 : -1, pos: at.clone().setY(at.y - 1.6), vel: new T.Vector3(), aim: at, plug, tube, r, mat, phase: i * 1.7, curve: new T.CubicBezierCurve3(new T.Vector3(), new T.Vector3(), new T.Vector3(), new T.Vector3()), free: true });
+      const up = p.from.startsWith('src'), mat = pvc(PVC[p.colour]), r = p.thin ? 0.05 : heavy && p.colour === 'L' && up ? 0.165 : 0.112, z = p.from === 's.out' ? 0.37 : up ? 0.34 : ground(r);
+      const cu = strands(r * 0.62, -0.12, 0.44), mk = sleeve(p.colour, r), end = new T.Mesh(new T.CylinderGeometry(r * 0.97, r, 0.05, 14), mat); end.position.y = -0.1; end.castShadow = true;
+      const tip = new T.Group().add(cu, end), rope = new Rope(mat), rest = new T.Vector3(p.rest[0], p.rest[1], ground(r));
+      const c: Cable = { id: p.id, r, down: !up, base: new T.Vector3(p.base[0], p.base[1] - (up ? 0.12 : p.from === 's.out' ? 0.04 : 0), z), rest, pos: rest.clone(), vel: new T.Vector3(), aim: rest.clone(), tip, mark: mk, rope, mat, tilt: (i % 2 ? -1 : 1) * (0.1 + (i * 0.37 % 1) * 0.16), lean: 0, still: false, curve: new T.CubicBezierCurve3(new T.Vector3(), new T.Vector3(), new T.Vector3(), new T.Vector3()) };
+      if (p.from === 's.out') { const s = strands(r * 0.62, -0.06, 0.24); s.position.set(p.base[0], p.base[1], z); fixed.push(s); }
+      if (p.from.startsWith('b.')) { const [x, y] = p.base, s = new Rope(mat, 18).along(new T.CatmullRomCurve3([[x, y + 0.02, z], [x, y + 0.3, z + 0.02], [x, 7.0, z + 0.05], [x, 7.12, 0], [x * 0.98, 7.0, -0.5]].map((q) => new T.Vector3(...q as [number, number, number])))); s.build(r); fixed.push(s.mesh); }
+      cables.push(c); scene.add(rope.mesh, tip, mk);
     });
+    if (fixed.length) scene.add(...fixed); rocker.visible = lv.switched;
   }
-  function bend(c: Cable, t: number) {
-    const e = c.curve, end = c.plug.position, d = clamp(c.base.distanceTo(end) * 0.5, c.dir < 0 ? 1.5 : 0.5, 2.2), sway = c.free && !calm ? Math.sin(t * 1.7 + c.phase) * 0.12 : 0;
-    e.v0.copy(c.base); e.v1.copy(c.base); e.v1.y = c.dir > 0 ? c.base.y + d : Math.min(c.base.y - 0.9, end.y - 1.7); e.v1.x += sway - c.vel.x * 0.03; e.v3.copy(end); e.v3.y -= 0.5; e.v2.copy(e.v3); e.v2.y -= d * (c.dir < 0 ? 0.9 : 0.8); e.v2.x -= c.vel.x * 0.05;
-    c.tube.geometry.dispose(); const g = new T.TubeGeometry(e, 26, c.r, 9); c.tube.geometry = g; (c.tube.children[0] as T.Mesh).geometry = g;
+  function bend(c: Cable) {
+    const e = c.curve, end = c.tip.position, s = Math.sin(c.lean), k = Math.cos(c.lean); e.v0.copy(c.base); e.v3.set(end.x + s * 0.1, end.y - k * 0.1, end.z); const gap = c.base.distanceTo(e.v3), low = ground(c.r), d = clamp(gap * 0.5, c.down ? 1.3 : 0.45, 2.2);
+    e.v1.set(c.base.x - c.vel.x * 0.02, c.down ? Math.min(c.base.y - 0.9, end.y - 1.5) : c.base.y + d, c.down ? Math.max(low, c.base.z) : c.base.z + 0.3); e.v2.set(e.v3.x + s * d * 0.8 - c.vel.x * 0.03, e.v3.y - k * d * 0.85, Math.max(low, lerp(end.z, low, 0.35)));
+    c.rope.along(e); for (const p of c.rope.points) { if (p.y > BOX.at[1] + BOX.h / 2 + 0.25 && p.z < low) p.z = low; } c.rope.build(c.r);
+    const P = c.rope.points; let i = P.length - 1, far = 0; while (i > 1 && far < 0.45) { far += P[i].distanceTo(P[i - 1]); i--; } c.mark.position.copy(P[i]); c.mark.quaternion.setFromUnitVectors(UP, V.subVectors(P[i + 1], P[i - 1]).normalize()); // the sleeve sits on the wire, however it bends
   }
-  /** On a slow phone the picture gets a little softer, and then loses its shadows, before it ever stutters. */
+
+  // ---------- what the screen shows ----------
   let ease = 0, slow = 0, frames = 0;
-  const ratio = () => Math.min(devicePixelRatio, [2, 1.4, 1][ease]);
-  function pace(dt: number) { slow += dt; if (++frames < 50) return; const ms = slow * 20; slow = frames = 0; if (ms > 30 && ease < 2) { ease++; gl.setPixelRatio(ratio()); if (ease === 2) key.castShadow = false; } }
-  let size = { w: 1, h: 1 }, focusX = 0;
-  function frame() {
-    const tan = Math.tan(FOV * Math.PI / 360), asp = size.w / size.h, x = n * GAP;
-    const low = asp > 1.3 && size.h < 520, share = (px: number) => px / size.h; // a phone held sideways: words and button move to the sides
-    if (mode === 'level') { const foot = low ? 0.05 : share(128), H = Math.max(10.3 / (1 - foot - (low ? 0.03 : share(108))), 6.5 / asp), d = H / 2 / tan, y = H * (0.5 - foot); lookTo.set(x, y, 0); eyeTo.set(x, y + 0.7, d); }
-    else { const wide = asp > 1, foot = wide ? 0.13 : share(228), H = wide ? 6.6 : Math.max(3.3 / (1 - foot - 0.31), 3.5 / asp), d = H / 2 / tan, side = wide ? -Math.min(2.6, H * asp * 0.2) : 0; lookTo.set(x + side, H * (0.5 - foot) - 0.44, 9); eyeTo.set(x + side, 0.8, d + 9); }
+  const ratio = () => Math.min(devicePixelRatio, [2, 1.5, 1][ease]);
+  /** On a slow phone the picture gets a little softer before it ever stutters. */
+  function pace(dt: number) { slow += dt; if (++frames < 50) return; const ms = slow * 20; slow = frames = 0; if (ms > 30 && ease < 2) { ease++; gl.setPixelRatio(ratio()); if (ease === 2) { torch.shadow.mapSize.set(1024, 1024); torch.shadow.map?.dispose(); torch.shadow.map = null; } } }
+  function look() {
+    const asp = size.w / size.h, low = asp > 1.2 && size.h < 560; view.asp = asp;
+    view.e = Math.min(home ? asp > 1 ? 0.86 : 1 : low ? 0.8 : 1, 2.2 / asp); view.y = home ? asp > 1 ? 0.08 : 0 : low ? 0.09 : 0;
+    const z = smoothstep(zoom, 0, 1), e = view.e * (1 - 0.2 * z), y = Math.min(1 - e, view.y + 0.2 * z); view.e = e; view.y = y; photo.view(view);
+    const q = NEAR * HALF; cam.projectionMatrix.makePerspective(-q * e * asp, q * e * asp, q * (y + e), q * (y - e), NEAR, END); if (shake > 0 && !calm) { cam.projectionMatrix.elements[8] += (Math.random() - 0.5) * 0.02 * shake; cam.projectionMatrix.elements[9] += (Math.random() - 0.5) * 0.02 * shake; } cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   }
-  function go(x: number, z: number, far = false) { heroFrom.copy(hero.root.position); heroTo.set(x, 0, z); hop = calm ? 1 : 0; runs = far ? 4 : 1; }
-  const V3 = new T.Vector3();
+  const where = (x: number, y: number, z: number) => { V.set(x, y, z).project(cam); return { x: (V.x + 1) / 2 * size.w, y: (1 - V.y) / 2 * size.h }; };
+  const deep = (id: string) => id === 's.in' ? 0.37 : 0.44, holeAt = (id: string) => lv.holes.find((h) => h.id === id)!;
+  function blast(x: number, y: number, z: number, k: number) { V.set(x, y, z).project(cam); flash = k; photo.blast(k, V.x * view.e * view.asp, V.y * view.e + view.y); spark.position.set(x, y, z + 1); }
+  async function pictures(shot: Place | 'home') {
+    const my = ++turn; canvas.style.transition = 'none'; canvas.style.opacity = '0'; try { await photo.show(shot, night, wide()); } catch (e) { console.error(e); } if (my !== turn) return; // even without a picture the wires must be seen
+    for (const k of ['off', 'on'] as const) { envs[k]?.dispose(); envs[k] = photo.env[k] ? pm.fromEquirectangular(photo.env[k]!).texture : null; } scene.environment = envs.off;
+    frames = slow = 0; requestAnimationFrame(() => requestAnimationFrame(() => { canvas.style.transition = calm ? 'none' : 'opacity .45s'; canvas.style.opacity = '1'; }));
+  }
 
   return {
-    hero, calm,
-    get level() { return lv; },
-    resize(w: number, h: number) { size = { w, h }; gl.setPixelRatio(ratio()); gl.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); sky.material.uniforms.asp.value = w / h; frame(); eye.copy(eyeTo); look.copy(lookTo); },
-    load(i: number, level: Level, view: 'lobby' | 'level', done: number) {
-      const far = n >= 0 && n !== i, first = n < 0; n = i; lv = level; mode = view; placed = {}; power = false; wantLit = 0; pulse = -1; burning = ''; switched = false; held = over = '';
-      stops.forEach((s, k) => { s.lit = k < done && (view === 'lobby' || k !== i); if (first) s.k = +s.lit; });
-      setBench(); bench.visible = source.visible = view === 'level'; frame(); if (first) { eye.copy(eyeTo); look.copy(lookTo); hero.root.position.set(i * GAP, 0, 9); }
-      if (first) { hop = 1; heroTo.copy(hero.root.position); heroFrom.copy(heroTo); } else view === 'lobby' ? go(i * GAP, 9, far) : go(i * GAP - 1.75, 0.75, far);
-      hero.be('idle');
+    calm,
+    resize(w: number, h: number) { const was = wide(); size = { w, h }; gl.setPixelRatio(ratio()); gl.setSize(w, h, false); look(); if (was !== wide() && turn) void pictures(home ? 'home' : lv.id); },
+    /** The first screen: a house in the evening, with one bulb burning for every finished place. */
+    lobby(done: number, fresh: boolean) { home = true; night = 0; live = -1; lit = zoom = wantZoom = 0; wantLit = power = false; sparks.clear(); bulbGoal = done; bulbs = bulbs.map((_, i) => i < done - (fresh ? 1 : 0) ? 1 : 0); dead = 0; look(); void pictures('home'); },
+    load(level: Level, order: number) {
+      home = false; lv = level; night = order; placed = {}; held = over = ''; power = pressed = wantLit = false; live = burning = -1; lit = flash = arcing = zoom = wantZoom = 0; sparks.clear(); (soot.material as T.MeshBasicMaterial).opacity = 0; setWires(); look(); void pictures(level.id);
     },
-    place(p: Placed) { placed = { ...p }; cables.forEach((c) => { c.free = !placed[c.id]; }); },
-    hold(id: string, x?: number, y?: number) { held = id; if (id && x !== undefined) { const c = cables.find((q) => q.id === id)!; c.aim.set(x, y!, 1); } },
-    lift: (id: string) => { held = id; const c = cables.find((q) => q.id === id); if (c) c.aim.set(c.pos.x, c.pos.y + 0.25, 1); },
+    /** Fetch the next place while the player is busy with this one. */
+    soon(id: Place, order: number) { void photo.ready(id, order, wide()); },
+    place(p: Placed) { placed = { ...p }; },
+    hold(id: string, x?: number, y?: number) { held = id; if (id && x !== undefined) cables.find((q) => q.id === id)!.aim.set(x, y!, 1.15); },
+    lift(id: string) { held = id; const c = cables.find((q) => q.id === id); if (c) c.aim.set(c.pos.x, c.pos.y, 1.15); },
     hover(id: string) { over = id; },
-    /** Pointer position on the bench. */
-    point(px: number, py: number) { V3.set(px / size.w * 2 - 1, 1 - py / size.h * 2, 0.5).unproject(cam).sub(cam.position); const k = -cam.position.z / V3.z; return { x: cam.position.x + V3.x * k - n * GAP, y: cam.position.y + V3.y * k }; },
-    screen(x: number, y: number) { V3.set(n * GAP + x, y, 0).project(cam); return { x: (V3.x + 1) / 2 * size.w, y: (1 - V3.y) / 2 * size.h }; },
-    heroScreen() { V3.copy(hero.root.position).setY(1.9).project(cam); return { x: (V3.x + 1) / 2 * size.w, y: (1 - V3.y) / 2 * size.h }; },
+    /** Pointer position on the board. */
+    point(px: number, py: number) { V.set(px / size.w * 2 - 1, 1 - py / size.h * 2, 0.5).unproject(cam).sub(cam.position); const k = (0.44 - cam.position.z) / V.z; return { x: cam.position.x + V.x * k, y: cam.position.y + V.y * k }; },
+    screen: (x: number, y: number, z = 0.44) => where(x, y, z),
     plugAt: (id: string) => cables.find((c) => c.id === id)!.pos,
-    power(on: boolean) { power = on; if (on) pulse = 0; },
-    press(on: boolean) { switched = on; },
+    power(on: boolean) { power = on; },
+    press(on: boolean) { pressed = on; },
     outcome(r: Result) {
-      const s = stops[n], top = world(0, ROOF + 1.6, 0.6), mid = world(0, 6.2, 0.8);
-      if (r === 'win') { s.lit = true; wantLit = 1; hero.be('dance'); throwBits(top, 70, [0xffe31a, 0xff2d6b, WHITE, 0x22d3ff, 0x35ff7a], { speed: 9, fall: 11, life: 1.7, size: 1.2, up: 0.7 }); }
-      if (r === 'swap' || r === 'stuck') { s.lit = true; hero.be('shrug'); }
-      if (r === 'dark') hero.be('shrug');
-      if (r === 'boom') { hero.be('soot'); shake = 1; throwBits(mid, 34, [0xff5a1f, 0xffe31a, WHITE], { speed: 11, fall: 8, life: 0.7, size: 1.5 }); throwBits(mid, 26, [0x2a2f66, 0x454c94], { speed: 3.4, fall: -1.5, life: 1.9, size: 3.4 }); }
-      if (r === 'trip') { hero.be('shrug'); shake = 0.3; throwBits(world(1.2, 1.5, 0.9), 14, [0xffe31a, WHITE], { speed: 6, fall: 9, life: 0.6, size: 0.8 }); }
-      if (r === 'zap') { hero.be('zap'); shake = 0.35; throwBits(V3.copy(hero.root.position).setY(2).clone(), 26, [0xffe31a, WHITE, 0x22d3ff], { speed: 7, fall: 3, life: 0.8, size: 0.8 }); }
-      if (r === 'burn') { hero.be('soot'); burning = 'thin'; shake = 0.4; }
-      power = r === 'win' || r === 'swap' || r === 'stuck';
+      const runs = r === 'win' || r === 'swap' || r === 'stuck', top = Q.set(lv.holes[0].at[0] * 0.5, ROW + 0.1, 0.7);
+      if (runs) { wantLit = true; live = 0; wantZoom = r === 'win' && !calm ? 1 : 0; }
+      if (r === 'boom') { shake = 1; blast(top.x, top.y, top.z, 1.6); sparks.spray(top, calm ? 12 : 90, { speed: 9, life: 0.8, size: 1.5, up: -0.1 }); sparks.smoke(top, 16, { size: 2.2, life: 2.6, rise: 1.3, dark: 0.2, spread: 0.9 }); soot.position.set(top.x, top.y - 0.3, 0.02); soot.scale.setScalar(4.2); (soot.material as T.MeshBasicMaterial).opacity = 0.92; }
+      if (r === 'trip') { shake = 0.25; blast(BOX.at[0], BOX.at[1], 1.1, 0.35); sparks.spray(Q.set(BOX.at[0], BOX.at[1], 1.2), 16, { speed: 5, life: 0.4, size: 0.8 }); }
+      if (r === 'zap') { shake = 0.8; arcing = calm ? 0.2 : 1.5; blast(top.x, ROW + 1, 0.8, 0.8); }
+      if (r === 'burn') { burning = 0; shake = 0.15; }
+      power = runs; dead = 0;
     },
-    calmDown() { stops[n].lit = false; power = false; switched = false; pulse = -1; burning = ''; cables.forEach((c) => c.mat.color.set(WIRE[c.colour])); },
+    calmDown() { wantLit = power = pressed = false; live = burning = -1; arcing = 0; wantZoom = 0; (soot.material as T.MeshBasicMaterial).opacity *= 0.55; for (const c of cables) { c.mat.emissiveIntensity = 0; c.mat.color.set(PVC[c.id === 'thin' ? 'L' : lv.plugs.find((p) => p.id === c.id)!.colour]); } },
     /** One picture. */
     tick(t: number, dt: number) {
-      pace(dt);
-      lit = lerp(lit, wantLit, clamp(dt * 7, 0, 1)); sky2 = calm ? wantLit : clamp(sky2 + (wantLit ? dt * 1.5 : -dt * 3), 0, 1);
-      const u = sky.material.uniforms; u.t.value = t; u.lit.value = sky2; V3.set(n * GAP, ROOF + 1.5, -1).project(cam); u.c.value.set((V3.x + 1) / 2, (V3.y + 1) / 2);
-      hemi.intensity = lerp(1.75, 2.3, lit); hemi.color.set(0xc3d2ff).lerp(C.set(0xfff1d6), lit); hemi.groundColor.set(0x6f86ff).lerp(C.set(0xffa860), lit); key.intensity = lerp(1.5, 2.6, lit); key.color.set(0xe4eaff).lerp(C.set(0xfff0cf), lit); rim.color.set(0x35c8ff).lerp(C.set(0xff7a3c), lit);
-      stops.forEach((s, i) => { s.root.visible = Math.abs(i * GAP - look.x) < GAP * 2.4; const want = s.lit ? 1 : 0; s.k = calm ? want : lerp(s.k, want, clamp(dt * 5, 0, 1)); if (!s.root.visible) return; s.prop.tick(t, s.k, dt); s.glass.color.set(0x1a2f9a).lerp(C.set(0xffdf5a), s.k); s.glass.emissive.set(0xffc93a); s.glass.emissiveIntensity = s.k * 0.7; });
-      town.color.copy(town.userData.c).lerp(C.set(0xffa51f), lit); town2.color.copy(town2.userData.c).lerp(C.set(0xff9412), lit); town.emissive.copy(town.color); town2.emissive.copy(town2.color); town.emissiveIntensity = town2.emissiveIntensity = lit * 0.35;
-      const q = calm ? 1 : clamp(dt * 4.2, 0, 1); eye.lerp(eyeTo, q); look.lerp(lookTo, q); shake = Math.max(0, shake - dt * 1.7); const sh = calm ? 0 : shake * shake * 0.5;
-      cam.position.set(eye.x + (Math.random() - 0.5) * sh, eye.y + (Math.random() - 0.5) * sh, eye.z); cam.lookAt(look); focusX = look.x;
-      key.position.set(focusX - 4, 13, 17); key.target.position.set(focusX, 4, 0); rim.position.set(focusX + 7, 9, -8); rim.target.position.set(focusX, 3, 0);
-      hop = Math.min(1, hop + dt * (runs > 1 ? 1.25 : 2.2)); hero.root.position.lerpVectors(heroFrom, heroTo, T.MathUtils.smoothstep(hop, 0, 1)); hero.root.position.y = hop < 1 ? Math.abs(Math.sin(hop * Math.PI * runs)) * (runs > 1 ? 0.7 : 1.1) : 0; hero.root.position.y -= 0.44 * clamp((hero.root.position.z - 2.6) / 1.4, 0, 1); hero.root.rotation.y = lerp(hero.root.rotation.y, hop < 1 && runs > 1 ? 1.1 : mode === 'level' ? 0.12 : 0, clamp(dt * 8, 0, 1));
-      hero.tick(t, dt, calm);
-      lever.position.y = lerp(lever.position.y, power ? 0.18 : -0.28, clamp(dt * 18, 0, 1)); led.color.set(power ? 0x35ff7a : 0x5a0f20); led.emissive.set(power ? 0x35ff7a : 0); led.emissiveIntensity = 1;
-      rocker.rotation.x = lerp(rocker.rotation.x, switched ? 0.28 : -0.28, clamp(dt * 18, 0, 1)); pip.color.set(switched ? 0x12c45c : 0xff1f3a);
-      if (pulse >= 0) pulse += dt * 2.6;
-      for (const c of cables) {
-        const h = placed[c.id] && c.id !== held ? holes.get(placed[c.id])! : null, aim = V3; if (h) aim.copy(h.at); else if (c.id === held) aim.copy(c.aim); else { const r = lv.plugs.find((p) => p.id === c.id)!.rest; aim.set(r[0], r[1] + (calm ? 0 : Math.sin(t * 2.1 + c.phase) * 0.09), 0.4); c.aim.copy(aim); }
-        if (c.id === held || calm) { c.vel.copy(aim).sub(c.pos).divideScalar(Math.max(dt, 0.008)).clampLength(0, 26); c.pos.copy(aim); }
-        else { const st = h ? 420 : 130, dm = h ? 30 : 12, s = Math.min(dt, 0.032); c.vel.addScaledVector(aim.sub(c.pos), st * s).multiplyScalar(Math.exp(-dm * s)); c.pos.addScaledVector(c.vel, s); }
-        c.plug.position.copy(c.pos); c.plug.scale.setScalar(lerp(c.plug.scale.x, c.id === held ? 1.22 : 1, clamp(dt * 14, 0, 1))); c.plug.rotation.z = clamp(-c.vel.x * 0.02, -0.5, 0.5);
-        const flow = power && pulse >= 0 && c.colour === 'L' && placed[c.id]; c.mat.emissive.set(flow ? 0xffd000 : WIRE[c.colour]); c.mat.emissiveIntensity = flow ? 0.08 + 0.3 * Math.max(0, Math.sin(t * 14 - c.phase)) : c.colour === 'N' ? 0.05 : 0.3;
-        if (burning === c.id) { c.mat.color.lerp(C.set(0x2a1410), dt * 1.4); c.mat.emissive.set(0xff5a00); c.mat.emissiveIntensity = Math.max(0, 1 - pulse * 0.14); if (Math.random() < dt * 26) { c.curve.getPoint(Math.random(), V3); V3.x += n * GAP; throwBits(V3, 1, [0x2a2f66, 0x454c94, 0xff5a1f], { speed: 1.2, fall: -2.5, life: 1.3, size: 1.9, up: 0.9 }); } }
-        if (c.free || c.id === held || c.vel.lengthSq() > 1e-4 || !c.tube.geometry.index) bend(c, t);
+      pace(dt); shake = Math.max(0, shake - dt * 1.9); flash = Math.max(0, flash * Math.exp(-dt * 9) - dt * 0.05); zoom = clamp(zoom + (wantZoom - zoom) * Math.min(1, dt * 1.6), 0, 1); look();
+      if (live >= 0) live += dt; const goal = wantLit ? calm ? 1 : WAKE[lv.id](live) : 0; lit = wantLit ? lerp(lit, goal, Math.min(1, dt * 40)) : Math.max(0, lit - dt * 5);
+      const beat = lv && !home && lv.id === 'sound' && live > 0 && !calm ? thump(live) : 0;
+      if (home) { dead += dt; bulbs = bulbs.map((b, i) => i < bulbGoal ? calm ? 1 : i === bulbGoal - 1 && b < 1 ? dead < 0.9 ? 0 : dead > 1.7 ? 1 : tube(dead - 0.9) * 0.98 : 1 : 0); photo.bulbs(bulbs); }
+      photo.blast(flash, photo.mesh.material.uniforms.flashAt.value.x, photo.mesh.material.uniforms.flashAt.value.y); spark.intensity = flash * 260;
+      photo.tick(t, dt, beat ? lit * (0.8 + 0.2 * beat) : lit, wantLit ? live : -1, beat, calm);
+      for (const o of [torch, room, board, catcher, lever, neon, neonGlow, rocker, soot, halo, ...open, ...fixed, ...cables.flatMap((c) => [c.rope.mesh, c.tip, c.mark])]) o.visible = !home; if (!home && !lv.switched) rocker.visible = false;
+      photo.wheel.visible = !home && lv.id === 'wheel';
+      if (!home) {
+        const fill = FILL[lv.id] ?? [0, 0, 0]; room.color.setRGB(...fill as [number, number, number]); room.intensity = lit * 3.2; const on = lit > 0.5 && envs.on; if (scene.environment !== (on ? envs.on : envs.off)) scene.environment = on ? envs.on : envs.off; shade.opacity = 0.66 - 0.22 * lit;
+        const l = Math.min(1, dt * 26); lever.rotation.x = lerp(lever.rotation.x, power ? -0.62 : 0.62, l); neonMat.emissiveIntensity = lerp(neonMat.emissiveIntensity, power ? 5 : 0, l); (neonGlow.material as T.SpriteMaterial).opacity = neonMat.emissiveIntensity * 0.11; rocker.rotation.x = lerp(rocker.rotation.x, pressed ? 0.17 : -0.17, l);
+        for (const c of cables) step(c, dt);
+        hints(t, dt); trouble(t, dt);
       }
-      holes.forEach((h, id) => { const s = over === id ? 1.28 : held && !Object.values(placed).includes(id) ? 1.06 + Math.sin(t * 7) * 0.05 : 1; h.ring.scale.setScalar(lerp(h.ring.scale.x, s, clamp(dt * 16, 0, 1))); });
-      bit.forEach((b, i) => { b.life -= dt; if (b.life > 0) { b.v.y -= b.fall * dt; b.p.addScaledVector(b.v, dt); } const k = b.life > 0 ? b.s * Math.min(1, b.life / b.full * 2.2) : 0; bits.setMatrixAt(i, M.compose(b.p, Q.setFromAxisAngle(V3.set(1, 1, 0).normalize(), b.life * 6), S.setScalar(k))); }); bits.instanceMatrix.needsUpdate = true;
-      gl.render(scene, cam);
+      sparks.tick(dt); gl.render(scene, cam);
     },
   };
+  function step(c: Cable, dt: number) {
+    const hole = c.id !== held && placed[c.id] ? holeAt(placed[c.id]) : null; if (hole) V.set(hole.at[0], hole.at[1], deep(hole.id)); else if (c.id === held) V.copy(c.aim); else V.copy(c.rest);
+    const free = !hole && c.id !== held;
+    if (calm) { c.vel.set(0, 0, 0); c.pos.copy(V); }
+    else if (c.id === held) { Q.copy(c.pos); c.pos.lerp(V, Math.min(1, dt * 34)); c.vel.lerp(Q.subVectors(c.pos, Q).divideScalar(Math.max(dt, 0.008)), 0.4).clampLength(0, 30); }
+    else { const s = Math.min(dt, 0.032); c.vel.addScaledVector(V.sub(c.pos), (hole ? 420 : 150) * s).multiplyScalar(Math.exp(-(hole ? 34 : 17) * s)); c.pos.addScaledVector(c.vel, s); if (c.pos.z < ground(c.r)) { c.pos.z = ground(c.r); c.vel.z *= -0.2; } }
+    c.lean = lerp(c.lean, free ? c.tilt : clamp(-c.vel.x * 0.018, -0.45, 0.45), calm ? 1 : Math.min(1, dt * 14));
+    c.tip.position.copy(c.pos); c.tip.rotation.set(0, 0, c.lean); if (free) c.tip.position.z = Math.max(c.pos.z, ground(c.r)); if (!c.still || c.vel.lengthSq() > 1e-5 || !free) bend(c); c.still = free && c.vel.lengthSq() < 1e-5 && Math.abs(c.lean - c.tilt) < 1e-3;
+  }
+  /** Soft light on the terminals that are still free while a wire is in the hand. */
+  function hints(t: number, dt: number) {
+    const free = held ? lv.holes.filter((h) => !Object.values(placed).includes(h.id)) : [], k = Math.min(1, dt * 12), set = (s: T.Sprite, v: number) => { const m = s.material as T.SpriteMaterial; m.opacity = lerp(m.opacity, v, k); };
+    open.forEach((s, i) => { const h = free[i]; if (h) s.position.set(h.at[0], h.at[1] + 0.1, 0.8); set(s, h && h.id !== over ? 0.2 + (calm ? 0 : 0.07 * Math.sin(t * 5)) : 0); });
+    const h = over && lv.holes.find((x) => x.id === over); if (h) halo.position.set(h.at[0], h.at[1] + 0.1, 0.8); set(halo, h ? 0.62 : 0);
+  }
+  function trouble(t: number, dt: number) {
+    if (burning >= 0) { // the thin wire glows, blackens and smokes
+      burning += dt; const c = cables.find((x) => x.id === 'thin')!, heat = smoothstep(burning, 0, 0.7) * (1 - smoothstep(burning, 2.6, 4.2)); c.mat.color.set(PVC.L).lerp(COAL, smoothstep(burning, 0.2, 1.3)); c.mat.emissive.set(0xff3200); c.mat.emissiveIntensity = heat * (calm ? 1.7 : 1.7 + Math.sin(t * 23) * 0.25);
+      poke -= dt; if (poke < 0 && burning < 4.5) { poke = 0.05; const p = c.rope.points[4 + Math.floor(Math.random() * 30)]; sparks.smoke(p, 1, { size: 1.1, life: 2.6, rise: 1.9, dark: 0.42, spread: 0.12 }); if (Math.random() < 0.3) sparks.spray(p, 2, { speed: 1.6, life: 0.5, size: 0.6 }); }
+    }
+    const zap = arcing > 0; if (zap) { // the metal body is live: sparks jump over it
+      arcing -= dt; poke -= dt; if (poke < 0) { poke = 0.045; const e = lv.holes.find((h) => h.want === 'E') ?? lv.holes[0]; const metal = [[-2.78, 6.68], [2.78, 6.68], [-2.78, -0.05], [2.78, -0.05], ...lv.holes.filter((h) => h !== e && h.id !== 's.in').map((h) => [h.at[0], ROW + 0.7])]; arcs.forEach((r, i) => { const [x1, y1] = metal[Math.floor(Math.random() * metal.length)], x0 = e.at[0], y0 = ROW + 0.7, far = Math.hypot(x1 - x0, y1 - y0); let jx = 0, jy = 0; r.points.forEach((p, k) => { const u = k / 14, j = Math.sin(u * Math.PI) * far; jx += (Math.random() - 0.5) * 0.07; jy += (Math.random() - 0.5) * 0.07; p.set(lerp(x0, x1, u) + jx * j, lerp(y0, y1, u) + jy * j, 0.65 + 0.25 * Math.sin(u * Math.PI)); }); r.build(0.012 + Math.random() * 0.014); r.mesh.visible = Math.random() < (i ? 0.45 : 0.9); }); blast(e.at[0], ROW + 1, 0.8, 0.22 + Math.random() * 0.35); shake = Math.max(shake, 0.4); if (Math.random() < 0.4) sparks.spray(Q.set(e.at[0], ROW + 1, 0.8), 5, { speed: 5, life: 0.4, size: 0.8 }); }
+    } else arcs.forEach((r) => { r.mesh.visible = false; });
+  }
 }
 export type Stage = ReturnType<typeof makeStage>;
+const UP = new T.Vector3(0, 1, 0), COAL = new T.Color(0x0d0908);
+
+function paint(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d')!); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; }
+let glowMap: T.Texture | null = null;
+const glowTexture = () => glowMap ??= paint(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); for (let i = 0; i <= 10; i++) { const u = i / 10; r.addColorStop(u, `rgba(255,255,255,${(1 - u) ** 2.6})`); } g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
+const sootTexture = () => paint(256, 256, (g) => { let s = 5; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647; for (let i = 0; i < 90; i++) { const a = rnd() * 6.283, q = rnd() ** 1.6 * 78, x = 128 + Math.cos(a) * q, y = 128 + Math.sin(a) * q * 1.1, r = 14 + rnd() * 34, f = g.createRadialGradient(x, y, 0, x, y, r); f.addColorStop(0, `rgba(12,8,6,${0.24 * (1 - q / 95)})`); f.addColorStop(1, 'rgba(12,8,6,0)'); g.fillStyle = f; g.fillRect(0, 0, 256, 256); } });
+/** A rocker is hollow in the middle: its two halves lean a little. */
+function rockerShape() { const g = new T.BoxGeometry(0.67, 0.94, 0.3, 1, 12, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getZ(i) > 0) p.setZ(i, 0.15 + 0.045 * (p.getY(i) / 0.5) ** 2); g.computeVertexNormals(); return g; }

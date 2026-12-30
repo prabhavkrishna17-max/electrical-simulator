@@ -6,7 +6,7 @@ const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.env.SHOTS, only = process.argv[2];
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {}) });
 const url = new URL('../dist/index.html', import.meta.url).href;
-/** The right hole for each plug, level by level. */
+/** The right terminal for each wire, level by level. */
 const RIGHT = [{ red: 'a.L' }, { red: 'a.L', black: 'a.N' }, { red: 'a.L', black: 'a.N' }, { red: 's.in', loop: 'a.L', black: 'a.N' }, { red: 'a.L', black: 'a.N', green: 'a.E' }, { red: 'a.L', black: 'a.N', red2: 'a.L2', black2: 'a.N2' },
   { red: 'a.L', black: 'a.N' }, { red: 's.in', loop: 'a.L', black: 'a.N', green: 'a.E' }, { red: 'a.L', black: 'a.N', green: 'a.E' }, { red: 's.in', loop: 'a.L', black: 'a.N', green: 'a.E' }];
 
@@ -30,16 +30,16 @@ async function open(name, { lang = 'en', done = 0, view = { width: 390, height: 
   return g;
 }
 const tests = {
-  async wholeStreet() { // all ten levels in one go, in Tamil
-    const g = await open('street', { lang: 'ta' }); await g.shot('lobby');
+  async wholeVillage() { // all ten levels in one go, in Tamil
+    const g = await open('village', { lang: 'ta' }); await g.shot('lobby');
     await g.play();
     for (const [i, map] of RIGHT.entries()) {
       await g.fill(map); await g.power(); if ([3, 7, 9].includes(i)) await g.press(); await g.ends('win'); await g.page.click('#next'); if (i < 9) await g.page.waitForSelector('#points button'); await g.page.waitForTimeout(100);
     }
-    assert.equal(await g.page.locator('.pips .on').count(), 10); await g.shot('party');
+    assert.equal(await g.page.getAttribute('#lamps', 'data-lit'), '10'); await g.shot('party');
     await g.play(); assert.ok(await g.page.locator('[data-p="red"]').count()); return g; // a new night begins
   },
-  async mistakes() { // each mistake shows its own ending, and only wrong plugs come out
+  async mistakes() { // each mistake shows its own ending, and only wrong wires come out
     const g = await open('oops', { done: 1 }); await g.play();
     await g.fill({ red: 'a.N', black: 'a.L' }); await g.power(); await g.ends('swap'); await g.page.click('#retry'); assert.equal(await g.page.locator('#power').count(), 0);
     await g.fill({ red: 'a.L', black: 'a.N' }); await g.power(); await g.ends('win'); return g;
@@ -50,14 +50,19 @@ const tests = {
     }
     return open('dangers');
   },
-  async fingers() { // a real touch drag on a small phone, on the level with the most plugs
+  async fingers() { // a real touch drag on a small phone, on the level with the most wires
     const g = await open('touch', { lang: 'ta', done: 9, view: { width: 360, height: 640 }, touch: true }), cdp = await g.page.context().newCDPSession(g.page);
     const mid = async (s) => { const b = await g.page.locator(s).boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }, send = (type, p) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: p ? [p] : [] });
     await g.page.tap('#play'); await g.page.waitForSelector('#points button'); await g.page.waitForTimeout(150);
     for (const [k, v] of Object.entries(RIGHT[9])) { const a = await mid(`[data-p="${k}"]`), b = await mid(`[data-h="${v}"]`); await send('touchStart', a); for (const u of [0.3, 0.7, 1]) await send('touchMove', { x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u }); await send('touchEnd'); }
     await g.page.tap('#power'); await g.page.tap('#press'); await g.ends('win'); return g;
   },
-  async tapsAndKeys() { // no dragging: tap a plug, tap a hole; or use only the keyboard
+  async realLever() { // the breaker's own lever switches the power on, but only when every terminal has a wire
+    const g = await open('lever', { done: 1 }); await g.play(); const box = async () => { const a = await g.page.locator('[data-h="a.L"]').boundingBox(), b = await g.page.locator('[data-h="a.N"]').boundingBox(); await g.page.mouse.click((a.x + b.x) / 2 + 29, 680); };
+    await box(); await g.page.waitForTimeout(150); assert.equal(await g.page.locator('.lost, .won').count(), 0);
+    await g.fill({ red: 'a.L', black: 'a.N' }); await box(); await g.ends('win'); return g;
+  },
+  async tapsAndKeys() { // no dragging: tap a wire, tap a terminal; or use only the keyboard
     const g = await open('taps', { lang: 'hi', done: 1 }); await g.play();
     const at = async (s) => { const b = await g.page.locator(s).boundingBox(); await g.page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
     await at('[data-p="red"]'); await g.page.waitForTimeout(80); await at('[data-h="a.L"]');

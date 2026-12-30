@@ -209,3 +209,12 @@ All entries are **proposed** until the founder accepts them. Do not rewrite an a
 **Not chosen:** Mestri or Mistri, because apps with nearly the same names already serve building work in India.
 **Unchanged:** the original brief and older decisions still say GharSim. Plans and prices saved under the old name still open.
 **Not checked:** trademark register, domains and app stores. Do this before printing or advertising the name.
+
+## D32. The simple game looks like real life
+
+**Choice:** the cartoon street, the dancing electrician and the thick ink lines are gone. Each place is now a picture that looks like a photograph, and only the lettering stays bold and slanted.
+**Why:** the founder asked for Fortnite-like lettering only. We had wrongly given the whole game that look.
+**How:** the pictures are made in advance with Blender, using free scanned objects and surfaces from Poly Haven (CC0). A phone could not draw this live. The loose wires, lever, switch, sparks and smoke are drawn live, by a camera in exactly the same position. The recipe is in `apps/game/render`.
+**Cost:** the game is one file of several megabytes. A new place needs a new scene and about half an hour of computer time.
+**Not changed:** the levels, the rules and the circuit solver.
+**Look out for:** no real brand names or certification marks in a picture. Pictures must not show wiring that a professional would call wrong; no electrician has checked them yet.

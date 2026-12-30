@@ -1,0 +1,70 @@
+"""Turn the finished pictures into what the game loads: python pack.py RAWDIR ../src/photos"""
+import json
+import math
+import sys
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+import board
+import places
+import shoot
+from all import PLACES, STEPS
+
+raw, out = Path(sys.argv[1]), Path(sys.argv[2])
+out.mkdir(parents=True, exist_ok=True)
+QUALITY = {"center": 78, "wide": 66, "row": 78}
+info = {"moves": {}, "row": [round(v, 4) for v in shoot.row_box()], "fill": {}, "envTop": shoot.ENV_TOP}
+light = lambda p: (np.asarray(p.convert("RGB"), float) / 255) ** 2.2
+
+
+def save(p, name, quality):
+    p.save(out / f"{name}.webp", quality=quality, method=6)
+
+
+for place in PLACES:
+    seen = []
+    for state in ("off", "on"):
+        for part in ("center", "wide", "row", "env", "wheel", "cars", "front"):
+            f = raw / f"{place}-{state}-{part}.webp"
+            if not f.exists():
+                continue
+            p = Image.open(f)
+            p.load()
+            if part == "center":
+                a = light(p)
+                (x0, y0), (x1, y1) = board.spot(1.9, 3.6), board.spot(2.8, 2.6)  # bare wood: how much light the room adds
+                h, w = a.shape[:2]
+                seen.append(a[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)].mean((0, 1)))
+            save(p, f"{place}-{state}-{part}", QUALITY.get(part, 84))
+    if len(seen) == 2 and place != "home":
+        info["fill"][place] = [round(float(max(0, v)), 3) for v in seen[1] / seen[0] - 1]
+    for part, n in STEPS.get(place, {}).items():
+        fs = [raw / f"{place}-{part}-{i:02d}.webp" for i in range(n)]
+        if not all(f.exists() for f in fs):
+            continue
+        ps = [Image.open(f).convert("RGB") for f in fs]
+        w, h = ps[0].size
+        cols = max(1, round(math.sqrt(n * h / w)))
+        rows = math.ceil(n / cols)
+        sheet = Image.new("RGB", (cols * w, rows * h))
+        for i, p in enumerate(ps):
+            sheet.paste(p, (i % cols * w, i // cols * h))
+        save(sheet, f"{place}-{part}", 68)
+        info["moves"][part] = {"box": list(shoot.MOVES[part]["box"]), "n": n, "cols": cols, "rows": rows}
+info["moves"]["front"] = {"box": list(shoot.MOVES["front"]["box"])}
+
+
+def seen_at(x, y, z, eye, pitch):
+    """Where a point of the world is in the tall picture, measured from the middle; 1 is half its height."""
+    p = math.radians(pitch)
+    d, u = y - eye[1], z - eye[2]
+    far, up = d * math.cos(p) + u * math.sin(p), u * math.cos(p) - d * math.sin(p)
+    return [round(x / far / board.HALF, 4), round(up / far / board.HALF, 4), round(1 / far / board.HALF, 5)]
+
+
+info["bulbs"] = [seen_at(x, y, z - 0.03, (0, 0, 1.45), 1.5)[:2] for x, y, z in places.STRING]
+info["wheel"] = {"hub": seen_at(*places.WHEEL[:3], (0, 0, 1.3), -7), "r": places.WHEEL[3], "spokes": places.SPOKES, "span": places.WHEEL[3] * 1.1}
+(out / "info.json").write_text(json.dumps(info, separators=(",", ":")) + "\n")
+print(sum(f.stat().st_size for f in out.iterdir()) // 1024, "KB", len(list(out.iterdir())), "files")

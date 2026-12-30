@@ -15,27 +15,29 @@ export interface Level { id: Place; machines: string[]; earth: boolean; switched
 export type Placed = Record<string, string>;
 export type Result = 'win' | 'dark' | 'boom' | 'trip' | 'zap' | 'burn' | 'swap' | 'stuck';
 
-const BOX = 1.75, ROW = 6.3;
+/** The board, in units of 27.7 mm: supply box at the bottom, the machine's terminals at the top, a switch on the left. render/board.py builds the same board. */
+export const BOARD = { box: { at: [0, 0.75], w: 3, h: 1.5 }, row: 4.8, switch: { at: [-1.9, 3.75], in: [-2.35, 2.55], out: [-1.45, 2.55] } } as const;
+const ROW = BOARD.row, SW = BOARD.switch;
 const spread = (n: number, gap: number) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * gap);
 
 function make(id: Place, o: { order: Colour[]; sw?: boolean; heavy?: boolean; two?: boolean; fixed?: boolean }): Level {
   const { order, sw = false, heavy = false, two = false } = o;
-  const xs = spread(order.length, two ? 1.4 : 1.6), seen: Record<string, number> = {};
+  const xs = spread(order.length, two ? 1.3 : sw && order.length > 2 ? 1.4 : 1.55).map((x) => x + (sw ? 0.85 : 0)), seen: Record<string, number> = {};
   const holes: Hole[] = order.map((c, i) => { const k = seen[c] = (seen[c] ?? 0) + 1; return { id: `a.${c}${k > 1 ? k : ''}`, node: `a.${c}`, want: c, at: [xs[i], ROW] }; });
-  if (sw) holes.push({ id: 's.in', node: 's.in', want: 'L', at: [-2.1, 4.35] });
+  if (sw) holes.push({ id: 's.in', node: 's.in', want: 'L', at: [...SW.in] });
   const plugs: Plug[] = [];
   const add = (p: Omit<Plug, 'base' | 'rest'> & { base?: XY; rest?: XY }) => plugs.push({ base: [0, 0], rest: [0, 0], ...p });
   add({ id: 'red', colour: 'L', from: 'src.L', goal: sw ? 's.in' : 'a.L' });
   if (heavy) add({ id: 'thin', colour: 'L', from: 'src.L', thin: true });
   if (!o.fixed) add({ id: 'black', colour: 'N', from: 'src.N', goal: 'a.N' });
   if (order.includes('E')) add({ id: 'green', colour: 'E', from: 'src.E', goal: 'a.E' });
-  // the wires that come up out of the power box
-  const up = plugs.length, bx = spread(up, 0.52), rx = spread(up, 1.5);
-  plugs.forEach((p, i) => { p.base = [BOX + bx[i], 2.1]; p.rest = up > 3 ? ([[-0.15, 3.75], [0.95, 3.25], [1.9, 3.85], [2.72, 3.1]] as XY[])[i] : [rx[i] + (sw ? 0.95 : up > 2 ? 0.45 : 0), (sw ? 3.35 : 3.7) - (up > 2 && i % 2 ? 0.5 : 0)]; });
-  if (sw) add({ id: 'loop', colour: 'L', from: 's.out', goal: 'a.L', base: [-1.15, 3.6], rest: [0.75, 5] });
+  // the wires that come up out of the supply box
+  const up = plugs.length, bx = spread(up, 0.5), rests: XY[] = sw ? [[[0.1, 2.75], [1.6, 2.75]], [[-0.1, 2.6], [1.15, 3.1], [2.35, 2.7]], [[-0.35, 2.5], [0.75, 3.1], [1.8, 2.6], [2.7, 3.25]]][up - 2] as XY[] : up > 3 ? [[-2.2, 3], [-0.75, 2.6], [0.75, 2.6], [2.2, 3]] : spread(up, up > 2 ? 1.6 : 1.5).map((x) => [x, 2.9] as XY);
+  plugs.forEach((p, i) => { p.base = [bx[i], 1.5]; p.rest = rests[i]; });
+  if (sw) add({ id: 'loop', colour: 'L', from: 's.out', goal: 'a.L', base: [...SW.out], rest: [-0.5, 3.7] });
   if (two) {
-    add({ id: 'red2', colour: 'L', from: 'b.L', goal: 'a.L', base: [-2.75, 7.6], rest: [-1.25, 5] });
-    add({ id: 'black2', colour: 'N', from: 'b.N', goal: 'a.N', base: [2.75, 7.6], rest: [1.25, 5] });
+    add({ id: 'red2', colour: 'L', from: 'b.L', goal: 'a.L', base: [-2.85, 6.6], rest: [-2.3, 3.3] });
+    add({ id: 'black2', colour: 'N', from: 'b.N', goal: 'a.N', base: [2.85, 6.6], rest: [2.3, 3.3] });
   }
   return { id, machines: two ? ['a', 'b'] : ['a'], earth: order.includes('E'), switched: sw, holes, plugs };
 }
@@ -54,8 +56,8 @@ export const LEVELS: Level[] = [
 ];
 /** The first level has its black wire connected already, so there is one thing to do. */
 export const GIVEN: Partial<Record<Place, Placed>> = { bulb: { black: 'a.N' } };
-LEVELS[0].plugs.push({ id: 'black', colour: 'N', from: 'src.N', base: [BOX + 0.35, 2.1], rest: [1, 3.7], goal: 'a.N' });
-LEVELS[0].plugs[0].base = [BOX - 0.35, 2.1]; LEVELS[0].plugs[0].rest = [-0.4, 3.6];
+LEVELS[0].plugs.push({ id: 'black', colour: 'N', from: 'src.N', base: [0.25, 1.5], rest: [1, 2.9], goal: 'a.N' });
+LEVELS[0].plugs[0].base = [-0.25, 1.5]; LEVELS[0].plugs[0].rest = [-0.9, 2.9];
 
 export const ready = (l: Level, placed: Placed) => l.holes.every((h) => Object.values(placed).includes(h.id));
 
@@ -93,6 +95,7 @@ export function judge(l: Level, placed: Placed): Result {
 }
 /** The same job with the holes and plugs in other places, for the next night. */
 export function remix(l: Level, night: number): Level {
+  night %= 2; // each board was photographed with its terminals in two orders
   const row = l.holes.filter((h) => h.id !== 's.in'), up = l.plugs.filter((p) => p.from.startsWith('src'));
   const moved = <O,>(xs: O[], x: O, by: number) => xs[(xs.indexOf(x) + by) % xs.length];
   return { ...l, holes: l.holes.map((h) => row.includes(h) ? { ...h, at: moved(row, h, night).at } : h), plugs: l.plugs.map((p) => up.includes(p) ? { ...p, rest: moved(up, p, night).rest } : p) };

@@ -2,15 +2,16 @@
 
 ## The simple game: Current!
 
-The founder found the realistic game too complicated and asked for a Fortnite-like look and a game that is "so so so so simple" ([D26, D27](decisions.md)). It is a separate app in [`apps/game`](../apps/game/README.md).
+The founder found the realistic practice too complicated and asked for a game that is "so so so so simple", with lettering like Fortnite's and everything else "real as hell, like a real life" ([D26, D27, D32](decisions.md)). It is a separate app in [`apps/game`](../apps/game/README.md).
 
-- **Story:** the power is cut on a street. Each level brings one place back.
-- **One action:** drag a plug to a hole. Then press the one big yellow button.
+- **Story:** the power is cut in a village at night. Each level brings one place back.
+- **One action:** drag a wire to its terminal. Then press the one big yellow button, or the breaker's own lever.
 - **Nothing else to learn:** no menus, stars, coins, timers, tools or levels to choose. A hand shows the first moves, and shows them again after a mistake.
 - **One new idea at a time:** red and black, a switch, the green earth wire, joining two lamps, thick wire for big machines.
-- **Mistakes are the fun part:** boom, zap, trip, too hot, stuck on, wrong way, nothing. The circuit solver decides which. Then the power goes off and only the wrong plugs come out.
-- **Reward:** the machine runs, the sky lights up, the electrician dances. Every second win gives him a new lungi and helmet. After ten levels a new night starts with the holes moved.
-- **Look:** thick ink lines, slanted letters, blue for no power and orange for power. A white edge means "you can touch this". Characters, names and drawings are our own; nothing is copied from another game.
+- **Mistakes are part of the fun:** boom, zap, trip, too hot, stuck on, wrong way, nothing. The circuit solver decides which. Then the power goes off and only the wrong wires come out.
+- **Reward:** the machine runs, with its own sound. On the first screen, one more bulb burns in front of the house. After ten levels a new night starts, with the terminals in another order.
+- **Look:** every place is a picture that looks like a photograph, first in the dusk of the power cut and then lit up. The wires, lever, switch, sparks and smoke move in front of it. Nobody is seen: the hands are the player's. Wires carry a white sleeve with L, N or E, so colour is never the only sign.
+- **Lettering:** big, slanted, heavy. This is the only playful part.
 
 Everything below describes the **realistic practice** in the work app.
 
