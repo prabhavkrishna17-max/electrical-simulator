@@ -40,6 +40,7 @@ svg { width: 26px; height: 26px; fill: currentColor; stroke: currentColor; strok
 @media (prefers-reduced-motion: no-preference) { .slam { animation: slam .32s cubic-bezier(.2, .9, .3, 1) both; } .level .foot .go { animation: rise .3s ease-out both; } .won .foot .go { animation-delay: .9s; } .won .slam { animation-delay: .35s; } }
 @media (prefers-reduced-motion: reduce) { #press i { animation: none; } }
 @media (max-height: 700px) and (max-aspect-ratio: 1/1) { .go { height: 68px; } .go span { font-size: 36px; } .foot { bottom: 10px; } .level .foot .go { width: 70%; } }
+@media (max-width: 350px) { .level .foot .go { width: 86%; } :lang(ta) .go span { font-size: 29px; } .why { font-size: 18px; padding: 7px 14px 4px; } .msg { inset: 55% 10px auto; gap: 8px; } }
 @media (min-aspect-ratio: 1/1) {
   .logo, :lang(ta) .logo { top: 5%; font-size: min(10vw, 19vh); }
   .msg, .won .msg { inset: 34% 1vw auto 60%; } .slam { font-size: min(9vw, 18vh); }
