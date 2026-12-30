@@ -1,59 +1,46 @@
 import './style.css';
 import { nearest as rightOne, play as watch, ready, wrong, type Moment } from './circuit';
+import * as experiment from './experiment';
+import { GUESSABLE, guesses, SETS, type Guess } from './guess';
 import { KEY, pressAt } from './gear';
-import { call, job, type Job } from './jobs';
-import { BOARD, LEVELS, type Placed, type Result } from './levels';
+import { call, job, placeNumbers, type Job } from './jobs';
+import { roomOf, type Lab } from './labs';
+import { BOARD, LEVELS, type Placed, type Place, type Result } from './levels';
+import { ALL, chapterOf, PATH, placesBefore, split } from './path';
+import type { Shot } from './photo';
 import { lamps, LANGS, progress, starsFor } from './progress';
 import * as screens from './screens';
-import { bad, hush, play, quiet, rest, run, sound, speak, unlock, wake } from './sound';
+import type { Target } from './screens';
+import { calm, canvas, find, hand, later, move, notYet, on, points, say, show, ui } from './shell';
+import { bad, hush, play, quiet, rest, run, sound, unlock, wake } from './sound';
 import { makeStage, type Stage } from './stage';
+import type { Point } from './toy';
 
-type Point = { x: number; y: number };
-type State = 'lobby' | 'levels' | 'settings' | 'wire' | 'live' | 'switch' | 'end';
-const find = <E extends HTMLElement>(s: string) => document.querySelector<E>(s)!;
-const ui = find('#ui'),
-  points = find('#points'),
-  canvas = find<HTMLCanvasElement>('#world');
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+type State = 'lobby' | 'levels' | 'settings' | 'lab' | 'guess' | 'wire' | 'live' | 'switch' | 'end';
 const FINGER = 0.6; // a held plug sits this far above a finger, so the finger does not hide it
 
 let stage: Stage;
 let state: State = 'lobby',
+  target: Target | 'bench' = { step: ALL[0] },
   now: Job = job(0),
   placed: Placed = {};
-/** `listed`: this level was opened from the list of levels, so Back returns there. `touched`: something on a repair board was changed. */
-let listed = false,
+/** `from`: where Back leads to, and whether one repair follows the other. `touched`: something on a repair board was changed. */
+let from: 'path' | 'list' | 'calls' = 'path',
   touched = false,
   slips = 0,
-  fresh = false,
+  /** The idea that was finished just now. */ fresh = -1,
   warned = false,
   asking = false;
+/** Guessing: three boards, which one it is, what the player chose, and how many were right. */
+let quiz: { all: Guess[]; at: number; chosen: string; right: number } | null = null;
 /** What the circuit does with this wiring, and how far we have seen it. */
 let film: Moment[] = [],
   at = 0;
 let held = '',
   drag: (Point & { id: string; moved: boolean }) | null = null,
   idle = 0,
-  help = false,
-  timer = 0;
+  help = false;
 
-const say = (text: string) => {
-  if (progress.voice) speak(text, screens.words().voice);
-};
-const later = (ms: number, then: () => void) => {
-  clearTimeout(timer);
-  timer = window.setTimeout(then, ms);
-};
-const on = (selector: string, then: () => void) =>
-  ui.querySelector(selector)?.addEventListener('click', () => {
-    unlock();
-    then();
-  });
-function show(name: string, html: string) {
-  ui.className = name;
-  ui.innerHTML = html;
-  screens.shrink(ui);
-}
 const free = () => now.level.plugs.filter((p) => !now.fixed.includes(p.id));
 
 // ---------- the back button of the phone goes one screen back, not out of the game ----------
@@ -85,9 +72,11 @@ addEventListener('popstate', (e) => {
 
 // ---------- first screen, levels, settings ----------
 function lobby() {
-  clearTimeout(timer);
+  notYet();
   hush();
   quiet();
+  experiment.leave();
+  quiz = null;
   state = 'lobby';
   asking = false;
   held = '';
@@ -96,22 +85,27 @@ function lobby() {
   document.documentElement.lang = progress.lang;
   sound.on = progress.sound;
   const lit = lamps(),
-    next = nextJob(...screens.upNext());
-  stage.lobby(lit, fresh);
-  fresh = false;
-  stage.soon(next.level.id, next.order);
-  show('lobby', screens.lobby(lit, progress.party));
+    next = screens.upNext(),
+    // after the game was closed in the middle of a party, it was for the idea before the next one
+    last = PATH.map((c) => c.steps.every((s) => progress.finished(s))).lastIndexOf(true);
+  stage.lobby(lit, fresh >= 0);
+  stage.soon(...scene(next));
+  show('lobby', screens.lobby(lit, progress.party ? (fresh >= 0 ? fresh : last) : -1));
+  fresh = -1;
   on('#play', () => {
     play('tap');
     progress.party = false;
     progress.save();
-    begin(next);
+    go(next);
   });
   on('#map', () => {
     play('tap');
     levels();
   });
-  on('#calls', callIn);
+  on('#bench', () => {
+    play('tap');
+    go('bench');
+  });
   on('#settings', () => {
     play('tap');
     settings();
@@ -128,10 +122,53 @@ function lobby() {
     play('tap');
   });
 }
-const nextJob = (kind: Job['kind'], n: number) => (kind === 'wire' ? job(n) : call(n, progress.done));
-function callIn() {
-  play('tap');
-  begin(nextJob('repair', progress.calls));
+/** The picture a target needs, to fetch it early. */
+function scene(t: Target): [Shot, number] {
+  const j = jobOf(t);
+  return j ? [j.level.id, j.order] : 'step' in t ? [roomOf(split(t.step).id as Lab), 0] : ['bulb', 0];
+}
+/** The board of a target, if it has one; for guessing it is the first of three. */
+function jobOf(t: Target): Job | null {
+  if ('call' in t) return call(t.call, placeNumbers(progress.places));
+  if ('round' in t) return quizOf(t)[0].job;
+  const { kind, id } = split(t.step);
+  if (kind === 'wire') return job(LEVELS.findIndex((l) => l.id === (id as Place)));
+  if (kind === 'repair') return call(Number(id), placeNumbers(placesBefore(t.step)));
+  return kind === 'guess' ? quizOf(t)[0].job : null;
+}
+const quizOf = (t: Target) =>
+  'round' in t
+    ? guesses(SETS.length + t.round, GUESSABLE)
+    : guesses(Number(split((t as { step: 'guess.0' }).step).id), SETS[Number(split((t as { step: 'guess.0' }).step).id)]);
+/** What follows on this one: the next step of the path, or the next call for somebody who came for the calls. */
+function following(): Target {
+  if (target === 'bench') return screens.upNext();
+  if ('step' in target) {
+    const s = ALL[ALL.indexOf(target.step) + 1];
+    return s && progress.open(s) ? { step: s } : screens.upNext();
+  }
+  return from === 'calls' ? { call: progress.calls } : screens.upNext();
+}
+/** Three stars for a clean job. True if a lamp of the first screen has to be lit now. */
+function reward(stars: number) {
+  if (target === 'bench') return;
+  if ('call' in target) progress.repaired(target.call, stars);
+  else if ('round' in target) progress.guessed(target.round, stars);
+  else if (progress.finish(target.step, stars)) fresh = chapterOf(target.step);
+  play('win');
+  for (let i = 0; i < stars; i++) play('star', 0.55 + i * 0.22);
+}
+function onward(then: Target) {
+  on('#next', () => {
+    play('tap');
+    if (fresh >= 0) lobby();
+    else go(then, from);
+  });
+  on('#map', () => {
+    play('tap');
+    from = 'list';
+    levels();
+  });
 }
 function nextLanguage() {
   progress.lang = LANGS[(LANGS.indexOf(progress.lang) + 1) % LANGS.length];
@@ -139,9 +176,11 @@ function nextLanguage() {
   play('tap');
 }
 function levels() {
-  clearTimeout(timer);
+  notYet();
   hush();
   quiet();
+  experiment.leave();
+  quiz = null;
   enter();
   points.innerHTML = '';
   if (state !== 'lobby') {
@@ -150,22 +189,21 @@ function levels() {
   state = 'levels';
   show('sheet levels', screens.levels());
   // the title of its part first, then as far as needed to see the level
-  const tile = ui.querySelector(
-    `[data-level="${listed && now.kind === 'wire' ? now.n : Math.min(progress.done, LEVELS.length - 1)}"]`,
-  );
+  const here = from === 'list' && target !== 'bench' && 'step' in target ? target.step : (progress.next ?? ALL[ALL.length - 1]),
+    tile = ui.querySelector(`[data-step="${here}"]`);
   tile?.closest('section')?.scrollIntoView();
   tile?.scrollIntoView({ block: 'nearest' });
-  listed = false;
+  from = 'path';
   on('#back', lobby);
   on('#calls', () => {
-    listed = false;
-    callIn();
+    play('tap');
+    go({ call: progress.calls }, 'calls');
   });
-  ui.querySelectorAll<HTMLElement>('[data-level]').forEach((tile) =>
+  ui.querySelectorAll<HTMLElement>('[data-step]').forEach((tile) =>
     tile.addEventListener('click', () => {
       unlock();
       play('tap');
-      begin(job(Number(tile.dataset.level)), true);
+      go({ step: tile.dataset.step as (typeof ALL)[number] }, 'list');
     }),
   );
 }
@@ -219,30 +257,138 @@ function settings() {
   });
 }
 
-// ---------- a job ----------
-function begin(next: Job, fromList = false) {
+// ---------- what to play ----------
+const back = () => {
+  play('tap');
+  if (from === 'path') lobby();
+  else levels();
+};
+const label = () => (target === 'bench' ? '' : screens.numbered(target));
+/** The warning comes once, before anything else is said. */
+function announce(text: string) {
+  say(`${warned ? '' : `${screens.words().safety} `}${text}`);
+  warned = true;
+}
+function go(next: Target | 'bench', way: typeof from = 'path') {
   enter();
-  clearTimeout(timer);
+  notYet();
   quiet();
-  now = next;
-  listed = fromList;
-  placed = { ...now.start };
+  experiment.leave();
+  target = next;
+  from = way;
   held = '';
   drag = null;
+  quiz = null;
   running = false;
-  idle = 0;
-  slips = 0;
+  idle = slips = 0;
+  if (next === 'bench') return tryOut(null);
+  const kind = 'step' in next ? split(next.step).kind : 'call' in next ? 'repair' : 'guess';
+  if (kind === 'lab') return tryOut(split((next as { step: 'lab.glow' }).step).id as Lab);
+  if (kind === 'guess') {
+    quiz = { all: quizOf(next), at: 0, chosen: '', right: 0 };
+    return ask();
+  }
+  begin(jobOf(next)!);
+}
+/** An experiment, or the own practice board. */
+function tryOut(lab: Lab | null) {
+  state = 'lab';
+  points.innerHTML = '';
+  const w = screens.words(),
+    first = target !== 'bench' && 'step' in target && ALL.indexOf(target.step) < 1;
+  experiment.visit(stage, lab, label(), {
+    patience: first ? 0.9 : 9,
+    back,
+    done(mistakes) {
+      state = 'end';
+      const stars = starsFor(mistakes),
+        { name, learnt, home } = w.labs[lab!];
+      reward(stars);
+      const then = following();
+      stage.soon(...scene(then));
+      say(`${w.title} ${name}. ${learnt} ${w.inLife}: ${home}`);
+      show('level won lab', screens.learnt(lab!, stars, then));
+      onward(then);
+      ui.querySelector<HTMLElement>('.go')?.focus({ preventScroll: true });
+    },
+  });
+  announce(lab ? `${w.labs[lab].name}. ${w.labs[lab].tips[0]}` : `${w.bench}. ${w.explore}`);
+}
+
+// ---------- guessing: somebody else did the wiring ----------
+function ask() {
+  const g = quiz!.all[quiz!.at];
+  quiz!.chosen = '';
+  now = g.job;
+  placed = { ...now.start };
+  film = [];
+  state = 'guess';
+  points.innerHTML = '';
+  stage.load(now.level, now.order);
+  stage.settled(placed);
+  const next = quiz!.all[quiz!.at + 1];
+  if (next) stage.soon(next.job.level.id, next.job.order);
+  cards();
+  const w = screens.words();
+  announce(`${w.places[now.level.id]}. ${w.ask} ${g.choices.map((c) => w.ends[c as keyof typeof w.ends]).join('. ')}.`);
+}
+function cards() {
+  const { all, at, chosen } = quiz!;
+  show('level guess', screens.guess(all[at], label(), at, all.length, chosen));
+  on('#back', back);
+  on('#say', () => say(screens.words().ask));
+  ui.querySelectorAll<HTMLElement>('[data-guess]').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (state !== 'guess') return;
+      unlock();
+      quiz!.chosen = b.dataset.guess!;
+      play('tap');
+      hush();
+      start(900);
+    }),
+  );
+}
+/** The circuit has given the answer. */
+function answered(result: Result, runs: boolean) {
+  const q = quiz!,
+    g = q.all[q.at],
+    w = screens.words(),
+    right = q.chosen === result,
+    why = result === 'win' ? w.learnt[now.level.id] : screens.reason(now, result)[1];
+  if (right) q.right++;
+  const last = q.at === q.all.length - 1,
+    stars = Math.max(1, q.right);
+  if (result === 'win') later(300, () => machine(true));
+  else if (runs) machine(true);
+  if (last) reward(stars);
+  else play(right ? 'find' : 'wrong', result === 'win' ? 0 : 0.5);
+  const then = last ? following() : null;
+  if (then) stage.soon(...scene(then));
+  say(`${right ? w.right : w.surprise} ${w.ends[result as keyof typeof w.ends]}. ${why}`);
+  show(`level guess ${right ? 'won' : 'lost'} told`, screens.truth(g, right, last ? stars : q.right, why, then));
+  if (then) onward(then);
+  else
+    on('#next', () => {
+      play('tap');
+      notYet();
+      quiet();
+      hush();
+      running = false;
+      q.at++;
+      ask();
+    });
+}
+
+// ---------- a job: wiring, or a repair ----------
+function begin(next: Job) {
+  now = next;
+  placed = { ...now.start };
   touched = false;
   film = [];
-  help = now.kind === 'wire' && now.n < 2 && now.n === progress.done;
+  help = now.kind === 'wire' && now.n < 2 && target !== 'bench' && 'step' in target && !progress.finished(target.step);
   stage.load(now.level, now.order);
   stage.settled(placed);
   state = 'wire';
-  const after =
-    now.kind === 'wire' && now.n + 1 < LEVELS.length
-      ? job(now.n + 1)
-      : call(progress.calls + +(now.kind === 'repair'), progress.done);
-  stage.soon(after.level.id, after.order);
   points.innerHTML = screens.targets(now);
   points.querySelectorAll<HTMLElement>('button').forEach((b) =>
     b.addEventListener('click', () => {
@@ -253,20 +399,16 @@ function begin(next: Job, fromList = false) {
     }),
   );
   board();
-  const w = screens.words();
-  say(`${warned ? '' : `${w.safety} `}${w.places[now.level.id]}. ${screens.task(now)}`);
-  warned = true;
+  announce(`${screens.words().places[now.level.id]}. ${screens.task(now)}`);
 }
 /** Power is offered when every terminal has a wire. On a repair job something must have been changed first. */
 const canPower = () => state === 'wire' && ready(now.level, placed) && (now.kind === 'wire' || touched);
 /** The button the player has to press now. */
 const waiting = () => (state === 'switch' ? film[at].press : undefined);
 function board() {
-  show(`level ${state}`, screens.board(now, canPower(), waiting()));
-  on('#back', () => {
-    if (listed) levels();
-    else lobby();
-  });
+  if (quiz) return cards();
+  show(`level ${state}`, screens.board(now, label(), canPower(), waiting()));
+  on('#back', back);
   on('#say', () => say(screens.task(now, waiting())));
   on('#power', power);
   on('#press', press);
@@ -310,11 +452,14 @@ function drop() {
 function power() {
   if (!canPower()) return;
   if (held) drop();
+  start(620);
+}
+function start(wait: number) {
   film = watch(now.level, placed);
   at = 0;
   stage.power(true);
   play('power');
-  roll(620);
+  roll(wait);
 }
 /** Show what the circuit does now, and after a moment what comes of it. */
 function roll(wait: number) {
@@ -360,7 +505,7 @@ function press() {
   roll(160);
 }
 function end(result: Result) {
-  const { level, kind, n } = now,
+  const { level } = now,
     w = screens.words(),
     m = film[at],
     runs = m.runs && result !== 'over' && result !== 'pop';
@@ -368,27 +513,18 @@ function end(result: Result) {
   stage.outcome(result, runs, m.over);
   hush();
   if (!runs && running) machine(false);
-  if (result === 'win') {
+  if (quiz) {
+    if (result !== 'win') bad(result);
+    answered(result, runs);
+  } else if (result === 'win') {
     const stars = starsFor(slips);
-    if (kind === 'wire') fresh = progress.finish(n, stars);
-    else progress.repaired(n, stars);
-    play('win');
-    for (let i = 0; i < stars; i++) play('star', 0.55 + i * 0.22);
+    reward(stars);
+    const then = following();
+    stage.soon(...scene(then));
     later(300, () => machine(true));
     say(`${w.title} ${w.topics[level.id]}. ${w.learnt[level.id]}`);
-    // after a level comes the next level; after the last one, and after a repair, the next call
-    const then: [Job['kind'], number] = kind === 'wire' && n + 1 < LEVELS.length ? ['wire', n + 1] : ['repair', progress.calls];
     show('level won', screens.won(now, stars, then));
-    on('#next', () => {
-      play('tap');
-      if (fresh && progress.party) lobby();
-      else begin(nextJob(...then), listed);
-    });
-    on('#map', () => {
-      play('tap');
-      listed = true;
-      levels();
-    });
+    onward(then);
   } else {
     const [title, why] = screens.reason(now, result);
     slips++;
@@ -402,7 +538,7 @@ function end(result: Result) {
 }
 /** The power goes off first. Then only the plugs that were wrong come out. */
 function retry() {
-  clearTimeout(timer);
+  notYet();
   quiet();
   hush();
   play('tap');
@@ -426,6 +562,11 @@ function nearest<O>(all: O[], at: (o: O) => Point, p: Point, reach: number): O |
 }
 const holeAt = (p: Point, reach: number) => nearest(now.level.holes, (h) => ({ x: h.at[0], y: h.at[1] }), p, reach);
 canvas.addEventListener('pointerdown', (e) => {
+  if (state === 'lab') {
+    unlock();
+    experiment.down(e);
+    return;
+  }
   if (state !== 'wire' || drag || !e.isPrimary) return;
   unlock();
   const p = stage.point(e.clientX, e.clientY),
@@ -454,6 +595,7 @@ canvas.addEventListener('pointerdown', (e) => {
   drag = { id: plug.id, ...p, moved: false };
 });
 canvas.addEventListener('pointermove', (e) => {
+  if (state === 'lab') return experiment.moved(e);
   if (!drag || !e.isPrimary) return;
   const p = stage.point(e.clientX, e.clientY);
   if (Math.hypot(p.x - drag.x, p.y - drag.y) > 0.22) drag.moved = true;
@@ -463,6 +605,7 @@ canvas.addEventListener('pointermove', (e) => {
   stage.hover(holeAt({ x: p.x, y }, 1.1)?.id ?? '');
 });
 canvas.addEventListener('pointerup', (e) => {
+  if (state === 'lab') return experiment.up(e, false);
   if (!drag || !e.isPrimary) return;
   const { id, moved } = drag;
   drag = null;
@@ -473,14 +616,12 @@ canvas.addEventListener('pointerup', (e) => {
   else drop();
 });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault()); // a long press is only a slow finger
-canvas.addEventListener('pointercancel', () => {
+canvas.addEventListener('pointercancel', (e) => {
+  if (state === 'lab') return experiment.up(e, true);
   if (drag) drop();
 });
 
 // ---------- every frame ----------
-const move = (el: HTMLElement, p: Point) => {
-  el.style.transform = `translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
-};
 /** The plug to move next, and where to: a loose one first, then one that sits in a wrong terminal. */
 function advice() {
   const goal = rightOne(now.level, placed),
@@ -490,7 +631,9 @@ function advice() {
 }
 /** Seconds until the hand shows the way. The later levels leave more time to think. */
 const patience = () => (now.kind === 'repair' ? 14 : now.n < 10 ? 7 : 11);
-function overlay(t: number) {
+function overlay(t: number, dt: number) {
+  if (state === 'lab') return experiment.overlay(t, dt);
+  if (state !== 'wire' && state !== 'switch' && state !== 'live') return;
   points.querySelectorAll<HTMLElement>('button').forEach((b) => {
     const h = b.dataset.h && now.level.holes.find((x) => x.id === b.dataset.h),
       a = h ? { x: h.at[0], y: h.at[1] } : stage.plugAt(b.dataset.p!);
@@ -502,20 +645,10 @@ function overlay(t: number) {
       plate = now.level.plates.find((p) => p.id === id) ?? now.level.plates[0];
     move(button, stage.screen(...pressAt(plate)));
   }
-  const hand = ui.querySelector<HTMLElement>('#hand');
-  if (!hand) return;
-  const show = state === 'wire' && !drag && !held && (help || idle > patience()) && idle > 0.9,
-    tip = show ? advice() : null;
-  hand.hidden = !tip;
-  if (!tip) return;
-  const u = calm ? 0.5 : (t % 2.1) / 2.1,
-    k = Math.min(1, Math.max(0, (u - 0.18) / 0.5)),
-    s = k * k * (3 - 2 * k),
-    from = stage.plugAt(tip.plug.id),
-    a = stage.screen(from.x, from.y),
-    b = stage.screen(tip.goal.at[0], tip.goal.at[1]);
-  move(hand, { x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s });
-  hand.style.opacity = u > 0.86 ? '0' : '1';
+  const tip = state === 'wire' && !drag && !held && (help || idle > patience()) && idle > 0.9 ? advice() : null;
+  if (!tip) return hand(t, null);
+  const from = stage.plugAt(tip.plug.id);
+  hand(t, { from: stage.screen(from.x, from.y), to: stage.screen(tip.goal.at[0], tip.goal.at[1]) });
 }
 let was = 0,
   frame = 0;
@@ -525,7 +658,7 @@ function loop(ms: number) {
   was = t;
   idle += dt;
   stage.tick(t, dt);
-  overlay(t);
+  overlay(t, dt);
   frame = requestAnimationFrame(loop);
 }
 const fit = () => {

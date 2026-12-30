@@ -1,7 +1,20 @@
-import type { Miss, Place, Plate } from './levels';
+import type { Danger, Kind, Lab, Machine, Secret, Thing } from './labs';
+import type { Miss, Place, Plate, Result } from './levels';
+import type { Idea } from './path';
 
+/** What the player learns in an experiment. */
+interface LabWords {
+  name: string;
+  /** What to do, step by step. */ tips: string[];
+  /** The idea in one sentence. */ learnt: string;
+  /** Where one meets it every day. */ home: string;
+}
+/** Hints and answers while an experiment runs. */
+type Note = 'short' | 'bypass' | 'always' | 'single' | 'wrongway' | 'full' | 'safe' | 'wires' | 'pole' | 'notiron';
+/** What can happen on a board nobody has to press anything on. */
+export type End = Exclude<Result, 'stuck' | 'half' | 'guard' | 'cut' | 'nostop'>;
 /** Every word shown or spoken. Tamil and Hindi are first drafts: a native speaker must check them. */
-type Words = Record<
+export type Words = Record<
   | 'voice'
   | 'name'
   | 'title'
@@ -21,8 +34,20 @@ type Words = Record<
   | 'switch'
   | 'map'
   | 'level'
-  | 'home'
-  | 'work'
+  | 'experiment'
+  | 'bench'
+  | 'explore'
+  | 'guess'
+  | 'ask'
+  | 'right'
+  | 'surprise'
+  | 'inLife'
+  | 'empty'
+  | 'takeOut'
+  | 'found'
+  | 'hidden'
+  | 'magnet'
+  | 'post'
   | 'calls'
   | 'call'
   | 'finding'
@@ -51,6 +76,15 @@ type Words = Record<
     Miss | 'bypass',
     [string, string]
   >;
+  ideas: Record<Idea, string>;
+  labs: Record<Lab, LabWords>;
+  notes: Record<Note, string>;
+  ends: Record<End, string>;
+  /** Parts of the practice board. */ kinds: Record<Kind, string>;
+  things: Record<Thing, string>;
+  machines: Record<Machine, string>;
+  dangers: Record<Danger, string>;
+  secrets: Record<Secret, string>;
 };
 export type Lang = 'ta' | 'hi' | 'en';
 export const WORDS: Record<Lang, Words> = {
@@ -85,12 +119,10 @@ export const WORDS: Record<Lang, Words> = {
     sorry: 'This phone cannot draw the game. Please update the browser.',
     finished: 'You finished every level!',
     wire: 'wire',
-    home: 'Home and festival',
-    work: 'Farm, shop and factory',
     calls: 'Repairs',
     call: 'Repair',
     finding: 'Where is the mistake?',
-    opens: 'Opens after level 3',
+    opens: 'Opens after level 6',
     colours: { L: 'Red', N: 'Black', E: 'Green', R: 'Red', Y: 'Yellow', B: 'Blue', X: 'Grey' },
     press: {
       rocker: 'Press the switch!',
@@ -221,6 +253,201 @@ export const WORDS: Record<Lang, Words> = {
       back: ['Backwards!', 'Swap any two of the three live wires.'],
       bypass: ['Trip!', 'Only half goes through the safety switch. Red and black, both.'],
     },
+    experiment: 'Experiment',
+    bench: 'My bench',
+    explore: 'Choose parts and draw wires. What can you discover?',
+    guess: 'Guess',
+    ask: 'Somebody wired this. What will happen?',
+    right: 'Right!',
+    surprise: 'Surprise!',
+    inLife: 'In real life',
+    empty: 'Clear the board',
+    takeOut: 'Take out',
+    found: 'New!',
+    hidden: 'Not found yet',
+    magnet: 'Magnet',
+    post: 'Post',
+    ideas: {
+      loop: 'The circle',
+      open: 'Open and closed',
+      shock: 'Shock',
+      share: 'Sharing',
+      much: 'Too much',
+      hungry: 'Hungry machines',
+      fault: 'Find the fault',
+      make: 'Making power',
+      control: 'Control',
+      motor: 'Motors',
+    },
+    labs: {
+      glow: {
+        name: 'First light',
+        tips: [
+          'Draw a wire from + to the lamp. And one from − to the lamp.',
+          'It shines! Now tap a wire to take it away.',
+          'Dark: the circle is open. Close it again.',
+        ],
+        learnt: 'Power runs in a circle. One gap, and everything stops.',
+        home: 'A switch is only a gap that you open and close.',
+      },
+      through: {
+        name: 'What lets it through?',
+        tips: ['Put each thing between the two clips.'],
+        learnt: 'Metal lets power through. Glass, plastic, dry wood and rubber do not.',
+        home: 'Inside a wire is metal. The plastic round it protects you.',
+      },
+      bell: {
+        name: 'Doorbell',
+        tips: ['The bell must ring only while you press. Put the button into the circle.', 'Now press the button!'],
+        learnt: 'A button closes the circle only as long as you press it.',
+        home: 'Every doorbell works like this.',
+      },
+      birds: {
+        name: 'Birds on the wire',
+        tips: ['Which birds will get a shock? Tap them away. Then turn on the power.'],
+        learnt: 'One wire is no way out. Two wires, or wire and iron pole: the power runs through the body.',
+        home: 'You stand on the ground. For you, one wire is enough for a shock.',
+      },
+      danger: {
+        name: 'Five dangers',
+        tips: ['Find the five dangers in this room. Tap them.'],
+        learnt: 'Water, bare wires, too many plugs: this is how accidents start.',
+        home: 'Look round your own home. Found one? Do not touch it. Call an electrician.',
+      },
+      two: {
+        name: 'Two lamps',
+        tips: [
+          'Make both lamps glow.',
+          'Dim: they share the power. Give each lamp its own way to + and −.',
+          'Full light! Now tap one lamp to take it out.',
+        ],
+        learnt: 'One after the other, they share. Side by side, each one gets full power.',
+        home: 'At home everything is side by side. One lamp dies, the others stay on.',
+      },
+      fuse: {
+        name: 'The fuse',
+        tips: [
+          'Light the lamp through the glass fuse.',
+          'Now make a mistake on purpose: join the two posts of the lamp.',
+          'The fuse melted and saved the wires! Take the extra wire away.',
+          'Tap the fuse to put in a new one.',
+        ],
+        learnt: 'Too much current, and the thin wire in the fuse melts first.',
+        home: 'The breaker fell? First find out why. Then push it up.',
+      },
+      hungry: {
+        name: 'Who eats the most?',
+        tips: ['Turn on all six, one by one. Watch the wheel in the meter.', 'Now leave on only the hungriest one.'],
+        learnt: 'Whatever makes heat eats the most.',
+        home: 'One unit runs this kettle for half an hour. The LED lamp: 111 hours!',
+      },
+      break: {
+        name: 'The hidden break',
+        tips: [
+          'A wire is broken inside. Touch the gold knobs with the tester.',
+          'Light at one knob, dark at the next? Tap the wire between them.',
+        ],
+        learnt: 'Test in the middle first. Each touch throws away half of the work.',
+        home: 'Electricians find faults like this: half, half, and half again.',
+      },
+      dynamo: {
+        name: 'Your own power',
+        tips: ['Turn the wheel, round and round. Make the lamp bright.', 'Now three lamps. Feel how heavy it gets!'],
+        learnt: 'Turning makes power. More lamps, more work.',
+        home: 'In a dam, falling water turns the wheel. In a windmill, the wind.',
+      },
+      magnet: {
+        name: 'Magnet with a switch',
+        tips: ['Turn on the magnet. Carry all the iron into the box.'],
+        learnt: 'Current in a coil makes a magnet. It pulls iron, not copper, not plastic.',
+        home: 'There is one in every doorbell, motor and breaker.',
+      },
+      hands: {
+        name: 'Two hands',
+        tips: ['The motor may run only when both buttons are pressed. Wire it!', 'Press both buttons.'],
+        learnt: 'One after the other means: all must be closed.',
+        home: 'A cutting machine starts only with both hands on the buttons. So no hand is under the blade.',
+      },
+      winch: {
+        name: 'The bucket',
+        tips: ['Give the motor power. Pull the bucket up.', 'Now it must come down. Change the two wires.'],
+        learnt: 'Change plus and minus, and the motor turns the other way.',
+        home: 'Car windows go up and down like this.',
+      },
+    },
+    notes: {
+      short: 'Straight from + to −: a short circuit! The wire got too hot.',
+      bypass: 'That wire went round the fuse. Lay it from one post of the lamp to the other.',
+      always: 'It rings all the time. The button must be inside the circle.',
+      single: 'One button is enough now. Put them one after the other.',
+      wrongway: 'It turns the wrong way. Change the two wires.',
+      full: 'All four places are full.',
+      safe: 'This one was safe. It touches only one wire.',
+      wires: 'Ouch! It touched two wires.',
+      pole: 'Ouch! It touched a wire and the iron pole.',
+      notiron: 'This is not iron. The magnet does not pull it.',
+    },
+    ends: {
+      win: 'It works',
+      dark: 'Nothing happens',
+      boom: 'Bang! Short circuit',
+      trip: 'The main switch falls',
+      zap: 'The metal gives a shock',
+      burn: 'The wire burns',
+      swap: 'It runs, but gives a shock',
+      pop: 'The lamps burn out',
+      weak: 'Much too weak',
+      over: 'The breaker trips',
+      back: 'It turns the wrong way',
+    },
+    kinds: {
+      bulb: 'Lamp',
+      button: 'Button',
+      switch: 'Switch',
+      bell: 'Bell',
+      motor: 'Motor',
+      fuse: 'Fuse',
+      led: 'LED',
+    },
+    things: {
+      spoon: 'Spoon',
+      comb: 'Comb',
+      bangle: 'Metal bangle',
+      stick: 'Ice cream stick',
+      key: 'Key',
+      glass: 'Glass bangle',
+      pin: 'Safety pin',
+      eraser: 'Eraser',
+    },
+    machines: {
+      led: 'LED lamp',
+      fan: 'Fan',
+      tv: 'TV',
+      mixer: 'Mixer',
+      iron: 'Iron',
+      kettle: 'Kettle',
+    },
+    dangers: {
+      socket: 'Bare wires in the socket. Always use a plug.',
+      shirt: 'Wet clothes on the wire. Water brings the power to you.',
+      plugs: 'Too many plugs in one box. It gets hot and burns.',
+      rod: 'The heater is on in the water. Never put a hand in!',
+      joint: 'A bare joint. It must be covered.',
+    },
+    secrets: {
+      light: 'Full light',
+      dim: 'They share',
+      bright: 'Side by side',
+      switched: 'On and off',
+      ring: 'Ding dong',
+      oneway: 'One-way street',
+      blocked: 'Wrong way in',
+      turn: 'It turns',
+      back: 'And back again',
+      pop: 'Saved by the fuse',
+      both: 'Both together',
+      either: 'One is enough',
+    },
   },
   ta: {
     voice: 'ta-IN',
@@ -253,12 +480,10 @@ export const WORDS: Record<Lang, Words> = {
     sorry: 'இந்த போனில் விளையாட்டு வரவில்லை. பிரவுசரை அப்டேட் செய்யுங்கள்.',
     finished: 'எல்லா லெவலும் முடிந்தது!',
     wire: 'வயர்',
-    home: 'வீடும் திருவிழாவும்',
-    work: 'வயல், கடை, ஆலை',
     calls: 'ரிப்பேர்',
     call: 'ரிப்பேர்',
     finding: 'தவறு எங்கே?',
-    opens: 'லெவல் 3 முடிந்ததும் திறக்கும்',
+    opens: 'லெவல் 6 முடிந்ததும் திறக்கும்',
     colours: { L: 'சிவப்பு', N: 'கருப்பு', E: 'பச்சை', R: 'சிவப்பு', Y: 'மஞ்சள்', B: 'நீலம்', X: 'சாம்பல்' },
     press: {
       rocker: 'சுவிட்சை அழுத்து!',
@@ -389,6 +614,201 @@ export const WORDS: Record<Lang, Words> = {
       back: ['தலைகீழ்!', 'மூன்று கரண்ட் வயரில் ஏதாவது இரண்டை மாற்று.'],
       bypass: ['ட்ரிப்!', 'பாதிதான் சேஃப்டி சுவிட்ச் வழியாகப் போகிறது. சிவப்பும் கருப்பும் போகணும்.'],
     },
+    experiment: 'சோதனை',
+    bench: 'என் மேசை',
+    explore: 'பொருள்களை எடு, வயர் போடு. என்ன ஆகிறது பார்!',
+    guess: 'யூகி',
+    ask: 'யாரோ வயர் போட்டிருக்கிறார்கள். என்ன ஆகும்?',
+    right: 'சரி!',
+    surprise: 'அட!',
+    inLife: 'நிஜத்தில்',
+    empty: 'எல்லாம் எடு',
+    takeOut: 'எடு',
+    found: 'புதுசு!',
+    hidden: 'இன்னும் கண்டுபிடிக்கவில்லை',
+    magnet: 'காந்தம்',
+    post: 'முனை',
+    ideas: {
+      loop: 'வட்டப் பாதை',
+      open: 'திற, மூடு',
+      shock: 'ஷாக்',
+      share: 'பங்கு',
+      much: 'அதிகம்',
+      hungry: 'பசி மெஷின்கள்',
+      fault: 'தவறைத் தேடு',
+      make: 'கரண்ட் செய்',
+      control: 'கட்டுப்பாடு',
+      motor: 'மோட்டார்',
+    },
+    labs: {
+      glow: {
+        name: 'முதல் வெளிச்சம்',
+        tips: [
+          '+ முனையிலிருந்து விளக்குக்கு ஒரு வயர். − முனையிலிருந்து இன்னொன்று.',
+          'எரிகிறது! இப்போது ஒரு வயரைத் தொட்டு எடு.',
+          'இருட்டு. வட்டம் திறந்துவிட்டது. மறுபடியும் மூடு.',
+        ],
+        learnt: 'கரண்ட் வட்டமாக ஓடும். ஒரு இடத்தில் அறுந்தால் எல்லாம் நின்றுவிடும்.',
+        home: 'சுவிட்ச் என்பது திறந்து மூடும் ஒரு இடைவெளிதான்.',
+      },
+      through: {
+        name: 'எது கரண்டை விடும்?',
+        tips: ['ஒவ்வொரு பொருளையும் இரண்டு கிளிப்புக்கு நடுவில் வை.'],
+        learnt: 'உலோகம் கரண்டை விடும். கண்ணாடி, பிளாஸ்டிக், காய்ந்த மரம், ரப்பர் விடாது.',
+        home: 'வயருக்குள் உலோகம். மேலே உள்ள பிளாஸ்டிக் உன்னைக் காக்கும்.',
+      },
+      bell: {
+        name: 'காலிங் பெல்',
+        tips: ['அழுத்தும்போது மட்டும் மணி அடிக்கணும். பட்டனை வட்டத்துக்குள் சேர்.', 'இப்போது பட்டனை அழுத்து!'],
+        learnt: 'அழுத்தும் வரைதான் பட்டன் வட்டத்தை மூடும்.',
+        home: 'எல்லா காலிங் பெல்லும் இப்படித்தான்.',
+      },
+      birds: {
+        name: 'வயரில் பறவைகள்',
+        tips: ['எந்தப் பறவைக்கு ஷாக் அடிக்கும்? தொட்டு விரட்டு. பிறகு பவர் போடு.'],
+        learnt: 'ஒரு வயர் மட்டும் தொட்டால் ஷாக் இல்லை. இரண்டு வயர், அல்லது வயரும் இரும்புக் கம்பமும்: உடல் வழியாக கரண்ட் ஓடும்.',
+        home: 'நீ தரையில் நிற்கிறாய். உனக்கு ஒரு வயரே ஷாக் அடிக்கப் போதும்.',
+      },
+      danger: {
+        name: 'ஐந்து ஆபத்து',
+        tips: ['இந்த அறையில் ஐந்து ஆபத்து இருக்கிறது. தேடித் தொடு.'],
+        learnt: 'தண்ணீர், மூடாத வயர், அதிக பிளக்: விபத்து இப்படித்தான் ஆரம்பிக்கும்.',
+        home: 'உன் வீட்டிலும் பார். இருந்தால் தொடாதே. எலக்ட்ரீஷியனைக் கூப்பிடு.',
+      },
+      two: {
+        name: 'இரண்டு விளக்கு',
+        tips: [
+          'இரண்டு விளக்கும் எரியணும்.',
+          'மங்கல்: கரண்டைப் பங்கு போடுகின்றன. ஒவ்வொன்றுக்கும் + மற்றும் − உடன் தனி வழி கொடு.',
+          'முழு வெளிச்சம்! இப்போது ஒரு விளக்கைத் தொட்டு எடு.',
+        ],
+        learnt: 'ஒன்றன் பின் ஒன்று: பங்கு. பக்கத்தில் பக்கத்தில்: ஒவ்வொன்றுக்கும் முழு பவர்.',
+        home: 'வீட்டில் எல்லாம் பக்கத்தில் பக்கத்தில். ஒன்று போனாலும் மற்றவை எரியும்.',
+      },
+      fuse: {
+        name: 'ஃபியூஸ்',
+        tips: [
+          'கண்ணாடி ஃபியூஸ் வழியாக விளக்கை எரிய வை.',
+          'இப்போது வேண்டுமென்றே தவறு செய்: விளக்கின் இரண்டு முனையையும் வயரால் சேர்.',
+          'ஃபியூஸ் உருகி வயர்களைக் காப்பாற்றியது! கூடுதல் வயரை எடு.',
+          'ஃபியூஸைத் தொட்டு புதுசு போடு.',
+        ],
+        learnt: 'கரண்ட் அதிகமானால் ஃபியூஸில் உள்ள மெல்லிய கம்பி முதலில் உருகும்.',
+        home: 'பிரேக்கர் விழுந்ததா? முதலில் காரணத்தைக் கண்டுபிடி. பிறகு போடு.',
+      },
+      hungry: {
+        name: 'யாருக்கு அதிக பசி?',
+        tips: ['ஆறையும் ஒவ்வொன்றாகப் போடு. மீட்டர் சக்கரத்தைப் பார்.', 'இப்போது அதிகம் சாப்பிடுவதை மட்டும் ஓட விடு.'],
+        learnt: 'சூடு செய்யும் பொருள்தான் அதிக கரண்ட் சாப்பிடும்.',
+        home: 'ஒரு யூனிட்டில் இந்தக் கெட்டில் அரை மணி நேரம். LED விளக்கு 111 மணி நேரம்!',
+      },
+      break: {
+        name: 'மறைந்த அறுப்பு',
+        tips: [
+          'ஒரு வயர் உள்ளே அறுந்திருக்கிறது. டெஸ்டரால் தங்க முனைகளைத் தொடு.',
+          'ஒரு முனையில் வெளிச்சம், அடுத்ததில் இருட்டா? நடுவில் உள்ள வயரைத் தொடு.',
+        ],
+        learnt: 'முதலில் நடுவில் சோதி. ஒவ்வொரு தடவையும் பாதி வேலை குறையும்.',
+        home: 'எலக்ட்ரீஷியன் இப்படித்தான் தேடுவார்: பாதி, பாதி, மறுபடியும் பாதி.',
+      },
+      dynamo: {
+        name: 'உன் சொந்த கரண்ட்',
+        tips: ['சக்கரத்தைச் சுற்றிச் சுற்றித் திருப்பு. விளக்கு பளிச்சென்று எரியணும்.', 'இப்போது மூன்று விளக்கு. எவ்வளவு கனம் பார்!'],
+        learnt: 'சுற்றினால் கரண்ட் வரும். அதிக விளக்கு, அதிக உழைப்பு.',
+        home: 'அணையில் தண்ணீர் சக்கரத்தைச் சுற்றும். காற்றாலையில் காற்று சுற்றும்.',
+      },
+      magnet: {
+        name: 'சுவிட்ச் காந்தம்',
+        tips: ['காந்தத்தைப் போடு. எல்லா இரும்பையும் பெட்டிக்குள் கொண்டு போ.'],
+        learnt: 'சுருளில் கரண்ட் ஓடினால் காந்தம். இரும்பை இழுக்கும்; செம்பையும் பிளாஸ்டிக்கையும் இழுக்காது.',
+        home: 'காலிங் பெல், மோட்டார், பிரேக்கர்: எல்லாவற்றிலும் ஒன்று இருக்கிறது.',
+      },
+      hands: {
+        name: 'இரண்டு கை',
+        tips: ['இரண்டு பட்டனையும் அழுத்தினால் மட்டும் மோட்டார் ஓடணும். வயர் போடு!', 'இரண்டு பட்டனையும் அழுத்து.'],
+        learnt: 'ஒன்றன் பின் ஒன்று என்றால்: எல்லாம் மூடியிருக்கணும்.',
+        home: 'வெட்டும் மெஷின் இரண்டு கையும் பட்டனில் இருந்தால்தான் ஓடும். கை கத்திக்குக் கீழே போகாது.',
+      },
+      winch: {
+        name: 'வாளி',
+        tips: ['மோட்டாருக்கு கரண்ட் கொடு. வாளியை மேலே இழு.', 'இப்போது கீழே வரணும். இரண்டு வயரையும் மாற்று.'],
+        learnt: 'பிளஸையும் மைனஸையும் மாற்றினால் மோட்டார் எதிர்ப் பக்கம் சுற்றும்.',
+        home: 'கார் கண்ணாடி இப்படித்தான் மேலே கீழே போகும்.',
+      },
+    },
+    notes: {
+      short: '+ முனையிலிருந்து நேராக − முனைக்கு: ஷார்ட் சர்க்யூட்! வயர் சூடாகிவிட்டது.',
+      bypass: 'அந்த வயர் ஃபியூஸைச் சுற்றிப் போய்விட்டது. விளக்கின் ஒரு முனையிலிருந்து அடுத்த முனைக்குப் போடு.',
+      always: 'எப்போதும் அடிக்கிறது. பட்டன் வட்டத்துக்குள் இருக்கணும்.',
+      single: 'ஒரு பட்டனே போதும் என்றாகிவிட்டது. ஒன்றன் பின் ஒன்றாகப் போடு.',
+      wrongway: 'தலைகீழாகச் சுற்றுகிறது. இரண்டு வயரையும் மாற்று.',
+      full: 'நான்கு இடமும் நிறைந்துவிட்டது.',
+      safe: 'இதற்கு ஆபத்து இல்லை. ஒரே வயரைத்தான் தொடுகிறது.',
+      wires: 'ஐயோ! இரண்டு வயரைத் தொட்டது.',
+      pole: 'ஐயோ! வயரையும் இரும்புக் கம்பத்தையும் தொட்டது.',
+      notiron: 'இது இரும்பு இல்லை. காந்தம் இழுக்காது.',
+    },
+    ends: {
+      win: 'வேலை செய்யும்',
+      dark: 'ஒன்றும் ஆகாது',
+      boom: 'டமால்! ஷார்ட்',
+      trip: 'மெயின் விழும்',
+      zap: 'இரும்பில் ஷாக் அடிக்கும்',
+      burn: 'வயர் எரியும்',
+      swap: 'ஓடும், ஆனால் ஷாக்',
+      pop: 'விளக்கு எரிந்து போகும்',
+      weak: 'ரொம்ப மெதுவாக',
+      over: 'பிரேக்கர் விழும்',
+      back: 'தலைகீழாகச் சுற்றும்',
+    },
+    kinds: {
+      bulb: 'விளக்கு',
+      button: 'பட்டன்',
+      switch: 'சுவிட்ச்',
+      bell: 'மணி',
+      motor: 'மோட்டார்',
+      fuse: 'ஃபியூஸ்',
+      led: 'LED',
+    },
+    things: {
+      spoon: 'ஸ்பூன்',
+      comb: 'சீப்பு',
+      bangle: 'உலோக வளையல்',
+      stick: 'ஐஸ் குச்சி',
+      key: 'சாவி',
+      glass: 'கண்ணாடி வளையல்',
+      pin: 'ஊக்கு',
+      eraser: 'ரப்பர்',
+    },
+    machines: {
+      led: 'LED விளக்கு',
+      fan: 'ஃபேன்',
+      tv: 'டிவி',
+      mixer: 'மிக்சி',
+      iron: 'அயர்ன் பாக்ஸ்',
+      kettle: 'கெட்டில்',
+    },
+    dangers: {
+      socket: 'பிளக் இல்லாமல் வெறும் வயர். எப்போதும் பிளக் போடு.',
+      shirt: 'வயரில் ஈரத் துணி. தண்ணீர் கரண்டை உன்னிடம் கொண்டு வரும்.',
+      plugs: 'ஒரே பெட்டியில் அதிக பிளக். சூடாகி எரியும்.',
+      rod: 'தண்ணீரில் ஹீட்டர் ஓடுகிறது. கையை வைக்கவே வைக்காதே!',
+      joint: 'மூடாத இணைப்பு. அதை மூடணும்.',
+    },
+    secrets: {
+      light: 'முழு வெளிச்சம்',
+      dim: 'பங்கு',
+      bright: 'பக்கத்தில் பக்கத்தில்',
+      switched: 'போடு, அணை',
+      ring: 'டிங் டாங்',
+      oneway: 'ஒரு வழிப் பாதை',
+      blocked: 'தவறான பக்கம்',
+      turn: 'சுற்றுகிறது',
+      back: 'திரும்பவும்',
+      pop: 'ஃபியூஸ் காத்தது',
+      both: 'இரண்டும் வேணும்',
+      either: 'ஒன்று போதும்',
+    },
   },
   hi: {
     voice: 'hi-IN',
@@ -421,12 +841,10 @@ export const WORDS: Record<Lang, Words> = {
     sorry: 'इस फ़ोन पर खेल नहीं चल रहा। ब्राउज़र अपडेट करें।',
     finished: 'सारे लेवल पूरे हो गए!',
     wire: 'तार',
-    home: 'घर और त्योहार',
-    work: 'खेत, दुकान, कारखाना',
     calls: 'मरम्मत',
     call: 'मरम्मत',
     finding: 'गलती कहाँ है?',
-    opens: 'लेवल 3 के बाद खुलेगा',
+    opens: 'लेवल 6 के बाद खुलेगा',
     colours: { L: 'लाल', N: 'काला', E: 'हरा', R: 'लाल', Y: 'पीला', B: 'नीला', X: 'स्लेटी' },
     press: {
       rocker: 'स्विच दबाओ!',
@@ -556,6 +974,194 @@ export const WORDS: Record<Lang, Words> = {
       nostop: ['रुकता नहीं!', 'बिजली इस बटन से होकर नहीं जाती।'],
       back: ['उल्टा!', 'तीन में से कोई दो तार आपस में बदलो।'],
       bypass: ['ट्रिप!', 'सेफ़्टी स्विच से आधी बिजली जाती है। लाल और काला, दोनों जाएँ।'],
+    },
+    experiment: 'प्रयोग',
+    bench: 'मेरी मेज़',
+    explore: 'पुर्ज़े चुनो, तार जोड़ो. देखो क्या होता है!',
+    guess: 'अंदाज़ा',
+    ask: 'किसी ने तार जोड़े हैं. अब क्या होगा?',
+    right: 'सही!',
+    surprise: 'अरे वाह!',
+    inLife: 'असली ज़िंदगी में',
+    empty: 'सब हटाओ',
+    takeOut: 'निकालो',
+    found: 'नया!',
+    hidden: 'अभी नहीं मिला',
+    magnet: 'चुंबक',
+    post: 'पेंच',
+    ideas: {
+      loop: 'पूरा चक्कर',
+      open: 'खुला और बंद',
+      shock: 'झटका',
+      share: 'बँटवारा',
+      much: 'बहुत ज़्यादा',
+      hungry: 'भूखी मशीनें',
+      fault: 'गड़बड़ ढूँढो',
+      make: 'बिजली बनाओ',
+      control: 'काबू',
+      motor: 'मोटर',
+    },
+    labs: {
+      glow: {
+        name: 'पहली रोशनी',
+        tips: ['+ से बल्ब तक एक तार खींचो. और − से बल्ब तक दूसरा.', 'जल गया! अब एक तार को छूकर हटाओ.', 'अंधेरा: चक्कर टूट गया. फिर से जोड़ो.'],
+        learnt: 'बिजली चक्कर में चलती है. एक जगह टूटा, तो सब बंद.',
+        home: 'स्विच बस एक खाली जगह है जिसे तुम खोलते और बंद करते हो.',
+      },
+      through: {
+        name: 'किसमें से बिजली जाती है?',
+        tips: ['हर चीज़ को दोनों क्लिप के बीच रखो.'],
+        learnt: 'धातु में से बिजली जाती है. काँच, प्लास्टिक, सूखी लकड़ी और रबर में से नहीं.',
+        home: 'तार के अंदर धातु है. ऊपर का प्लास्टिक तुम्हें बचाता है.',
+      },
+      bell: {
+        name: 'दरवाज़े की घंटी',
+        tips: ['घंटी सिर्फ़ दबाने पर बजे. बटन को चक्कर के अंदर लगाओ.', 'अब बटन दबाओ!'],
+        learnt: 'बटन चक्कर को तभी तक जोड़ता है जब तक तुम दबाते हो.',
+        home: 'हर दरवाज़े की घंटी ऐसे ही चलती है.',
+      },
+      birds: {
+        name: 'तार पर पंछी',
+        tips: ['किन पंछियों को झटका लगेगा? छूकर उड़ाओ. फिर पावर चालू करो.'],
+        learnt: 'एक तार छूने से झटका नहीं. दो तार, या तार और लोहे का खंभा: बिजली शरीर से होकर जाती है.',
+        home: 'तुम ज़मीन पर खड़े हो. तुम्हें झटका देने के लिए एक तार ही काफ़ी है.',
+      },
+      danger: {
+        name: 'पाँच खतरे',
+        tips: ['इस कमरे में पाँच खतरे हैं. ढूँढकर छुओ.'],
+        learnt: 'पानी, नंगे तार, बहुत सारे प्लग: हादसे ऐसे ही शुरू होते हैं.',
+        home: 'अपने घर में भी देखो. कुछ मिला? छूना मत. इलेक्ट्रीशियन को बुलाओ.',
+      },
+      two: {
+        name: 'दो बल्ब',
+        tips: [
+          'दोनों बल्ब जलाओ.',
+          'मद्धम: दोनों बिजली बाँट रहे हैं. हर बल्ब को + और − तक अपना रास्ता दो.',
+          'पूरी रोशनी! अब एक बल्ब को छूकर निकालो.',
+        ],
+        learnt: 'एक के बाद एक: बँटवारा. साथ-साथ: हर एक को पूरी बिजली.',
+        home: 'घर में सब साथ-साथ जुड़ा है. एक बल्ब गया, तो बाकी जलते रहते हैं.',
+      },
+      fuse: {
+        name: 'फ़्यूज़',
+        tips: [
+          'काँच के फ़्यूज़ से होकर बल्ब जलाओ.',
+          'अब जानबूझकर गलती करो: बल्ब के दोनों पेंच तार से जोड़ दो.',
+          'फ़्यूज़ पिघला और तार बच गए! फ़ालतू तार हटाओ.',
+          'फ़्यूज़ को छूकर नया लगाओ.',
+        ],
+        learnt: 'करंट बहुत ज़्यादा हो, तो फ़्यूज़ की पतली तार पहले पिघलती है.',
+        home: 'ब्रेकर गिरा? पहले वजह ढूँढो. फिर उठाओ.',
+      },
+      hungry: {
+        name: 'सबसे भूखा कौन?',
+        tips: ['छहों को एक-एक करके चलाओ. मीटर का पहिया देखो.', 'अब सिर्फ़ सबसे भूखी मशीन चलती रहे.'],
+        learnt: 'जो गर्मी बनाता है, वही सबसे ज़्यादा बिजली खाता है.',
+        home: 'एक यूनिट में यह केतली आधा घंटा चलती है. LED बल्ब 111 घंटे!',
+      },
+      break: {
+        name: 'छुपी हुई टूट',
+        tips: ['एक तार अंदर से टूटा है. टेस्टर से सुनहरे पेंच छुओ.', 'एक पेंच पर रोशनी, अगले पर अंधेरा? बीच वाला तार छुओ.'],
+        learnt: 'पहले बीच में जाँचो. हर बार आधा काम कम हो जाता है.',
+        home: 'इलेक्ट्रीशियन ऐसे ही ढूँढते हैं: आधा, फिर आधा, फिर आधा.',
+      },
+      dynamo: {
+        name: 'अपनी बिजली',
+        tips: ['पहिये को गोल-गोल घुमाओ. बल्ब को तेज़ जलाओ.', 'अब तीन बल्ब. देखो कितना भारी हो गया!'],
+        learnt: 'घुमाने से बिजली बनती है. ज़्यादा बल्ब, ज़्यादा मेहनत.',
+        home: 'बाँध में गिरता पानी पहिया घुमाता है. पवनचक्की में हवा.',
+      },
+      magnet: {
+        name: 'स्विच वाला चुंबक',
+        tips: ['चुंबक चालू करो. सारा लोहा डिब्बे में डालो.'],
+        learnt: 'कुंडली में करंट हो तो चुंबक बनता है. वह लोहा खींचता है, ताँबा या प्लास्टिक नहीं.',
+        home: 'घंटी, मोटर, ब्रेकर: सबमें एक ऐसा चुंबक है.',
+      },
+      hands: {
+        name: 'दोनों हाथ',
+        tips: ['मोटर तभी चले जब दोनों बटन दबे हों. तार जोड़ो!', 'दोनों बटन दबाओ.'],
+        learnt: 'एक के बाद एक का मतलब: सब बंद हों, तभी चलेगा.',
+        home: 'काटने की मशीन तभी चलती है जब दोनों हाथ बटन पर हों. इसलिए हाथ ब्लेड के नीचे नहीं आता.',
+      },
+      winch: {
+        name: 'बाल्टी',
+        tips: ['मोटर को बिजली दो. बाल्टी ऊपर खींचो.', 'अब उसे नीचे लाओ. दोनों तार बदल दो.'],
+        learnt: 'प्लस और माइनस बदलो, तो मोटर उल्टी घूमती है.',
+        home: 'कार की खिड़की ऐसे ही ऊपर-नीचे होती है.',
+      },
+    },
+    notes: {
+      short: '+ से सीधे − तक: शॉर्ट सर्किट! तार बहुत गरम हो गया.',
+      bypass: 'वह तार फ़्यूज़ को छोड़कर गया. उसे बल्ब के एक पेंच से दूसरे तक लगाओ.',
+      always: 'हर समय बज रही है. बटन चक्कर के अंदर होना चाहिए.',
+      single: 'अब एक ही बटन काफ़ी है. दोनों को एक के बाद एक लगाओ.',
+      wrongway: 'उल्टी घूम रही है. दोनों तार बदलो.',
+      full: 'चारों जगह भर गई हैं.',
+      safe: 'इसे खतरा नहीं था. यह सिर्फ़ एक तार छूता है.',
+      wires: 'ओह! इसने दो तार छू लिए.',
+      pole: 'ओह! इसने तार और लोहे का खंभा छू लिया.',
+      notiron: 'यह लोहा नहीं है. चुंबक इसे नहीं खींचता.',
+    },
+    ends: {
+      win: 'चल जाएगा',
+      dark: 'कुछ नहीं होगा',
+      boom: 'धमाका! शॉर्ट',
+      trip: 'मेन स्विच गिरेगा',
+      zap: 'लोहे से झटका लगेगा',
+      burn: 'तार जल जाएगा',
+      swap: 'चलेगा, पर झटका देगा',
+      pop: 'बल्ब फ़्यूज़ हो जाएँगे',
+      weak: 'बहुत कमज़ोर',
+      over: 'ब्रेकर गिरेगा',
+      back: 'उल्टा घूमेगा',
+    },
+    kinds: {
+      bulb: 'बल्ब',
+      button: 'बटन',
+      switch: 'स्विच',
+      bell: 'घंटी',
+      motor: 'मोटर',
+      fuse: 'फ़्यूज़',
+      led: 'LED',
+    },
+    things: {
+      spoon: 'चम्मच',
+      comb: 'कंघी',
+      bangle: 'धातु का कंगन',
+      stick: 'आइसक्रीम की डंडी',
+      key: 'चाबी',
+      glass: 'काँच की चूड़ी',
+      pin: 'सेफ़्टी पिन',
+      eraser: 'रबर',
+    },
+    machines: {
+      led: 'LED बल्ब',
+      fan: 'पंखा',
+      tv: 'टीवी',
+      mixer: 'मिक्सर',
+      iron: 'इस्त्री',
+      kettle: 'केतली',
+    },
+    dangers: {
+      socket: 'सॉकेट में नंगे तार. हमेशा प्लग लगाओ.',
+      shirt: 'तार पर गीले कपड़े. पानी बिजली को तुम तक लाता है.',
+      plugs: 'एक बोर्ड में बहुत सारे प्लग. गरम होकर जल जाता है.',
+      rod: 'पानी में हीटर चालू है. हाथ कभी मत डालो!',
+      joint: 'नंगा जोड़. इसे ढकना ज़रूरी है.',
+    },
+    secrets: {
+      light: 'पूरी रोशनी',
+      dim: 'बँटवारा',
+      bright: 'साथ-साथ',
+      switched: 'चालू-बंद',
+      ring: 'टिंग टॉन्ग',
+      oneway: 'एक तरफ़ा रास्ता',
+      blocked: 'उल्टा लगा',
+      turn: 'घूम गई',
+      back: 'और उल्टी',
+      pop: 'फ़्यूज़ ने बचाया',
+      both: 'दोनों चाहिए',
+      either: 'एक ही काफ़ी',
     },
   },
 };

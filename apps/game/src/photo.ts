@@ -1,9 +1,25 @@
 import * as T from 'three';
+import type { Room, Slot } from './labs';
+import { Card } from './layer';
 import type { Place } from './levels';
 import info from './photos/info.json';
 
 /** The photographs: every place without power and with power, made by render/all.py. */
-export type Shot = Place | 'home';
+export type Shot = Place | 'home' | Room;
+const ROOMS: Shot[] = ['lab', 'through', 'broken', 'birds', 'meter', 'crank', 'yard', 'danger'];
+/** The practice board and the scrap yard look the same with and without power. */
+const ONCE: Shot[] = ['lab', 'yard'];
+type P2 = number[];
+/** Where things are in the pictures of the experiments, written by render/pack.py. */
+export const SPOTS = info as unknown as {
+  things: Record<string, { half?: [number, number]; hub?: [number, number]; metres?: [number, number] }>;
+  patches: { cols: number; rows: number; names: string[]; boxes: Record<Slot, [number, number, number, number]> };
+  birds: { wires: P2[][]; pole: P2[]; metre: number };
+  meter: { machines: Record<string, P2>; dial: P2; spout: P2 };
+  crank: { lamps: P2[]; hub: P2; way: number };
+  yard: { floor: P2; bin: P2[] };
+  danger: Record<string, [number, number, number, number]>;
+};
 const FILES = import.meta.glob<string>('./photos/*.webp', { eager: true, query: '?inline', import: 'default' });
 /** Half the width of the tall and the wide picture, when half the height is 1. */
 export const TALL = 1000 / 1728;
@@ -25,18 +41,23 @@ export interface View {
   asp: number;
 }
 
-const FRAGMENT = `varying vec2 p;uniform sampler2D offC,onC,offW,onW,rowOff,rowOn,moveA,moveB;uniform float lit,night,home,grain,flash,partA,partB,sides;uniform vec4 row,box,gridA,gridB;uniform vec2 flashAt;uniform vec3 cone[12];uniform float beat;uniform vec2 bulb[10];uniform float glow[10];
+const FRAGMENT = `varying vec2 p;uniform sampler2D offC,onC,offW,onW,rowOff,rowOn,moveA,moveB;uniform float lit,night,home,grain,flash,partA,partB,sides;uniform vec4 row,box,gridA,gridB;uniform vec2 flashAt;uniform vec3 cone[12];uniform float beat;uniform vec2 bulb[10];uniform float glow[10];uniform sampler2D parts;uniform vec4 place[5],show[5],spot[6],shine[5];uniform vec2 grid;uniform float bench,ink[6];
 const float TW=${TALL.toFixed(5)},WW=${WIDE.toFixed(5)};
 vec3 pic(sampler2D tall,sampler2D wide,vec2 q){float s=sides*smoothstep(.925,.985,abs(q.x)/TW);vec3 a=texture2D(tall,.5+.5*q/vec2(TW,1.)).rgb;return s>0.?mix(a,texture2D(wide,.5+.5*q/vec2(WW,1.)).rgb,s):a;}
 float inside(vec2 t,vec4 b,out vec2 l){l=(t-b.xy)/(b.zw-b.xy);vec2 m=smoothstep(vec2(0.),vec2(.03),l)*smoothstep(vec2(0.),vec2(.03),1.-l);return m.x*m.y;}
 vec3 cell(sampler2D s,vec4 g,vec2 l){l=clamp(l,.004,.996);vec2 c=vec2(mod(g.z,g.x),floor(g.z/g.x));vec2 u=(c+l)/g.xy;return texture2D(s,vec2(u.x,1.-u.y)).rgb;}
+float soft(vec2 t,vec4 b,float f,out vec2 l){l=(t-b.xy)/(b.zw-b.xy);vec2 m=smoothstep(vec2(0.),vec2(f),l)*smoothstep(vec2(0.),vec2(f),1.-l);return m.x*m.y;}
 float hash(vec2 v){return fract(sin(dot(v,vec2(12.9898,78.233)))*43758.5453);}
 void main(){vec2 q=p;if(beat>0.&&(p.y>.3||abs(p.x)>.46))for(int i=0;i<12;i++){vec2 d=p-cone[i].xy;float r=length(d)/cone[i].z;if(r<1.)q=cone[i].xy+d*(1.-.075*beat*(1.-r*r));}
 vec3 off=pic(offC,offW,q),on=pic(onC,onW,q);vec2 t=vec2(.5+.5*q.x/TW,.5-.5*q.y),l;
 if(night>.5){float w=inside(t,row,l);l.y=1.-l.y;off=mix(off,texture2D(rowOff,l).rgb,w);on=mix(on,texture2D(rowOn,l).rgb,w);}
 if(partA+partB>0.){float w=inside(t,box,l);if(w>0.){vec3 a=cell(moveA,gridA,l);if(partB>0.)a=mix(a,cell(moveB,gridB,l),partB);on=mix(on,a,w);}}
 float k=lit;if(home>.5){float s=0.,g=0.;for(int i=0;i<10;i++){vec2 d=p-bulb[i];float w=1./pow(dot(d,d)+.0006,1.35);s+=w;g+=w*glow[i];}k=g/s;}
-vec3 c=off+(on-off)*k;c+=flash*vec3(1.,.84,.6)*(.1+1.6*exp(-4.5*distance(p,flashAt)));
+vec3 c=off+(on-off)*k;
+if(bench>.5){for(int i=0;i<6;i++)if(ink[i]>0.)c=mix(c,on,soft(t,spot[i],.09,l)*ink[i]);
+for(int i=0;i<5;i++)if(show[i].w>0.){float w=soft(t,place[i],.045,l);if(w>0.){vec3 a=cell(parts,vec4(grid,show[i].x,0.),l);if(show[i].z>0.)a=mix(a,cell(parts,vec4(grid,show[i].y,0.),l),show[i].z);c=mix(c,a,w);}}
+for(int i=0;i<5;i++)if(shine[i].z>0.){vec2 d=p-shine[i].xy;c*=1.+shine[i].z*vec3(1.,.74,.42)*exp(-dot(d,d)*shine[i].w)*(1.-smoothstep(.35,.9,c.r));}}
+c+=flash*vec3(1.,.84,.6)*(.1+1.6*exp(-4.5*distance(p,flashAt)));
 c*=1.-.16*smoothstep(.55,1.5,length(vec2(p.x*.7,p.y)));c=max(c+(hash(gl_FragCoord.xy+grain)-.5)*.014*(.3+sqrt(max(c.g,0.))),0.);gl_FragColor=vec4(c,1.);
 #include <colorspace_fragment>
 }`;
@@ -86,6 +107,17 @@ export class Photo {
       gridB: v4([1, 1, 0, 0]),
       view: { value: new T.Vector4(1, 0, 1, 0) },
       bulb: { value: info.bulbs.map(([x, y]) => new T.Vector2(x, y)) },
+      parts: tex(),
+      grid: { value: new T.Vector2(1, 1) },
+      bench: { value: 0 },
+      place: { value: Array.from({ length: 5 }, () => new T.Vector4(0, 0, 1, 1)) },
+      /** Two pictures, how much of the second one, and whether it is there. */
+      show: { value: Array.from({ length: 5 }, () => new T.Vector4()) },
+      /** Regions where the picture with power is shown. */
+      spot: { value: Array.from({ length: 6 }, () => new T.Vector4(0, 0, 1, 1)) },
+      ink: { value: new Array(6).fill(0) },
+      /** Light of a small lamp on everything round it: place, strength, how narrow. */
+      shine: { value: Array.from({ length: 5 }, () => new T.Vector4()) },
       glow: { value: new Array(10).fill(0) },
       cone: { value: info.cones.map(([x, y, r]) => new T.Vector3(x, y, r)) },
     };
@@ -113,7 +145,7 @@ export class Photo {
         .loadAsync(src)
         .then((x) => {
           x.colorSpace = T.SRGBColorSpace;
-          const atlas = !/center|wide|row|wheel$/.test(name);
+          const atlas = !/center|wide|row|wheel$|^it-/.test(name);
           x.generateMipmaps = !atlas;
           x.minFilter = atlas ? T.LinearFilter : T.LinearMipmapLinearFilter;
           x.anisotropy = 1;
@@ -130,12 +162,14 @@ export class Photo {
     return {
       all: [
         'off-center',
-        'on-center',
-        ...(wide ? ['off-wide', 'on-wide'] : []),
+        ...(ONCE.includes(shot) ? [] : ['on-center']),
+        ...(wide ? ['off-wide', ...(ONCE.includes(shot) ? [] : ['on-wide'])] : []),
         ...(night ? ['off-row', 'on-row'] : []),
         ...parts,
         ...(shot === 'wheel' ? ['off-wheel', 'on-wheel', 'off-cars', 'on-cars', 'off-front', 'on-front'] : []),
-      ].map((n) => `${shot}-${n}`),
+      ]
+        .map((n) => `${shot}-${n}`)
+        .concat(shot === 'lab' ? ['patches'] : []),
       parts,
     };
   }
@@ -147,15 +181,29 @@ export class Photo {
     const { all, parts } = this.names(shot, night, wide);
     await this.ready(shot, night, wide);
     const [ea, eb] =
-      shot === 'home' ? [null, null] : await Promise.all(['off', 'on'].map((s) => this.surround(`${shot}-${s}-env`)));
+      shot === 'home'
+        ? [null, null]
+        : await Promise.all(['off', 'on'].map((s) => this.surround(ROOMS.includes(shot) ? 'lab-off-env' : `${shot}-${s}-env`)));
     const at = async (n: string) => await this.get(`${shot}-${n}`),
-      u = this.u;
-    [u.offC.value, u.onC.value] = [await at('off-center'), await at('on-center')];
-    if (wide) [u.offW.value, u.onW.value] = [await at('off-wide'), await at('on-wide')];
+      u = this.u,
+      other = ONCE.includes(shot) ? 'off' : 'on';
+    [u.offC.value, u.onC.value] = [await at('off-center'), await at(`${other}-center`)];
+    if (wide) [u.offW.value, u.onW.value] = [await at('off-wide'), await at(`${other}-wide`)];
+    u.bench.value = +ROOMS.includes(shot);
+    u.ink.value.fill(0);
+    for (const v of [...u.show.value, ...u.shine.value]) (v as T.Vector4).set(0, 0, 0, 0);
+    if (shot === 'lab') {
+      u.parts.value = await this.get('patches');
+      const { cols, rows } = SPOTS.patches;
+      u.grid.value.set(cols, rows);
+    }
+    // three lamps of the dynamo, or the ten of the first screen: each one lights what is near it
+    const lamps = shot === 'crank' ? SPOTS.crank.lamps : info.bulbs;
+    (u.bulb.value as T.Vector2[]).forEach((v, i) => (lamps[i] ? v.set(lamps[i][0], lamps[i][1]) : v.set(1e3, 1e3)));
     u.sides.value = +wide;
     if (night) [u.rowOff.value, u.rowOn.value] = [await at('off-row'), await at('on-row')];
     u.night.value = +!!night;
-    u.home.value = +(shot === 'home');
+    u.home.value = +(shot === 'home' || shot === 'crank');
     this.parts = parts;
     this.films = await Promise.all(parts.map(at));
     this.weak = this.back = false;
@@ -253,6 +301,34 @@ export class Photo {
   }
   bulbs(k: number[]) {
     this.u.glow.value = k;
+  }
+  /** Stand a part on the practice board. `mix`: how much of the second picture is seen. */
+  part(i: number, slot: Slot, a: string, b = a, mix = 0, shift = 0) {
+    const { names, boxes } = SPOTS.patches,
+      n = (s: string) => Math.max(0, names.indexOf(`${s}@${slot}`));
+    const [x0, y0, x1, y1] = boxes[slot];
+    (this.u.place.value[i] as T.Vector4).set(x0 + shift, y0, x1 + shift, y1);
+    (this.u.show.value[i] as T.Vector4).set(n(a), n(b), mix, a ? 1 : 0);
+  }
+  /** Show a piece of the picture with power: left, top, right, bottom, from 0 to 1. */
+  reveal(i: number, box: readonly number[], k: number) {
+    (this.u.spot.value[i] as T.Vector4).set(box[0], box[1], box[2], box[3]);
+    this.u.ink.value[i] = k;
+  }
+  shine(i: number, x: number, y: number, k: number, narrow = 5) {
+    (this.u.shine.value[i] as T.Vector4).set(x, y, k, narrow);
+  }
+  /** One loose thing, ready to be moved. */
+  async card(name: string, half?: [number, number], order?: number) {
+    const map = await this.get(`it-${name}`),
+      s = SPOTS.things[name];
+    return new Card(map, half ?? s?.half ?? [0.1, 0.1], this.u.view, order).hub(...(s?.hub ?? [0, 0]));
+  }
+  texture(name: string) {
+    return this.get(name);
+  }
+  get eye() {
+    return this.u.view;
   }
   blast(amount: number, x: number, y: number) {
     this.u.flash.value = amount;

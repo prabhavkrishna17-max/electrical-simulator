@@ -4,21 +4,70 @@
 
 The founder found the realistic practice too complicated and asked for a game that is "so so so so simple", with lettering like Fortnite's and everything else "real as hell, like a real life" ([D26, D27, D32](decisions.md)). It is a separate app in [`apps/game`](../apps/game/README.md).
 
-- **Story:** the power is cut in a village at night. Each level brings one place back. No place comes twice: there are twenty levels in twenty places.
-- **One action:** drag a wire to its terminal. Then press the one big yellow button, or the breaker's own lever.
-- **Nothing else to learn:** no coins, timers or tools, and one big button on every screen. A hand shows the first moves, and shows them again after a mistake.
-- **One new idea at a time:** every level teaches one real thing about electricity ([the list](#the-twenty-levels)).
+- **Story:** the power is cut in a village at night. Each job brings one place back. No place comes twice: there are twenty jobs in twenty places.
+- **Ten ideas, four steps each** ([D35](decisions.md)): the player first tries an idea out by hand, then needs it for a real job, twice. Between the jobs come experiments, rounds of guessing and repairs, so the same kind of play never comes twice in a row ([the path](#the-path)). The player only ever presses Play.
+- **On a job, one action:** drag a wire to its terminal. Then press the one big yellow button, or the breaker's own lever.
+- **Nothing else to learn:** no coins, timers or tools, and one big button on every screen. A hand shows the first moves, and shows them again after a mistake or a long pause.
+- **One new idea at a time:** every job teaches one real thing about electricity ([the list](#the-twenty-jobs)).
 - **Then try it:** some boards have a part to press once the power is on: a switch, the TEST button, the red stop button, the changeover handle. A yellow frame shows where. The job is done only if it does what it should.
 - **Mistakes are part of the fun:** boom, zap, trip, too hot, pop, too weak, backwards, it runs on, nothing: fifteen in all. The circuit solver decides which. Then the power goes off and only the wrong wires come out.
-- **Reward:** the machine runs, with its own sound. On the first screen, one more bulb burns in front of the house. The name of the idea and one short sentence say what the job showed, such as "Series. One after the other, the lamps share the 230 volts." Under it stands the sum everybody in the trade needs, with the numbers of this machine: 230 V × 8.7 A = 2000 W.
-- **Repair calls:** from the third level on, people call. They are a separate button and never stand between two levels. The boards arrive already wired, with one line from the customer: "It gives a shock. Find the mistake." The player finds the wrong wire and moves it. The solver tries every possible wiring and names what each one does, so the complaint is always true. Calls come only from places the player has finished, each place once before one comes back, and the kinds of mistake change. They never end.
+- **Reward:** the machine runs, with its own sound. On the first screen, one more bulb burns in front of the house for every finished idea. The name of the idea and one short sentence say what the job showed, such as "Series. One after the other, the lamps share the 230 volts." Under it stands the sum everybody in the trade needs, with the numbers of this machine: 230 V × 8.7 A = 2000 W.
+- **Repair calls:** when three places are wired, people call. They are a separate button under the levels; two of them are also steps of the path. The boards arrive already wired, with one line from the customer: "It gives a shock. Find the mistake." The player finds the wrong wire and moves it. The solver tries every possible wiring and names what each one does, so the complaint is always true. Calls come only from places the player has finished, each place once before one comes back, and the kinds of mistake change. They never end. After the path, the Play button gives a repair and three guesses in turn, without end.
 - **See the current:** when the power is on, light runs along the wires that really carry current, and only those. In a fault it runs where the fault current goes.
-- **Always know where you are:** every level has a number. It stands on the Play button, above each job and on the Next button. The Levels button on the first screen shows all twenty, in two parts: Home and festival, and Farm, shop and factory. Each one shows its picture, its place, what it teaches and its stars. The level to play now has a yellow frame. Later ones are already visible, but locked.
+- **Always know where you are:** every step has a number from 1 to 40. It stands on the Play button, above each step and on the Next button. The Levels button on the first screen shows all of them, idea by idea. Each one shows its picture, its name, what it is about and its stars. The level to play now has a yellow frame. Later ones are already visible, but locked.
 - **For those who want more:** three stars for a clean job, one less for each mistake. A finished level can be played again for better stars. Settings has sound, voice, language and starting from the beginning.
 - **Look:** every place is a picture that looks like a photograph, first in the dusk of the power cut and then lit up. The wires, lever, switch, sparks and smoke move in front of it. Wires lie on top of each other where they cross and never pass through each other. Nobody is seen: the hands are the player's. Wires carry a white sleeve with L, N or E, so colour is never the only sign. A wire that is left over gets an insulating cap before the power comes on.
 - **Lettering:** big, slanted, heavy. This is the only playful part. Many people set their phone to large text, so words are measured and must fit in all three languages with text 30% larger than normal.
 
-### The twenty levels
+### The path
+
+| Idea | Try it | Do it | Then | Do it again |
+|---|---|---|---|---|
+| The circle | First light | Big bulb | Guess | Fan |
+| Open and closed | What lets it through? | Cricket TV | Doorbell | Street light |
+| Shock | Birds on the wire | Washing machine | Five dangers | Water pump |
+| Sharing | Two lamps | Festival stars | Guess | Temple lights |
+| Too much | The fuse | Sound system | Repair | AC |
+| Hungry machines | Who eats the most? | Tea shop | Guess | Giant wheel |
+| Find the fault | The hidden break | Farm pump | Repair | Staircase |
+| Making power | Your own power | Lorry | Guess | Clinic |
+| Control | Magnet with a switch | Hot water | Two hands | Biscuit factory |
+| Motors | The bucket | Rice mill | Guess | Stadium |
+
+### The experiments
+
+Six of them stand on a **practice board**: four cells of 1.5 V, brass posts, and wires that the player draws with a finger from post to post. A tap takes a wire away. Everything reacts at once, because six volts from a battery cannot hurt anybody. The other seven have their own place and their own gesture.
+
+| Experiment | What the hand does | What it shows |
+|---|---|---|
+| First light | Draws two wires, taps one away, closes the circle again | A circuit is a circle |
+| What lets it through? | Puts eight things from a pocket between two clips | Metal conducts; glass, plastic, dry wood and rubber do not |
+| Doorbell | Wires a push button into the circle | Closed only while pressed |
+| Birds on the wire | Chases away the birds that will get a shock, then switches on | One wire is no way out for a bird. Two wires, or a wire and the iron pole, are |
+| Five dangers | Taps five dangers in a room; each one is put right | Bare wires, wet clothes, too many plugs, a heating rod, an open joint |
+| Two lamps | Makes both glow, then both bright, then takes one out | Series shares the voltage, parallel does not |
+| The fuse | Makes a short circuit on purpose and sees the fuse melt | What a fuse is for. The cause goes first, then the new fuse |
+| Who eats the most? | Switches six machines on and watches the disc in the meter | Whatever makes heat takes the most |
+| The hidden break | Touches posts with a tester, then tapes the broken piece | Half, half, and half again |
+| Your own power | Turns a wheel with a finger; with three lamps it becomes heavy | More lamps take more work |
+| Magnet with a switch | Carries the iron from a scrap heap into a box | A coil pulls iron, not copper or plastic |
+| Two hands | Wires two buttons so that both are needed | One after the other means "and" |
+| The bucket | Pulls a bucket up, then changes the wires to let it down | Plus and minus changed, the motor turns the other way |
+
+- **Nothing is scripted.** The practice board is solved again after every change. So a different wiring that works is accepted, and a wrong one shows what it really does: a wire straight from plus to minus gets hot, smokes and comes off.
+- **At the end** stand one sentence about the idea and one about where it is met in real life.
+- **Guessing:** somebody else did the wiring. What will happen? Three cards with a sign and a few words, then the power comes on and shows it. One of the three boards works; the other two fail in different ways. A wrong guess costs a star and nothing else.
+- **My bench** is the practice board without a task: seven parts, four places, and as many wires as the player likes. Twelve things can be discovered on it, such as "One-way street" (an LED) or "One is enough" (two switches side by side). Their names are in a list, as a hint. It opens after the first experiment.
+
+**Simplified on purpose:**
+
+- Lamps, bell and motor are plain resistances. The values of the practice board and the hand dynamo are game assumptions, marked as such in `packages/circuit/parameters.json`.
+- The birds are sorted by one rule, the voltage between the two places they touch. Real birds are also hit through the air on high voltage lines.
+- The disc in the meter turns in proportion to the watts, but much faster than a real one.
+- In the danger room the player only points; nobody touches anything that is live.
+
+### The twenty jobs
+
 
 | | Place | Teaches | The right wiring, and what the wrong ones do |
 |---|---|---|---|
@@ -42,6 +91,8 @@ The founder found the realistic practice too complicated and asked for a game th
 | 18 | Biscuit factory | Stop buttons | One after the other; each red button alone must stop the belt |
 | 19 | Rice mill | Three phase | The order of the three live wires decides which way the motor turns |
 | 20 | Stadium | 230 and 400 volts | Black on the middle point. Red there: some lamps get almost 400 V and burn out |
+
+The numbers here are those of the jobs in `src/levels.ts`; their place on the path is in the table above.
 
 Numbers such as 82% are results of the solver. Tests compare them with sums done by hand.
 

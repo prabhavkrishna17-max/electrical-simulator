@@ -343,6 +343,12 @@ svg {
   flex: 1;
   width: 0;
 }
+.shout svg {
+  display: inline-block;
+  color: var(--yellow);
+  vertical-align: -0.2em;
+  stroke-width: 1.4;
+}
 :lang(ta) .go span,
 :lang(hi) .go span {
   font-size: 36px;
@@ -511,6 +517,247 @@ svg {
   color: var(--yellow);
 }
 
+/* ---------- experiments ---------- */
+/* One dot for each step, beside the number of the level. */
+.dots {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: 9px;
+  vertical-align: 0.06em;
+}
+.dots i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.32);
+}
+.dots i.done {
+  background: #fff;
+}
+.dots i.on {
+  background: var(--yellow);
+}
+/* three buttons stand at the top of the own board, so its title comes under them */
+.own .job {
+  top: calc(66px + env(safe-area-inset-top));
+}
+.job p.note {
+  color: var(--yellow);
+}
+/* What the experiment counts: things tried, watts, volts. */
+.count {
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 14px;
+  font-size: 26px;
+  line-height: 1.1;
+  text-shadow:
+    0 1px 3px rgb(0 0 0 / 0.9),
+    0 0 14px rgb(0 0 0 / 0.8);
+}
+.count i {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+.count.big i {
+  font-size: 38px;
+  font-weight: 800;
+  color: var(--yellow);
+}
+.go.hold {
+  background: #e9e4d8;
+}
+.go.hold.on {
+  background: var(--yellow);
+  transform: skewX(-8deg) translateY(3px);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.5);
+}
+.tag {
+  position: absolute;
+  left: -40px;
+  top: -14px;
+  width: 80px;
+  height: 28px;
+  line-height: 32px;
+  text-align: center;
+  font-size: 19px;
+  border-radius: 5px;
+  background: rgb(14 13 12 / 0.82);
+}
+.tag.on {
+  background: var(--yellow);
+  color: var(--ink);
+}
+.tag.dot {
+  left: -10px;
+  top: -10px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  border: 3px solid rgb(14 13 12 / 0.8);
+  background: #55524c;
+}
+.tag.dot svg {
+  width: 14px;
+  height: 14px;
+}
+.tag.dot.on {
+  background: var(--yellow);
+}
+/* The own board: every part once, and a small cross on each part that stands on the board. */
+.strip {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  width: min(100%, 560px);
+}
+.strip button {
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 3px 6px rgb(0 0 0 / 0.55);
+}
+.strip button:active {
+  filter: brightness(1.25);
+}
+.strip small {
+  display: none;
+}
+.part {
+  display: block;
+  aspect-ratio: 1 / 0.98;
+}
+#points .out {
+  left: -22px;
+  top: -22px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  pointer-events: auto;
+}
+.out::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: rgb(14 13 12 / 0.8);
+}
+.out svg {
+  position: relative;
+  width: 14px;
+  height: 14px;
+}
+.chip.count {
+  gap: 5px;
+  align-items: center;
+  flex-wrap: nowrap;
+  padding: 0 13px 0 11px;
+  text-shadow: none;
+}
+.chip.count b {
+  min-width: 0;
+  padding: 0;
+}
+.chip.count svg {
+  color: var(--yellow);
+  width: 24px;
+  height: 24px;
+  stroke-width: 1;
+}
+.finds {
+  font-size: 19px;
+  grid-template-columns: repeat(auto-fit, minmax(8.4em, 1fr));
+}
+.finds .row {
+  font-size: 1em;
+  line-height: 1.12;
+  gap: 7px;
+  padding: 10px 8px 8px;
+}
+.finds .row > svg {
+  width: 20px;
+  height: 20px;
+}
+.row.got svg {
+  color: var(--yellow);
+}
+.row.not {
+  color: rgb(255 255 255 / 0.6);
+}
+.row > svg {
+  flex: none;
+  stroke-width: 1;
+}
+.row > svg + span {
+  flex: 1;
+}
+/* ---------- guessing: three cards ---------- */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: min(100%, 560px);
+}
+.cards button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  align-content: start;
+  gap: 3px;
+  min-height: 118px;
+  padding: 11px 5px 6px;
+  border-radius: 7px;
+  background: rgb(14 13 12 / 0.86);
+  box-shadow: 0 3px 5px rgb(0 0 0 / 0.35);
+}
+.cards button:active {
+  background: #000;
+}
+.cards svg {
+  width: 44px;
+  height: 44px;
+  stroke-width: 1.8;
+  color: var(--yellow);
+}
+.cards span {
+  font-size: 17px;
+  line-height: 1.12;
+  width: 100%;
+  text-align: center;
+  text-wrap: balance;
+}
+.cards .mine {
+  background: var(--yellow);
+  color: var(--ink);
+}
+.cards .mine svg {
+  color: inherit;
+}
+.cards .other {
+  opacity: 0.45;
+}
+.why strong svg {
+  display: inline-block;
+  width: 1.15em;
+  height: 1.15em;
+  margin-right: 0.3em;
+  vertical-align: -0.12em;
+  stroke-width: 1.8;
+}
+/* where one meets it every day */
+.home {
+  margin-top: 5px;
+  padding-top: 7px;
+  border-top: 1px solid rgb(255 255 255 / 0.25);
+  font-size: 0.9em;
+}
+.home b {
+  margin-right: 0.45em;
+  color: var(--yellow);
+}
+
 /* Levels and settings: a dark sheet over the house. */
 .sheet {
   pointer-events: auto !important;
@@ -573,6 +820,17 @@ svg {
   gap: 10px;
   font-size: 23px;
   line-height: 1.1;
+}
+.nights h3 svg {
+  align-self: center;
+  width: 24px;
+  height: 24px;
+  margin: -5px -3px 0 0;
+  stroke-width: 1.6;
+  color: rgb(255 255 255 / 0.3);
+}
+.nights .whole h3 svg {
+  color: var(--yellow);
 }
 .nights h3 em {
   font-style: normal;
@@ -670,6 +928,18 @@ svg {
 }
 .tile.locked .pic {
   filter: brightness(0.5);
+}
+/* guessing and repairs have a sign on their picture */
+.tile.thought .pic {
+  filter: brightness(0.55);
+}
+.thought:not(.locked) .lock {
+  color: var(--yellow);
+}
+.thought:not(.locked) .lock svg {
+  width: 52px;
+  height: 52px;
+  stroke-width: 1;
 }
 .tile .lock {
   position: absolute;
@@ -1051,6 +1321,29 @@ button.row:active {
   .job p {
     margin: 8px 0 0;
     font-size: 18px;
+  }
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .cards button {
+    grid-template-columns: 34px minmax(0, 1fr);
+    justify-items: start;
+    align-items: center;
+    min-height: 54px;
+    padding: 6px 10px;
+  }
+  .cards svg {
+    width: 32px;
+    height: 32px;
+  }
+  .cards span {
+    text-align: start;
+  }
+  .strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 142px;
+    justify-self: end;
   }
   #ui::before {
     height: 100%;

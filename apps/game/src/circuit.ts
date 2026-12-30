@@ -6,7 +6,7 @@ import type { Level, Miss, Part, Placed, Result, State } from './levels';
 export const ready = (l: Level, placed: Placed) => l.holes.every((h) => Object.values(placed).includes(h.id));
 
 /** Alternating voltages that are turned against each other: solved twice, once for each of the two directions they are drawn in. */
-function phasors(parts: Part[]) {
+export function phasors(parts: Part[]) {
   const along = (f: (turn: number) => number) =>
     solve(
       parts.map(({ turn = 0, emf, ...b }) => (emf === undefined ? b : { ...b, emf: emf * f(turn) })),

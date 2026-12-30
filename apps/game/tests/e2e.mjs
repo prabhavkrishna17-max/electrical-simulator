@@ -32,7 +32,9 @@ const url = `http://127.0.0.1:${server.address().port}/`;
 // Which place calls for a repair is the game's choice, so ask the game itself. The wiring below is written by hand.
 const src = await sources({ server: { middlewareMode: true, ws: false }, appType: 'custom', logLevel: 'error' });
 const { call } = await src.ssrLoadModule('/src/jobs.ts'),
-  { LEVELS } = await src.ssrLoadModule('/src/levels.ts');
+  { LEVELS } = await src.ssrLoadModule('/src/levels.ts'),
+  { ALL, placesBefore } = await src.ssrLoadModule('/src/path.ts'),
+  { guesses, GUESSABLE, SETS } = await src.ssrLoadModule('/src/guess.ts');
 await src.close();
 /** The right terminal for each wire, level by level. */
 const RIGHT = [
@@ -57,6 +59,12 @@ const RIGHT = [
   { red: 'm.U', yellow: 'm.V', blue: 'm.W' },
   { red: 'f.1', yellow: 'f.2', blue: 'f.3', black: 'star' },
 ];
+const EVERY = LEVELS.map((_, i) => i),
+  number = (id) => LEVELS.findIndex((l) => l.id === id),
+  places = (step) =>
+    placesBefore(step)
+      .map(number)
+      .sort((a, b) => a - b);
 /** How often the player has to press something after the power is on. */
 const PRESSES = { 3: 1, 7: 1, 9: 1, 12: 2, 15: 1, 16: 1, 17: 2 };
 /** One wrong wiring for each ending: level (from 0), wiring, presses until it shows. */
@@ -82,7 +90,8 @@ async function open(
   name,
   {
     lang = 'en',
-    done = 0,
+    /** So many steps of the path are finished, each without a star. */ done = 0,
+    /** What an older version of the game has left on the phone. */ old = null,
     view = { width: 390, height: 844 },
     // words and buttons keep their places with half the dots, and the picture is drawn four times faster
     scale = shots ? 1 : 0.5,
@@ -100,14 +109,13 @@ async function open(
     reducedMotion: motion ? 'no-preference' : 'reduce',
   });
   await ctx.addInitScript(
-    ([l, d]) => {
+    ([l, kept]) => {
       if (!localStorage.getItem('current.lang')) {
         localStorage.setItem('current.lang', l);
-        localStorage.setItem('current.version', '2');
-        localStorage.setItem('current.done', d);
+        for (const [k, v] of Object.entries(kept)) localStorage.setItem(`current.${k}`, v);
       }
     },
-    [lang, String(done)],
+    [lang, old ?? { version: '3', stars: JSON.stringify(Object.fromEntries(ALL.slice(0, done).map((x) => [x, 0]))) }],
   );
   const page = await ctx.newPage(),
     errors = [];
@@ -145,16 +153,21 @@ async function open(
     page,
     errors,
     name,
+    motion,
     shot: async (n, ms = 350) => {
       if (shots) {
         await page.waitForTimeout(ms);
         await page.screenshot({ path: `${shots}/${name}-${n}.png` });
       }
     },
+    /** Press the big button, and wait until there is something to do. */
     play: async () => {
       await page.click('#play');
-      await page.waitForSelector('#points button');
-      await page.waitForTimeout(motion ? 1500 : 120);
+      await g.ready();
+    },
+    ready: async () => {
+      await page.waitForSelector('#points button, [data-guess]');
+      await page.waitForTimeout(motion ? 1500 : 150);
     },
     drag: async (plug, hole) => {
       const a = await mid(`[data-p="${plug}"]`),
@@ -170,18 +183,59 @@ async function open(
       for (const [p, h] of Object.entries(map)) await g.drag(p, h);
     },
     power: () => page.click('#power', { timeout: 8000 }),
-    /** Open a level from the list, from wherever we are. */
-    level: async (n) => {
-      if (!(await page.locator('[data-level]').count())) {
+    /** Open a step from the list, from wherever we are. */
+    step: async (id) => {
+      if (!(await page.locator('[data-step]').count())) {
         if (await page.locator('#retry').count()) await page.click('#retry');
         if (await page.locator('#back').count()) await page.click('#back');
         if (await page.locator('#map').count()) await page.click('#map');
       }
-      await page.click(`[data-level="${n}"]`);
-      await page.waitForSelector('#points button');
-      await page.waitForTimeout(120);
+      await page.click(`[data-step="${id}"]`);
+      await g.ready();
     },
-    /** Words that leave the screen, touch the button, or do not fit in it. */
+    level: (n) => g.step(`wire.${LEVELS[n].id}`),
+    /** Everything in an experiment has an invisible button on it, so that is where fingers go. */
+    at: (mark) => mid(`[data-mark="${mark}"]`),
+    tap: async (mark) => {
+      await page.mouse.click(...(await g.at(mark)));
+      await page.waitForTimeout(motion ? 420 : 90);
+    },
+    /** Draw a wire from post to post. */
+    wire: async (from, to) => {
+      const [a, b] = [await g.at(`post ${from}`), await g.at(`post ${to}`)];
+      await page.mouse.move(...a);
+      await page.mouse.down();
+      for (const u of [0.3, 0.7, 1]) await page.mouse.move(a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u);
+      await page.mouse.up();
+      await page.waitForTimeout(motion ? 500 : 90);
+    },
+    /** The keyboard's way to press a mark. */
+    key: async (mark) => {
+      await page.focus(`[data-mark="${mark}"]`);
+      await page.keyboard.press('Enter');
+      await page.waitForTimeout(motion ? 420 : 90);
+    },
+    /** How many steps of this experiment are done. */
+    dots: (n) => page.waitForFunction((n) => document.querySelectorAll('.dots .done').length === n, n, { timeout: 9000 }),
+    /** Do an experiment as the hand would show it. */
+    lab: async (id) => {
+      await HANDS[id](g);
+      await page.waitForSelector('.won.lab #next', { timeout: 12000 });
+    },
+    /** Take the right card three times, or a wrong one in the first `wrong` rounds. */
+    guess: async (set, wrong = 0, look) => {
+      for (let i = 0; i < 3; i++) {
+        const card = i < wrong ? set[i].choices.find((c) => c !== set[i].truth) : set[i].truth;
+        await page.click(`[data-guess="${card}"]`);
+        await page.waitForSelector(i < wrong ? '.told.lost #next' : '.told.won #next', { timeout: 12000 });
+        await look?.(i);
+        if (i < 2) {
+          await page.click('#next');
+          await page.waitForSelector('[data-guess]:enabled');
+          await page.waitForTimeout(120);
+        }
+      }
+    } /** Words that leave the screen, touch the button, or do not fit in it. */,
     outside: (sel) =>
       page.evaluate((sel) => {
         const box = (e) => {
@@ -206,6 +260,21 @@ async function open(
         for (const e of document.querySelectorAll('.side span'))
           if (box(e).right > e.closest('button').getBoundingClientRect().right - 4)
             out.push(`${e.textContent} is too wide for its button`);
+        for (const e of document.querySelectorAll('.cards span, .tag'))
+          if (
+            box(e).bottom > e.closest('button, .tag').getBoundingClientRect().bottom + 1 ||
+            box(e).width > e.closest('button, .tag').clientWidth
+          )
+            out.push(`${e.textContent} does not fit its card`);
+        // the line at the top must not run into the buttons beside the title
+        const title = one('.job h2, header h2');
+        for (const e of title ? document.querySelectorAll('.corner .chip, .total') : []) {
+          const a = box(title),
+            b = e.getBoundingClientRect(),
+            air = a.height / 5; // a line is taller than its letters
+          if (a.right > b.left + 1 && a.left < b.right - 1 && a.bottom - air > b.top && a.top + air < b.bottom)
+            out.push(`${title.textContent} touches a button`);
+        }
         const go = one('.go')?.getBoundingClientRect(),
           why = one('.why')?.getBoundingClientRect();
         if (go && box(one('.go span')).width > go.width - 12) out.push('the button is too narrow');
@@ -235,6 +304,134 @@ async function open(
   };
   return g;
 }
+/** Every experiment, done with real taps and drags. Written by hand, without asking the game for the answer. */
+const HANDS = {
+  async glow(g) {
+    await g.wire('+', 'm1');
+    await g.wire('-', 'm0');
+    await g.dots(1);
+    await g.tap('wire 0');
+    await g.dots(2);
+    await g.wire('m1', '+');
+  },
+  async through(g) {
+    for (const t of ['spoon', 'comb', 'bangle', 'stick', 'key', 'glass', 'pin', 'eraser']) {
+      await g.key(`thing ${t}`);
+      await g.page.waitForTimeout(g.motion ? 900 : 260);
+    }
+  },
+  async bell(g) {
+    await g.wire('+', 'b1');
+    await g.wire('b0', 'a1');
+    await g.wire('a0', '-');
+    await g.dots(1);
+    await g.tap('part b');
+  },
+  async birds(g) {
+    for (const i of [1, 3, 4]) await g.tap(`bird ${i}`); // the bat, the crow at the pole, the stork
+    await g.page.click('[data-do="power"]');
+  },
+  async danger(g) {
+    for (const d of ['socket', 'shirt', 'plugs', 'rod', 'joint']) await g.tap(`danger ${d}`);
+  },
+  async two(g) {
+    await g.wire('+', 'b1');
+    await g.wire('b0', 'a1');
+    await g.wire('-', 'a0');
+    await g.dots(1);
+    await g.tap('wire 1');
+    await g.wire('b1', 'a1');
+    await g.wire('a0', 'b0');
+    await g.dots(2);
+    await g.tap('part a');
+  },
+  async fuse(g) {
+    await g.wire('+', 'b1');
+    await g.wire('b0', 'a1');
+    await g.wire('-', 'a0');
+    await g.dots(1);
+    await g.wire('b0', 'b1');
+    await g.dots(2);
+    await g.tap('wire 3');
+    await g.dots(3);
+    await g.tap('part a');
+  },
+  async hungry(g) {
+    const all = ['led', 'fan', 'tv', 'mixer', 'iron', 'kettle'];
+    for (const m of all) await g.tap(`machine ${m}`);
+    await g.dots(1);
+    for (const m of all.slice(0, 5)) await g.tap(`machine ${m}`);
+  },
+  async break(g) {
+    // half, half, and half again
+    let low = 0,
+      high = 9;
+    for (let n = 1; high - low > 1; n++) {
+      const post = (low + high) >> 1;
+      await g.tap(`post ${post}`);
+      await g.page.waitForFunction((n) => document.querySelectorAll('.tag').length === n, n, { timeout: 8000 });
+      if (
+        await g.page
+          .locator('.tag')
+          .last()
+          .evaluate((e) => e.classList.contains('on'))
+      )
+        low = post;
+      else high = post;
+    }
+    await g.dots(1);
+    await g.tap(`piece ${low}`);
+  },
+  async dynamo(g) {
+    // round and round with a finger, until the game says it is enough
+    const [x, y] = await g.at('turn'),
+      r = 90;
+    await g.page.mouse.move(x, y - r);
+    await g.page.mouse.down();
+    // by the clock, so that a busy computer does not turn it slower
+    const from = Date.now();
+    while (Date.now() < from + 60000 && !(await g.page.locator('.won').count()))
+      for (let i = 0; i < 8; i++) {
+        const a = ((Date.now() - from) / 1000) * 2 * Math.PI * 1.5;
+        await g.page.mouse.move(x + r * Math.sin(a), y - r * Math.cos(a));
+        await g.page.waitForTimeout(16);
+      }
+    await g.page.mouse.up();
+  },
+  async magnet(g) {
+    const button = '[data-do="magnet"]',
+      pause = () => g.page.waitForTimeout(g.motion ? 900 : 200);
+    for (const s of ['nut', 'spanner', 'gear', 'can']) {
+      if (!(await g.page.locator(`[data-mark="scrap ${s}"]`).count())) continue; // it came along with another one
+      await g.key(`scrap ${s}`);
+      await pause();
+      await g.page.click(button);
+      await pause();
+      await g.key('box');
+      await pause();
+      await g.page.click(button);
+      await pause();
+    }
+  },
+  async hands(g) {
+    await g.wire('+', 'd1');
+    await g.wire('d0', 'c1');
+    await g.wire('c0', 'm0');
+    await g.wire('-', 'm1');
+    await g.dots(1);
+    await g.tap('part c');
+    await g.tap('part d');
+  },
+  async winch(g) {
+    await g.wire('+', 'm0');
+    await g.wire('-', 'm1');
+    await g.dots(1);
+    await g.tap('wire 1');
+    await g.tap('wire 0');
+    await g.wire('+', 'm1');
+    await g.wire('-', 'm0');
+  },
+};
 const small = (text) => ({ width: text > 1 ? 360 : 320, height: text > 1 ? 740 : 568 }),
   flat = { width: 844, height: 390 };
 /** Notes everything that does not fit: on the smallest phone, sideways, and with the large text many people set on their phone. */
@@ -249,12 +446,21 @@ async function check(g, sel, bad, text) {
 /** The first screen, the list of levels and the settings. */
 async function sheets(lang, text = 1) {
   const bad = [],
-    g = await open(`sheets-${lang}${text > 1 ? '-large' : ''}`, { lang, done: 12, view: small(text), text });
+    g = await open(`sheets-${lang}${text > 1 ? '-large' : ''}`, { lang, done: 21, view: small(text), text });
   bad.at = 'lobby';
   await check(g, '.logo span, #play, #play small, .side, .side span, .safe', bad, text);
   await g.page.click('#map');
   bad.at = 'levels';
   await check(g, 'header h2, .total, .nights h3, .tile strong, .tile em, .calls, .calls strong, .calls small', bad, text);
+  await g.page.click('#back');
+  await g.page.click('#bench');
+  await g.ready();
+  bad.at = 'bench';
+  await check(g, '.job h2, .job p, .strip button', bad, text);
+  await g.page.click('#secrets');
+  bad.at = 'secrets';
+  await check(g, 'header h2, .total, .row span', bad, text);
+  await g.page.click('#back');
   await g.page.click('#back');
   await g.page.click('#settings');
   bad.at = 'settings';
@@ -265,7 +471,7 @@ async function sheets(lang, text = 1) {
 /** What each mistake says: the first or the second half of them. */
 async function endings(lang, part, text = 1) {
   const bad = [],
-    g = await open(`ends-${lang}${part}${text > 1 ? '-large' : ''}`, { lang, done: 20, view: small(text), text });
+    g = await open(`ends-${lang}${part}${text > 1 ? '-large' : ''}`, { lang, done: 40, view: small(text), text });
   for (const [r, [level, map, presses]] of Object.entries(ENDS).slice(part * 8, part * 8 + 8)) {
     bad.at = r;
     await g.level(level);
@@ -276,44 +482,67 @@ async function endings(lang, part, text = 1) {
   assert.deepEqual([...bad], []);
   return g;
 }
-/** Five levels in a row, as a player does them. Task, button, press and win of each one must fit the phone. */
+/** Two ideas in a row, as a player does them. Every task, button, card and lesson must fit the phone. */
 async function walk(lang, from, text = 1) {
   const g = await open(`walk-${lang}${from}`, { lang, done: from, view: small(text), text }),
-    bad = [];
+    bad = [],
+    lesson = '.slam, .why, .why strong, .go, .side';
   await g.play();
-  for (let i = from; i < from + 5; i++) {
-    bad.at = `level${i + 1}`;
-    await check(g, '.job small, .job h2, .job p', bad, text);
-    await g.fill(RIGHT[i]);
-    await check(g, '.go', bad, text);
-    await g.power();
-    for (let k = 0; k < (PRESSES[i] ?? 0); k++) {
-      await g.page.waitForSelector('#press', { timeout: 8000 });
-      bad.at = `press${i + 1}`;
-      if (!k) await check(g, '.job small, .job h2, .job p', bad, text);
-      await g.press();
-      await g.page.waitForSelector('#press', { state: 'detached' });
+  for (let i = from; i < from + 8; i++) {
+    const [kind, id] = ALL[i].split('.'),
+      say = (part) => {
+        bad.at = `${i + 1}-${id}${part}`;
+      };
+    say('');
+    assert.match(await g.page.textContent('.job small'), new RegExp(` ${i + 1}$`));
+    await check(g, '.job small, .job h2, .job p, .foot button, .count', bad, text);
+    if (kind === 'lab') await g.lab(id);
+    else if (kind === 'guess') {
+      await g.guess(guesses(Number(id), SETS[Number(id)]), 0, async (k) => {
+        say(`-truth${k}`);
+        await check(g, lesson, bad, text);
+      });
+    } else {
+      const place = kind === 'wire' ? number(id) : number(call(Number(id), places(ALL[i])).level.id);
+      await g.fill(place || kind === 'wire' ? RIGHT[place] : { red: 'a.L', black: 'a.N' });
+      await check(g, '.go', bad, text);
+      await g.power();
+      for (let k = 0; k < (PRESSES[place] ?? 0); k++) {
+        await g.page.waitForSelector('#press', { timeout: 8000 });
+        say(`-press${k}`);
+        if (!k) await check(g, '.job small, .job h2, .job p', bad, text);
+        await g.press();
+        await g.page.waitForSelector('#press', { state: 'detached' });
+      }
+      await g.ends('win');
     }
-    await g.ends('win');
-    bad.at = `won${i + 1}`;
-    await check(g, '.slam, .why, .why strong, .sum, .go, .side', bad, text);
+    assert.equal(await g.page.locator('.stars .on').count(), 3, ALL[i]);
+    say('-won');
+    await check(g, `${lesson}${kind === 'wire' ? ', .sum' : kind === 'lab' ? ', .home' : ''}`, bad, text);
     await g.page.click('#next');
-    if (i % 10 < 9) await g.page.waitForSelector('#points button');
-    await g.page.waitForTimeout(100);
+    await g.page.waitForSelector('#play, #points button, [data-guess]');
+    if (i % 4 === 3) {
+      // an idea is finished: back to the house, where one more lamp burns
+      assert.equal(await g.page.getAttribute('#lamps', 'data-lit'), String((i + 1) / 4));
+      say('-party');
+      await check(g, '.shout, .go', bad, text);
+      if (i < from + 7) await g.play();
+    } else await g.ready();
   }
   assert.deepEqual([...bad], []);
-  if (from % 10) assert.equal(await g.page.getAttribute('#lamps', 'data-lit'), '10'); // ten levels end with a party
   await g.shot('party');
   return g;
 }
 /** Repair calls: every board arrives with a mistake inside; power is offered only after something was changed. */
 async function repairs(from, to, lang) {
-  const g = await open(`repairs${from}`, { lang, done: 20 });
+  const g = await open(`repairs${from}`, { lang, done: 40 });
   await g.page.evaluate((n) => localStorage.setItem('current.calls', n), String(from));
   await g.page.reload();
-  await g.play(); // all levels are done: Play answers the next call
+  await g.page.click('#map');
+  await g.page.click('#calls'); // who comes for the calls gets one after the other
+  await g.ready();
   for (let i = from; i < to; i++) {
-    const place = LEVELS.findIndex((l) => l.id === call(i, 20).level.id);
+    const place = LEVELS.findIndex((l) => l.id === call(i, EVERY).level.id);
     assert.equal(await g.page.locator('#power').count(), 0, `call ${i}`);
     assert.match(await g.page.textContent('.job small'), new RegExp(` ${i + 1}$`));
     await g.shot(i);
@@ -321,18 +550,16 @@ async function repairs(from, to, lang) {
     await g.run('win', PRESSES[place]);
     assert.equal(await g.page.locator('.stars .on').count(), 3);
     await g.page.click('#next');
-    await g.page.waitForSelector('#points button');
-    await g.page.waitForTimeout(100);
+    await g.ready();
   }
   assert.equal(await g.page.evaluate(() => localStorage.getItem('current.calls')), String(to));
   await g.page.click('#back');
-  await g.page.click('#map');
   assert.match(await g.page.textContent('.total'), /^30$/);
   return g;
 }
 /** After each mistake the player can go on: the wrong wires come out, and the level can be won with a star less. */
 async function again(ends) {
-  const g = await open(ends[0], { done: 20 });
+  const g = await open(ends[0], { done: 40 });
   for (const r of ends) {
     const [level, map, presses] = ENDS[r];
     await g.level(level);
@@ -347,21 +574,18 @@ async function again(ends) {
   return g;
 }
 const tests = {
-  walkTa0: () => walk('ta', 0),
-  walkTa5: () => walk('ta', 5),
-  walkTa10: () => walk('ta', 10, 1.3),
-  walkTa15: () => walk('ta', 15, 1.3),
-  walkHi0: () => walk('hi', 0),
-  walkHi5: () => walk('hi', 5),
-  walkHi10: () => walk('hi', 10, 1.3),
-  walkHi15: () => walk('hi', 15, 1.3),
-  walkEn0: () => walk('en', 0, 1.3),
-  walkEn5: () => walk('en', 5, 1.3),
-  walkEn10: () => walk('en', 10),
-  walkEn15: () => walk('en', 15),
+  ...Object.fromEntries(
+    ['ta', 'hi', 'en'].flatMap((lang, i) =>
+      [0, 8, 16, 24, 32].map((from, k) => [
+        `walk${lang[0].toUpperCase()}${lang[1]}${from}`,
+        // every part of the path is seen with large letters in one language at least
+        () => walk(lang, from, (i + k) % 3 ? 1 : 1.3),
+      ]),
+    ),
+  ),
   async mistakes() {
     // each mistake shows its own ending, and only wrong wires come out
-    const g = await open('oops', { done: 1 });
+    const g = await open('oops', { done: 3 });
     await g.play();
     await g.fill({ red: 'a.N', black: 'a.L' });
     await g.power();
@@ -375,7 +599,7 @@ const tests = {
   },
   async lesson() {
     // with everything moving, as on most phones: the lesson keeps its full size
-    const g = await open('lesson', { done: 15, motion: true });
+    const g = await open('lesson', { done: 33, motion: true });
     await g.play();
     await g.fill(RIGHT[15]);
     await g.run('win', 1);
@@ -388,7 +612,7 @@ const tests = {
   againToo: () => again(['cut', 'nostop', 'back', 'zap']),
   async fingers() {
     // a real touch drag on a small phone, on the level with the most wires
-    const g = await open('touch', { lang: 'ta', done: 9, view: { width: 360, height: 640 }, touch: true }),
+    const g = await open('touch', { lang: 'ta', done: 23, view: { width: 360, height: 640 }, touch: true }),
       cdp = await g.page.context().newCDPSession(g.page);
     const mid = async (s) => {
         const b = await g.page.locator(s).boundingBox();
@@ -420,9 +644,44 @@ const tests = {
     await g.ends('win');
     return g;
   },
+  async twoThumbs() {
+    // real touches on the practice board: draw the wires, then hold both buttons at the same time
+    const g = await open('thumbs', { lang: 'hi', done: 34, view: { width: 360, height: 640 }, touch: true }),
+      cdp = await g.page.context().newCDPSession(g.page),
+      send = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints }),
+      at = async (mark, id = 1) => {
+        const [x, y] = await g.at(mark);
+        return { x, y, id };
+      };
+    await g.page.tap('#play');
+    await g.ready();
+    for (const [from, to] of [
+      ['+', 'd1'],
+      ['d0', 'c1'],
+      ['c0', 'm0'],
+      ['-', 'm1'],
+    ]) {
+      const a = await at(`post ${from}`),
+        b = await at(`post ${to}`);
+      await send('touchStart', [a]);
+      for (const u of [0.3, 0.7, 1]) await send('touchMove', [{ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u, id: 1 }]);
+      await send('touchEnd', []);
+      await g.page.waitForTimeout(90);
+    }
+    await g.dots(1);
+    const c = await at('part c', 1),
+      d = await at('part d', 2);
+    await send('touchStart', [c]);
+    await g.page.waitForTimeout(1500); // one hand alone, however long: nothing moves
+    assert.equal(await g.page.locator('.won').count(), 0);
+    await send('touchStart', [c, d]);
+    await g.page.waitForSelector('.won.lab #next', { timeout: 12000 });
+    await send('touchEnd', []);
+    return g;
+  },
   async realLever() {
     // the breaker's own lever switches the power on, but only when every terminal has a wire
-    const g = await open('lever', { done: 1 });
+    const g = await open('lever', { done: 3 });
     await g.play();
     const box = async () => {
       const a = await g.page.locator('[data-h="a.L"]').boundingBox(),
@@ -480,8 +739,9 @@ const tests = {
   repairs: () => repairs(0, 10, 'hi'),
   moreRepairs: () => repairs(10, 20, 'ta'),
   async stars() {
-    // one star less for each mistake; a finished place can be played again for a better result, and the night stays where it was
-    const g = await open('stars', { done: 2 });
+    // one star less for each mistake; a finished step can be played again for a better result, and the path stays where it was
+    const g = await open('stars', { done: 5 }),
+      on = (id) => g.page.locator(`[data-step="${id}"] .stars .on`).count();
     await g.play();
     await g.fill({ red: 'a.N', black: 'a.L' });
     await g.power();
@@ -492,32 +752,148 @@ const tests = {
     await g.ends('win');
     assert.equal(await g.page.locator('.stars .on').count(), 2);
     await g.page.click('#map'); // from here straight to the list of levels
-    const on = (n) => g.page.locator(`[data-level="${n}"] .stars .on`).count();
-    assert.equal(await g.page.locator('.tile').count(), 20);
-    assert.equal(await g.page.locator('.tile[disabled]').count(), 16);
-    assert.ok(await g.page.locator('#calls').isEnabled()); // three levels are done: people begin to call
-    assert.equal(await g.page.locator('.tile.now b').textContent(), '4');
-    assert.equal(await on(2), 2);
+    assert.equal(await g.page.locator('.tile').count(), 40);
+    assert.equal(await g.page.locator('.tile[disabled]').count(), 33);
+    assert.ok(await g.page.locator('#calls').isEnabled()); // three places are wired: people begin to call
+    assert.equal(await g.page.locator('.tile.now b').textContent(), '7');
+    assert.equal(await on('wire.tv'), 2);
     assert.match(await g.page.textContent('.total'), /^2$/);
     await g.shot('levels');
-    await g.page.click('[data-level="2"]');
-    await g.page.waitForSelector('#points button');
-    assert.match(await g.page.textContent('.job small'), /3$/);
-    await g.page.waitForTimeout(120);
+    await g.step('wire.tv');
+    assert.match(await g.page.textContent('.job small'), / 6$/);
     await g.fill(RIGHT[2]);
     await g.power();
     await g.ends('win');
-    await g.page.click('#next'); // on to the next level, which is the one still open
-    await g.page.waitForSelector('#points button');
-    assert.match(await g.page.textContent('.job small'), /4$/);
-    await g.page.click('#back'); // back to the list, because the level was opened there
-    assert.equal(await on(2), 3);
-    assert.equal(await g.page.evaluate(() => localStorage.getItem('current.done')), '3');
+    await g.page.click('#next'); // on to the next step, which is the one still open
+    await g.ready();
+    assert.match(await g.page.textContent('.job small'), / 7$/);
+    await g.page.click('#back'); // back to the list, because the step was opened there
+    assert.equal(await on('wire.tv'), 3);
     await g.page.reload();
-    assert.match(await g.page.textContent('#play small'), /4$/);
+    assert.match(await g.page.textContent('#play small'), / 7$/);
     await g.page.click('#map');
-    assert.equal(await on(2), 3);
+    assert.equal(await on('wire.tv'), 3);
     return g; // and the phone remembers it
+  },
+  async moving() {
+    // the same with everything moving, as on most phones: heavy wheels, flying birds, wires that swing
+    const g = await open('moving', { done: 40, motion: true });
+    for (const id of ['glow', 'birds', 'magnet']) {
+      await g.step(`lab.${id}`);
+      await g.lab(id);
+      await g.shot(id);
+      assert.equal(await g.page.locator('.stars .on').count(), 3, id);
+      await g.page.click('#map');
+    }
+    return g;
+  },
+  async movingToo() {
+    const g = await open('movingToo', { done: 40, motion: true });
+    for (const id of ['winch', 'break', 'dynamo']) {
+      await g.step(`lab.${id}`);
+      await g.lab(id);
+      await g.shot(id);
+      await g.page.click('#map');
+    }
+    return g;
+  },
+  async slips() {
+    // what goes wrong in an experiment is shown and explained, and costs a star
+    const g = await open('slips', { done: 40 }),
+      note = () => g.page.waitForSelector('.job p.note', { timeout: 6000 });
+    await g.step('lab.glow');
+    await g.wire('+', '-'); // a short circuit: the wire gets hot and comes off by itself
+    await note();
+    await g.page.waitForSelector('[data-mark^="wire"]', { state: 'detached' });
+    await g.lab('glow');
+    assert.equal(await g.page.locator('.stars .on').count(), 2);
+    await g.page.click('#map');
+    await g.step('lab.birds');
+    await g.tap('bird 0'); // this one was safe
+    await note();
+    await g.page.click('[data-do="power"]'); // and three are still in danger
+    await g.page.waitForSelector('.won.lab #next', { timeout: 15000 });
+    assert.equal(await g.page.locator('.stars .on').count(), 1);
+    await g.page.click('#map');
+    await g.step('lab.bell');
+    await g.wire('+', 'a1');
+    await g.wire('-', 'a0'); // it rings, but without the button
+    await note();
+    await g.dots(0);
+    return g;
+  },
+  async guessing() {
+    // a wrong guess is no drama: the truth is shown, and the next board comes
+    const g = await open('guessing', { done: 2 });
+    await g.play();
+    await g.guess(guesses(0, SETS[0]), 2);
+    assert.equal(await g.page.locator('.stars .on').count(), 1);
+    await g.page.click('#next');
+    await g.ready();
+    assert.match(await g.page.textContent('.job small'), / 4$/);
+    return g;
+  },
+  async endless() {
+    // after the path: a repair, three guesses, a repair, and so on
+    const g = await open('endless', { done: 40, lang: 'ta' }),
+      place = number(call(0, EVERY).level.id);
+    await g.play();
+    await g.fill(place ? RIGHT[place] : { red: 'a.L', black: 'a.N' });
+    await g.run('win', PRESSES[place]);
+    await g.page.click('#next');
+    await g.ready();
+    await g.guess(guesses(SETS.length, GUESSABLE));
+    await g.page.click('#next');
+    await g.ready();
+    assert.match(await g.page.textContent('.job small'), / 2$/);
+    assert.equal(await g.page.evaluate(() => `${localStorage['current.calls']} ${localStorage['current.guesses']}`), '1 1');
+    return g;
+  },
+  async bench() {
+    // the own board: parts, wires, discoveries, and everything can be taken away again
+    const g = await open('bench', { done: 1 }),
+      found = () => g.page.textContent('#secrets b');
+    await g.page.click('#bench');
+    await g.ready();
+    for (const k of ['bulb', 'led', 'bulb', 'switch']) await g.page.click(`[data-add="${k}"]`);
+    await g.page.waitForSelector('[data-mark="part d"]');
+    await g.page.click('[data-add="bell"]'); // there is no fifth place
+    await g.page.waitForSelector('.job p.note');
+    await g.wire('+', 'a1');
+    await g.wire('-', 'a0');
+    assert.equal(await found(), '1'); // full light
+    await g.wire('+', 'c1');
+    await g.wire('-', 'c0');
+    assert.equal(await found(), '2'); // two lamps side by side
+    await g.wire('+', 'b1');
+    await g.wire('-', 'b0');
+    assert.equal(await found(), '3'); // the LED the wrong way round
+    await g.shot('board');
+    await g.page.click('#secrets');
+    assert.equal(await g.page.locator('.got').count(), 3);
+    await g.page.click('#back');
+    await g.page.click('[data-out="b"]');
+    await g.page.waitForSelector('[data-mark="post b0"]', { state: 'detached' });
+    assert.equal(await g.page.locator('[data-mark^="wire"]').count(), 4);
+    await g.page.click('#clear');
+    await g.page.waitForSelector('[data-mark^="wire"]', { state: 'detached' });
+    assert.equal(await g.page.locator('[data-out]').count(), 0);
+    await g.page.reload();
+    await g.page.click('#bench');
+    assert.equal(await found(), '3');
+    return g;
+  },
+  async oldProgress() {
+    // nobody loses a level or a star when the new game comes
+    const g = await open('old', { old: { version: '2', done: '20', stars: '{"0":3,"4":2,"19":1}', calls: '4', extra: '9' } });
+    assert.match(await g.page.textContent('#play small'), / 1$/); // the first experiment is new
+    await g.page.click('#map');
+    assert.equal(await g.page.locator('.tile.lit').count(), 20);
+    assert.equal(await g.page.locator('.tile[disabled]').count(), 0);
+    assert.equal(await g.page.locator('[data-step="wire.wash"] .stars .on').count(), 2);
+    assert.match(await g.page.textContent('.total'), /^15$/);
+    assert.equal(await g.page.textContent('.calls b'), '4');
+    return g;
   },
   async settings() {
     const g = await open('settings', { done: 7 }),
@@ -531,17 +907,17 @@ const tests = {
     assert.equal(await at('lang'), 'ta');
     await g.page.click('#restart');
     await g.page.click('#no');
-    assert.equal(await at('done'), '7');
+    assert.equal(Object.keys(JSON.parse(await at('stars'))).length, 7);
     await g.page.click('#restart');
     await g.page.click('#yes');
     await g.page.waitForSelector('#play');
-    assert.equal(await at('done'), '0');
+    assert.equal(await at('stars'), '{}');
     assert.match(await g.page.textContent('#play small'), /1$/);
     return g;
   },
   async phoneBack() {
     // the phone's back button leaves the level, not the game
-    const g = await open('back', { done: 1 });
+    const g = await open('back', { done: 3 });
     await g.play();
     await g.page.evaluate(() => history.back());
     await g.page.waitForSelector('#play', { timeout: 4000 });
@@ -563,7 +939,7 @@ const tests = {
   },
   async battery() {
     // when nothing moves, nothing is drawn; the phone may also take the graphics away and give them back
-    const g = await open('battery', { done: 1 });
+    const g = await open('battery', { done: 3 });
     await g.play();
     await g.page.waitForTimeout(2500);
     const drawn = await g.page.evaluate(async () => {
@@ -615,7 +991,7 @@ const tests = {
   },
   async tapsAndKeys() {
     // no dragging: tap a wire, tap a terminal; or use only the keyboard
-    const g = await open('taps', { lang: 'hi', done: 1 });
+    const g = await open('taps', { lang: 'hi', done: 3 });
     await g.play();
     const at = async (s) => {
       const b = await g.page.locator(s).boundingBox();

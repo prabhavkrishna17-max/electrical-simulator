@@ -242,3 +242,17 @@ All entries are **proposed** until the founder accepts them. Do not rewrite an a
 **Kept:** progress saved by the earlier version. Later nights turn into answered calls, and no star is lost.
 **Cost:** the file grows with every place, by roughly 0.4 MB.
 **Still open:** an electrician must look at the new boards, above all the changeover without a switched black wire, and the 10 mm² wire of the farm. Tamil and Hindi are first drafts.
+
+## D35. Learning by trying: experiments, guessing and an own bench
+
+**Asked:** the founder wants the whole game more creative and more educational, not only new backgrounds or lights.
+**The reason:** twenty places looked different but were all played the same way: drag a wire, press the button. One can finish that by matching colours and learn little.
+**Choice:** the game changes how one plays. There are thirteen experiments with their own gestures, five rounds of guessing before the power comes on, and an own practice board without a task. The twenty jobs stay, but now each one comes after the experiment that explains it. The path has ten ideas with four steps each, and the same kind of play never comes twice in a row.
+**Still simple:** there is still one Play button, and it always knows what comes next. No quiz with text, no points to manage. A guess is three cards with signs.
+**Tried by hand before it is explained:** the sentence with the idea comes at the end, together with the place where one meets it in real life.
+**Is this not work on live wiring?** On the practice board the player draws wires while the battery is connected. That is allowed, because it is six volts from four cells, as in school experiments. Everything with mains voltage keeps the old rule: wires can be moved only while the power is off, and the danger room is only looked at. The game still never rewards working on live wiring.
+**Still the real circuit:** the practice board, the tester, the dynamo, the birds and the guesses are all solved, not scripted. The values are game assumptions in `packages/circuit/parameters.json`.
+**This replaces:** the two parts of the levels page and the order of the levels in D34. A lamp on the first screen now stands for a finished idea, not for a finished place.
+**Kept:** progress saved by both earlier versions. Finished places stay finished and open, with their stars; the experiments between them are new.
+**Cost:** eight more pictures of places and about ninety small ones, roughly 2 MB.
+**Still open:** play tests with children and with people who rarely use apps, above all whether they find out by themselves that one draws wires from post to post. An electrician and a physics teacher should look at the experiments. Tamil and Hindi are first drafts.

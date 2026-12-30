@@ -1,5 +1,5 @@
 import { fills, judge, wrong } from './circuit';
-import { LEVELS, ORDERS, remix, type Level, type Miss, type Placed } from './levels';
+import { LEVELS, ORDERS, remix, type Level, type Miss, type Place, type Placed } from './levels';
 
 export interface Job {
   /** Number of the level, or of the repair call. Both start at 0. */ n: number;
@@ -41,26 +41,26 @@ export function mistakes(l: Level): Mistake[] {
   }
   return out.filter((m) => m.moves <= 2);
 }
-/** From this many finished levels on, people start to call. */
+/** From this many finished places on, people start to call. */
 export const CALLS_FROM = 3;
 /** The same small number for the same question, so a call can be opened again. */
-const pick = (n: number, of: number) => (Math.imul(n + 7, 2654435761) >>> 8) % of;
+export const pick = (n: number, of: number) => (Math.imul(n + 7, 2654435761) >>> 8) % of;
 /** Calls come in rounds: each known place once, in a new order every time. */
-function places(round: number, open: number): number[] {
-  const left = Array.from({ length: open }, (_, i) => i),
+function places(round: number, pool: number[]): number[] {
+  const left = [...pool],
     order: number[] = [];
   while (left.length) order.push(...left.splice(pick(round * 31 + left.length, left.length), 1));
-  if (round && order[0] === places(round - 1, open)[open - 1]) order.push(order.shift()!); // never the same place twice running
+  if (round && pool.length > 1 && order[0] === places(round - 1, pool).at(-1)) order.push(order.shift()!); // never the same place twice running
   return order;
 }
 const plans = new Map<string, Job[]>();
 /** One round of calls. Every kind of mistake gets its turn before one comes back. */
-function plan(round: number, open: number): Job[] {
-  const key = `${round}/${open}`,
+function plan(round: number, pool: number[]): Job[] {
+  const key = `${round}/${pool}`,
     known = plans.get(key);
   if (known) return known;
   const used: Partial<Record<Miss, number>> = {};
-  const jobs = places(round, open).map((place, i): Job => {
+  const jobs = places(round, pool).map((place, i): Job => {
     // on a call every wire can be moved, also the one that was given in the first level
     const base = place ? LEVELS[place] : { ...LEVELS[0], given: {} },
       order = round % ORDERS(base.id),
@@ -73,10 +73,10 @@ function plan(round: number, open: number): Job[] {
     const same = all.filter((m) => m.result === kind),
       // in the first round there is one mistake at a time where that is possible, later there may be two
       fewest = Math.min(...same.map((m) => m.moves)),
-      pool = round ? same : same.filter((m) => m.moves === fewest),
-      { placed, result } = pool[pick(round * LEVELS.length + place, pool.length)];
+      from = round ? same : same.filter((m) => m.moves === fewest),
+      { placed, result } = from[pick(round * LEVELS.length + place, from.length)];
     return {
-      n: round * open + i,
+      n: round * pool.length + i,
       level,
       order,
       kind: 'repair',
@@ -88,8 +88,8 @@ function plan(round: number, open: number): Job[] {
   plans.set(key, jobs);
   return jobs;
 }
-/** Repair call number n, for somebody who has finished `done` levels. */
-export function call(n: number, done: number): Job {
-  const open = Math.max(CALLS_FROM, Math.min(LEVELS.length, done));
-  return { ...plan(Math.floor(n / open), open)[n % open], n };
+/** Repair call number n, from one of these places. */
+export function call(n: number, pool: number[]): Job {
+  return { ...plan(Math.floor(n / pool.length), pool)[n % pool.length], n };
 }
+export const placeNumbers = (ids: Place[]) => ids.map((id) => LEVELS.findIndex((l) => l.id === id)).sort((a, b) => a - b);

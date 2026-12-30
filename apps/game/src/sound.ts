@@ -336,9 +336,41 @@ const FX: Record<
   | 'dark'
   | 'dead'
   | 'pop'
-  | 'weak',
+  | 'weak'
+  | 'flap'
+  | 'clank'
+  | 'find'
+  | 'spark'
+  | 'wrong',
   (at: number) => void
 > = {
+  /** Wings. */
+  flap: () => {
+    for (let i = 0; i < 5; i++) hiss(i * 0.085, 0.07, 620 - i * 40, 0.55 - i * 0.08);
+  },
+  /** Iron falls on iron. */
+  clank: () => {
+    for (const [f, v] of [
+      [523, 0.3],
+      [1290, 0.18],
+      [2210, 0.1],
+    ])
+      note(0, f, f * 0.985, 0.35, v, 'triangle');
+    hiss(0, 0.04, 2300, 0.9);
+  },
+  find: () => {
+    note(0, 660, 660, 0.22, 0.2, 'sine');
+    note(0.1, 990, 990, 0.4, 0.2, 'sine');
+  },
+  spark: () => {
+    hiss(0, 0.22, 4200, 0.9, 'highpass');
+    note(0, 180, 60, 0.12, 0.5, 'sawtooth');
+    navigator.vibrate?.(60);
+  },
+  wrong: () => {
+    note(0, 220, 190, 0.16, 0.28, 'triangle');
+    note(0.14, 175, 150, 0.26, 0.28, 'triangle');
+  },
   star: (at) => {
     const f = 880 * 2 ** (Math.round(at / 0.22) / 6);
     note(at, f, f, 0.5, 0.2, 'sine');
@@ -410,10 +442,79 @@ const FX: Record<
     note(0.75, 196, 160, 0.5, 0.18);
   },
 };
+export type FxName = keyof typeof FX;
 const LIKE: Record<string, keyof typeof FX> = { over: 'trip' };
 export function play(name: keyof typeof FX, at = 0) {
   if (sound.on && ctx) FX[name](at);
 }
+// ---------- sounds that last as long as something runs ----------
+type Hum = 'bell' | 'motor' | 'magnet' | 'crank';
+const hums = new Map<Hum, { gain: GainNode; pitch: AudioParam[]; stop: () => void }>();
+/** `k` is how strong it is; 0 is silent. */
+export function keep(name: Hum, k: number) {
+  const now = hums.get(name);
+  if (!ctx || !sound.on || k <= 0) {
+    if (now) {
+      hums.delete(name);
+      now.gain.gain.setTargetAtTime(0, ctx?.currentTime ?? 0, 0.04);
+      setTimeout(now.stop, 400);
+    }
+    return;
+  }
+  const at = ctx.currentTime;
+  if (now) {
+    now.gain.gain.setTargetAtTime(k * LOUD[name], at, 0.05);
+    now.pitch.forEach((p, i) => p.setTargetAtTime(TONES[name][i] * (name === 'bell' ? 1 : 0.6 + 0.4 * k), at, 0.08));
+    return;
+  }
+  const gain = ctx.createGain(),
+    all: AudioScheduledSourceNode[] = [],
+    pitch: AudioParam[] = [];
+  gain.gain.value = 0;
+  gain.gain.setTargetAtTime(k * LOUD[name], at, 0.03);
+  gain.connect(out);
+  // a bell is struck many times a second, so its tones are chopped
+  const chop = ctx.createGain();
+  chop.connect(gain);
+  if (name === 'bell') {
+    const beat = ctx.createOscillator(),
+      deep = ctx.createGain();
+    beat.type = 'sawtooth';
+    beat.frequency.value = 21;
+    deep.gain.value = -0.45;
+    chop.gain.value = 0.55;
+    beat.connect(deep).connect(chop.gain);
+    beat.start();
+    all.push(beat);
+  }
+  TONES[name].forEach((f, i) => {
+    const o = ctx!.createOscillator(),
+      v = ctx!.createGain();
+    o.type = name === 'bell' ? 'sine' : i ? 'sawtooth' : 'triangle';
+    o.frequency.value = f;
+    v.gain.value = 1 / (i + 1);
+    o.connect(v).connect(chop);
+    o.start();
+    all.push(o);
+    pitch.push(o.frequency);
+  });
+  hums.set(name, {
+    gain,
+    pitch,
+    stop: () => {
+      all.forEach((o) => o.stop());
+      gain.disconnect();
+    },
+  });
+}
+const TONES: Record<Hum, number[]> = {
+    bell: [2093, 4310, 5870],
+    motor: [92, 184, 371],
+    magnet: [100, 200],
+    crank: [58, 117, 236],
+  },
+  LOUD: Record<Hum, number> = { bell: 0.12, motor: 0.09, magnet: 0.05, crank: 0.1 };
+export const silence = () => hums.forEach((_, n) => keep(n, 0));
 export const bad = (r: string) => play(LIKE[r] ?? ((r in FX ? r : 'dark') as keyof typeof FX));
 /** The phone's own voice. If the phone has voices but none for this language, it stays silent: a wrong voice reads nonsense. */
 export function speak(text: string, lang: string) {

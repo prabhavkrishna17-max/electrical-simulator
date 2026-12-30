@@ -14,7 +14,7 @@ Sizes below are relative (S, M, L, XL). No dates are given because team size and
 
 ## Two tracks
 
-> **Update:** these are now two apps ([D26](decisions.md)). The simple game, `apps/game`, is **built: twenty levels in twenty places, and endless repair calls** ([D33, D34](decisions.md)). It needs play tests on real phones, and checks by an electrician and by Tamil and Hindi speakers. The G steps below are the realistic practice inside the work app, `apps/pro`.
+> **Update:** these are now two apps ([D26](decisions.md)). The simple game, `apps/game`, is **built: a path of forty steps with experiments, twenty jobs, guessing and repairs, and an own practice board** ([D33, D34, D35](decisions.md)). It needs play tests on real phones, and checks by an electrician and by Tamil and Hindi speakers. The G steps below are the realistic practice inside the work app, `apps/pro`.
 
 The app has a game (**Play**) and a design tool (**Plan**). Each is useful alone, so they are separate tracks that share component names, checks and sourced engineering data.
 

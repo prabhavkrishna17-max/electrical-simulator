@@ -132,6 +132,58 @@ function alone(w: Lying) {
   for (let i = 1; i <= TIP; i++)
     w.pts[N + i].set(w.end.x + s * ((i / TIP) * 0.54 - 0.1), w.end.y + k * ((i / TIP) * 0.54 - 0.1), w.end.z);
 }
+/** How long the way is up to each point, seen from above. */
+export function lengths(P: T.Vector3[], S: Float64Array) {
+  S[0] = 0;
+  for (let i = 1; i < P.length; i++) S[i] = S[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y);
+}
+/** How high a wire must lie at each of its points, so that it rests on the parts and on the wires below it. -1: nothing is there. */
+export function heights(
+  P: T.Vector3[],
+  r: number,
+  parts: Block[],
+  below: { pts: T.Vector3[]; r: number }[],
+  over: (b: Block, i: number) => boolean,
+  H: Float64Array,
+) {
+  P.forEach((p, i) => {
+    let h = -1;
+    for (const b of parts)
+      if (over(b, i)) {
+        const dx = Math.max(b.x0 - p.x, 0, p.x - b.x1),
+          dy = Math.max(b.y0 - p.y, 0, p.y - b.y1),
+          d = Math.hypot(dx, dy);
+        if (d < r) h = Math.max(h, b.top + Math.sqrt(r * r - d * d) + 0.01);
+      }
+    for (const o of below) {
+      const Q = o.pts,
+        R = (r + o.r) * 1.05 + 0.006;
+      if (Math.abs(p.x - Q[0].x) > 7) continue;
+      for (let k = 0; k < Q.length - 1; k++) {
+        const a = Q[k],
+          b = Q[k + 1];
+        if (
+          p.x < Math.min(a.x, b.x) - R ||
+          p.x > Math.max(a.x, b.x) + R ||
+          p.y < Math.min(a.y, b.y) - R ||
+          p.y > Math.max(a.y, b.y) + R
+        )
+          continue;
+        const ex = b.x - a.x,
+          ey = b.y - a.y,
+          u = clamp(((p.x - a.x) * ex + (p.y - a.y) * ey) / (ex * ex + ey * ey || 1), 0, 1),
+          d = Math.hypot(a.x + ex * u - p.x, a.y + ey * u - p.y);
+        if (d < R) h = Math.max(h, lerp(a.z, b.z, u) + Math.sqrt(R * R - d * d));
+      }
+    }
+    H[i] = h;
+  });
+}
+/** A wire is stiff: it rises to a crossing and falls after it in a soft curve. */
+export function bow(z: number, i: number, S: Float64Array, H: Float64Array, last: number) {
+  for (let m = 0; m <= last; m++) if (H[m] > 0) z = Math.max(z, H[m] - 0.9 * (S[i] - S[m]) ** 2);
+  return z;
+}
 const S = new Float64Array(N + 1 + TIP),
   H = new Float64Array(N + 1 + TIP);
 /** Lay the wires down one after another, the first at the bottom. */
@@ -140,49 +192,12 @@ export function settle(ws: Lying[], bs: Block[]) {
     alone(w);
     const P = w.pts,
       last = N + TIP;
-    S[0] = 0;
-    for (let i = 1; i <= last; i++) S[i] = S[i - 1] + Math.hypot(P[i].x - P[i - 1].x, P[i].y - P[i - 1].y);
-    for (let i = 0; i <= last; i++) {
-      const p = P[i];
-      let h = -1;
-      for (const b of bs)
-        if (b.hole !== w.hole && (b.hole || S[i] > 0.6)) {
-          const dx = Math.max(b.x0 - p.x, 0, p.x - b.x1),
-            dy = Math.max(b.y0 - p.y, 0, p.y - b.y1),
-            d = Math.hypot(dx, dy);
-          if (d < w.r) h = Math.max(h, b.top + Math.sqrt(w.r * w.r - d * d) + 0.01);
-        }
-      for (let j = 0; j < n; j++) {
-        const o = ws[j],
-          Q = o.pts,
-          R = (w.r + o.r) * 1.05 + 0.006;
-        if (Math.abs(p.x - o.base.x) > 7) continue;
-        for (let k = 0; k < last; k++) {
-          const a = Q[k],
-            b = Q[k + 1];
-          if (
-            p.x < Math.min(a.x, b.x) - R ||
-            p.x > Math.max(a.x, b.x) + R ||
-            p.y < Math.min(a.y, b.y) - R ||
-            p.y > Math.max(a.y, b.y) + R
-          )
-            continue;
-          const ex = b.x - a.x,
-            ey = b.y - a.y,
-            u = clamp(((p.x - a.x) * ex + (p.y - a.y) * ey) / (ex * ex + ey * ey || 1), 0, 1),
-            d = Math.hypot(a.x + ex * u - p.x, a.y + ey * u - p.y);
-          if (d < R) h = Math.max(h, lerp(a.z, b.z, u) + Math.sqrt(R * R - d * d));
-        }
-      }
-      H[i] = h;
-    }
-    // A wire is stiff: it rises to a crossing and falls after it in a soft curve.
+    lengths(P, S);
+    heights(P, w.r, bs, ws.slice(0, n), (b, i) => b.hole !== w.hole && (!!b.hole || S[i] > 0.6), H);
     const total = S[last];
     for (let i = 0; i <= last; i++) {
-      let z = P[i].z;
-      for (let m = 0; m <= last; m++) if (H[m] > 0) z = Math.max(z, H[m] - 0.9 * (S[i] - S[m]) ** 2);
       const ends = smoothstep(S[i], 0, 0.4) * (w.hole ? smoothstep(total - 0.44 - S[i], 0, 0.3) : 1);
-      w.z[i] = lerp(P[i].z, z, ends);
+      w.z[i] = lerp(P[i].z, bow(P[i].z, i, S, H, last), ends);
     }
     for (let i = 0; i <= last; i++) P[i].z = w.z[i];
   });

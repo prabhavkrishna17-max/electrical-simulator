@@ -13,7 +13,7 @@ from fontTools.varLib import instancer
 
 here = Path(__file__).resolve().parent.parent
 text = {c for f in ("src/words.ts", "src/screens.ts") for c in (here / f).read_text(encoding="utf8")} | {chr(c) for c in range(32, 127)} | set("\u200c\u200d\u25cc")
-GROUPS = {"latin": ("baloo-2-latin-", lambda c: ord(c) < 0x900), "devanagari": ("baloo-2-devanagari-", lambda c: 0x900 <= ord(c) < 0x980 or c in "\u200c\u200d\u25cc"), "tamil": ("baloo-thambi-2-tamil-", lambda c: 0xB80 <= ord(c) < 0xC00 or c in "\u200c\u200d\u25cc")}
+GROUPS = {"latin": ("baloo-2-latin-", lambda c: ord(c) < 0x900 or 0x200E <= ord(c) < 0x2300), "devanagari": ("baloo-2-devanagari-", lambda c: 0x900 <= ord(c) < 0x980 or c in "\u200c\u200d\u25cc"), "tamil": ("baloo-thambi-2-tamil-", lambda c: 0xB80 <= ord(c) < 0xC00 or c in "\u200c\u200d\u25cc")}
 out = here / "src/fonts"
 used = {}
 for name, (start, mine) in GROUPS.items():

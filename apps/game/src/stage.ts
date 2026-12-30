@@ -1,11 +1,13 @@
 import * as T from 'three';
 import { forget, makeGear, type Gear } from './gear';
 import { BOARD, type Level, type Placed, type Place, type Result, type State } from './levels';
+import type { Room } from './labs';
 import { blocks, ground, makeLying, mouth, mouths, N, seat, settle, TIP, type Block, type Lying } from './lay';
-import { FILL, Photo, TALL, type View } from './photo';
+import { FILL, Photo, TALL, type Shot, type View } from './photo';
 import { cap, flowing, pvc, PVC, Rope, sleeve, strands } from './wires';
 import { DRUM, STEP } from './sound';
 import { Sparks } from './sparks';
+import type { Kit, Point, Toy } from './toy';
 
 // The camera, seen from the board, in board units. render/board.py took the photographs with the same numbers.
 const AIM = 4.83,
@@ -20,6 +22,13 @@ const { box: BOX, row: ROW, side: SIDE } = BOARD,
 const tube = (t: number) =>
     t < 0.07 ? 0.6 : t < 0.22 ? 0.02 : t < 0.3 ? 0.45 : t < 0.52 ? 0.05 : t < 0.6 ? 0.85 : t < 0.68 ? 0.3 : 1,
   soft = (s: number) => (t: number) => 1 - Math.exp(-t / s);
+const CLOSE: Partial<Record<Room, [number, number]>> = {
+  lab: [0.68, -0.26],
+  through: [0.68, -0.26],
+  broken: [0.68, -0.26],
+  birds: [0.76, 0.24],
+  crank: [0.84, -0.07],
+};
 const WAKE: Record<Place, (t: number) => number> = {
   bulb: soft(0.07),
   fan: tube,
@@ -177,7 +186,10 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
     busy = true,
     fixed: T.Object3D[] = [],
     lv: Level,
-    home = true,
+    mode: 'home' | 'wire' | 'lab' = 'home',
+    toy: Toy | null = null,
+    /** The experiment has all its pictures. */ set = false,
+    bench = new T.Group(),
     placed: Placed = {},
     held = '',
     over = '',
@@ -389,15 +401,26 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
   function look() {
     const asp = size.w / size.h,
       low = asp > 1.2 && size.h < 560;
+    // half the height that is seen, and its middle. A phone held sideways comes closer to what matters
+    const [half, mid] =
+      mode === 'home'
+        ? asp > 1
+          ? [0.86, 0.08]
+          : [1, 0]
+        : !low
+          ? [1, 0]
+          : mode === 'wire'
+            ? [0.8, 0.09]
+            : (CLOSE[toy!.room] ?? [1, 0]);
     view.asp = asp;
-    view.e = Math.min(home ? (asp > 1 ? 0.86 : 1) : low ? 0.8 : 1, 2.2 / asp);
-    view.y = home ? (asp > 1 ? 0.08 : 0) : low ? 0.09 : 0;
+    view.e = Math.min(half, 2.2 / asp);
+    view.y = mid;
     const z = smoothstep(zoom, 0, 1),
       e = view.e * (1 - 0.2 * z),
       y = Math.min(1 - e, view.y + 0.2 * z);
     view.e = e;
     view.y = y;
-    view.x = !home && (lv?.id === 'pump' || lv?.id === 'bath') ? z * clamp(TALL - e * asp, 0, 0.16) : 0;
+    view.x = mode === 'wire' && (lv?.id === 'pump' || lv?.id === 'bath') ? z * clamp(TALL - e * asp, 0, 0.16) : 0;
     photo.view(view); // the water falls at the right edge of the picture
     const q = NEAR * HALF;
     cam.projectionMatrix.makePerspective(q * (view.x - e * asp), q * (view.x + e * asp), q * (y + e), q * (y - e), NEAR, END);
@@ -407,9 +430,17 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
     }
     cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   }
-  const where = (x: number, y: number, z: number) => {
+  const where = (x: number, y: number, z = 0.44) => {
     V.set(x, y, z).project(cam);
     return { x: ((V.x + 1) / 2) * size.w, y: ((1 - V.y) / 2) * size.h };
+  };
+  /** The point of the board under a point of the screen. */
+  const point = (px: number, py: number, z = 0.44): Point => {
+    V.set((px / size.w) * 2 - 1, 1 - (py / size.h) * 2, 0.5)
+      .unproject(cam)
+      .sub(cam.position);
+    const k = (z - cam.position.z) / V.z;
+    return { x: cam.position.x + V.x * k, y: cam.position.y + V.y * k };
   };
   const holeAt = (id: string) => lv.holes.find((h) => h.id === id)!;
   function blast(x: number, y: number, z: number, k: number) {
@@ -418,12 +449,74 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
     photo.blast(k, V.x * view.e * view.asp + view.x, V.y * view.e + view.y);
     spark.position.set(x, y, z + 1);
   }
-  async function pictures(shot: Place | 'home') {
+  const shot = (): Shot => (mode === 'home' ? 'home' : mode === 'lab' ? toy!.room : lv.id);
+  /** What an experiment may use of the stage. */
+  function kit(group: T.Group): Kit {
+    const add = <O extends T.Object3D>(o: O, x = 0, y = 0, z = 0) => {
+      o.position.set(x, y, z);
+      group.add(o);
+      return o;
+    };
+    return {
+      calm,
+      photo,
+      group,
+      sparks,
+      haze: (c, d) => add(haze(c, d)),
+      hide(g, x, y, z) {
+        const m = add(new T.Mesh(g, hidden), x, y, z);
+        m.renderOrder = -5;
+        return m;
+      },
+      shade(w, h, x, y, z) {
+        const m = add(new T.Mesh(new T.PlaneGeometry(w, h), shade), x, y, z);
+        m.receiveShadow = true;
+        m.renderOrder = 5;
+      },
+      // the photographs were taken with the camera that stands here
+      onPhoto(x, y, z = 0) {
+        V.set(x, y, z).applyMatrix4(cam.matrixWorldInverse);
+        return { x: V.x / -V.z / HALF, y: V.y / -V.z / HALF };
+      },
+      where,
+      point,
+      screen: (s) => ({
+        x: ((s.x - view.x) / (view.e * view.asp) + 1) * 0.5 * size.w,
+        y: (1 - (s.y - view.y) / view.e) * 0.5 * size.h,
+      }),
+      spot: (px, py) => ({
+        x: ((px / size.w) * 2 - 1) * view.e * view.asp + view.x,
+        y: (1 - (py / size.h) * 2) * view.e + view.y,
+      }),
+      async card(name, half, order) {
+        const c = await photo.card(name, half, order);
+        group.add(c.mesh);
+        return c;
+      },
+      blast,
+      shake(k) {
+        shake = Math.max(shake, k);
+      },
+    };
+  }
+  function putAway() {
+    toy = null;
+    set = false;
+    bench.traverse((o) => {
+      if (!(o instanceof T.Mesh)) return;
+      o.geometry.dispose();
+      for (const m of [o.material].flat() as T.Material[]) if (m !== hidden && m !== shade) m.dispose();
+    });
+    scene.remove(bench);
+    bench = new T.Group();
+  }
+  async function pictures(more?: () => Promise<void>) {
     const my = ++turn;
     canvas.style.transition = 'none';
     canvas.style.opacity = '0';
     try {
-      await photo.show(shot, night, wide());
+      await photo.show(shot(), mode === 'wire' ? night : 0, wide());
+      if (my === turn) await more?.();
     } catch (e) {
       console.error(e);
     }
@@ -448,7 +541,7 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
     still = false;
     torch.shadow.map?.dispose();
     torch.shadow.map = null;
-    void pictures(home ? 'home' : lv.id);
+    void pictures();
   });
 
   return {
@@ -460,11 +553,12 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
       gl.setPixelRatio(ratio());
       gl.setSize(w, h, false);
       look();
-      if (was !== wide() && turn) void pictures(home ? 'home' : lv.id);
+      if (was !== wide() && turn) void pictures();
     },
     /** The first screen: a house in the evening, with one bulb burning for every finished place. */
     lobby(done: number, fresh: boolean) {
-      home = true;
+      putAway();
+      mode = 'home';
       wantFlow = flow = 0;
       wake();
       night = 0;
@@ -476,12 +570,13 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
       bulbs = bulbs.map((_, i) => (i < done - (fresh ? 1 : 0) ? 1 : 0));
       dead = 0;
       look();
-      void pictures('home');
+      void pictures();
     },
     load(level: Level, order: number) {
       wantFlow = flow = fade = 0;
       wake();
-      home = false;
+      putAway();
+      mode = 'wire';
       lv = level;
       night = order;
       placed = {};
@@ -495,10 +590,28 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
       (soot.material as T.MeshBasicMaterial).opacity = 0;
       setWires();
       look();
-      void pictures(level.id);
+      void pictures();
+    },
+    /** An experiment: its own picture, and everything it moves. */
+    async lab(make: (k: Kit) => Toy) {
+      putAway();
+      mode = 'lab';
+      wantLit = power = false;
+      wantFlow = flow = night = 0;
+      live = burning = fell = -1;
+      lit = flash = shake = arcing = zoom = wantZoom = 0;
+      sparks.clear();
+      scene.add(bench);
+      const mine = (toy = make(kit(bench)));
+      look();
+      wake();
+      await pictures(async () => {
+        await mine.load();
+        if (toy === mine) set = true;
+      });
     },
     /** Fetch the next place while the player is busy with this one. */
-    soon(id: Place, order: number) {
+    soon(id: Shot, order: number) {
       void photo.ready(id, order, wide());
     },
     place(p: Placed) {
@@ -551,14 +664,8 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
       over = id;
     },
     /** Pointer position on the board. */
-    point(px: number, py: number) {
-      V.set((px / size.w) * 2 - 1, 1 - (py / size.h) * 2, 0.5)
-        .unproject(cam)
-        .sub(cam.position);
-      const k = (0.44 - cam.position.z) / V.z;
-      return { x: cam.position.x + V.x * k, y: cam.position.y + V.y * k };
-    },
-    screen: (x: number, y: number, z = 0.44) => where(x, y, z),
+    point,
+    screen: where,
     plugAt: (id: string) => cables.find((c) => c.id === id)!.pos,
     power(on: boolean) {
       power = on;
@@ -654,18 +761,23 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
         arcing > 0 ||
         !!held ||
         sparks.busy ||
-        (home && bulbs.some((b, i) => b !== +(i < bulbGoal))) ||
-        (lit > 0 && !wantLit);
+        (mode === 'home' && bulbs.some((b, i) => b !== +(i < bulbGoal))) ||
+        (mode !== 'lab' && lit > 0 && !wantLit);
       if (fade > 0 && (fade -= dt) <= 0) wantFlow = 0;
       shake = Math.max(0, shake - dt * 1.9);
       flash = Math.max(0, flash * Math.exp(-dt * 9) - dt * 0.05);
       zoom = clamp(zoom + (wantZoom - zoom) * Math.min(1, dt * 1.6), 0, 1);
       look();
+      if (set && toy) {
+        if (toy.tick(t, dt)) busy = true;
+        lit = toy?.lit ?? 0;
+      }
       if (live >= 0) live += dt;
       const goal = wantLit ? faint * (calm ? 1 : WAKE[lv.id](live)) : 0;
-      lit = wantLit ? lerp(lit, goal, Math.min(1, dt * 40)) : Math.max(0, lit - dt * 5);
-      const beat = lv && !home && lv.id === 'sound' && live > 0 && !calm ? thump(live) : 0;
-      if (home) {
+      if (mode !== 'lab') lit = wantLit ? lerp(lit, goal, Math.min(1, dt * 40)) : Math.max(0, lit - dt * 5);
+      const wiring = mode === 'wire',
+        beat = lv && wiring && lv.id === 'sound' && live > 0 && !calm ? thump(live) : 0;
+      if (mode === 'home') {
         dead += dt;
         bulbs = bulbs.map((b, i) =>
           i < bulbGoal
@@ -685,9 +797,8 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
       photo.blast(flash, photo.mesh.material.uniforms.flashAt.value.x, photo.mesh.material.uniforms.flashAt.value.y);
       spark.intensity = flash * 260;
       photo.tick(t, dt, beat ? lit * (0.8 + 0.2 * beat) : lit, wantLit ? live : -1, beat, calm);
+      torch.visible = room.visible = wiring || toy?.room === 'lab';
       for (const o of [
-        torch,
-        room,
         board,
         catcher,
         ...(gear ? [gear.group] : []),
@@ -697,10 +808,15 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
         ...fixed,
         ...cables.flatMap((c) => [c.rope.mesh, c.tip, c.mark]),
       ])
-        o.visible = !home;
-      if (home) for (const c of cables) c.glow.visible = false;
-      photo.wheel.visible = !home && lv.id === 'wheel';
-      if (!home) {
+        o.visible = wiring;
+      if (!wiring) for (const c of cables) c.glow.visible = false;
+      photo.wheel.visible = wiring && lv.id === 'wheel';
+      if (mode === 'lab') {
+        if (scene.environment !== envs.off) scene.environment = envs.off;
+        shade.opacity = 0.6;
+        room.intensity = 0;
+      }
+      if (wiring) {
         const fill = FILL[lv.id] ?? [0, 0, 0];
         room.color.setRGB(...(fill as [number, number, number]));
         room.intensity = lit * 3.2;

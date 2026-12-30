@@ -17,6 +17,7 @@ from PIL import Image, ImageFilter
 import board
 import kit as k
 import places
+import labs
 
 SIZES = {"center": (1000, 1728), "wide": (1600, 720)}
 ENV_TOP = 8.0  # light above this is cut off in the env picture; stage.ts knows it
@@ -115,7 +116,7 @@ def middle_away(p):
     return p
 
 
-def shoot(place, state, part, out, order=0, step=0, small=1.0, samples=64):
+def shoot(place, state, part, out, order=0, step=0, small=1.0, samples=64, parts=()):
     scene = k.reset(samples)
     on = state == "on"
     places.PHASE[0], places.BLUR[0] = (step * math.pi / (6 if part == "blur" else 12), part == "blur")
@@ -123,17 +124,29 @@ def shoot(place, state, part, out, order=0, step=0, small=1.0, samples=64):
     places.FLOW[0] = places.more.STEP[0] = step
     places.more.WEAK[0] = part == "weak"
     places.WHEEL_SHOW[0] = {"front": ("front",)}.get(part, ("legs", "plate"))
+    if place == "piece":
+        return piece(scene, part, out)
     if part in ("wheel", "cars"):
         return sprite(scene, on, part, out, samples)
-    places.PLACES[place](on)
+    if place == "thing":
+        return thing(scene, part, out)
+    if place == "lab":
+        labs.lab(on, parts)
+    else:
+        {**places.PLACES, **labs.LABS}[place](on)
     root = places.ROOT[0]
-    if root and part not in ("env", "front"):
+    if part == "patch":  # only the board of the science room, with some parts on it
+        frame(scene, SIZES["center"], small, patch_box())
+        a = render(scene, out)
+        return develop(bloom(a[..., :3], SIZES["center"][1] * small), out, scene, 92)
+    if root and part not in ("env", "front") and place not in labs.LABS:
         board.build(root, place, order)
     if part == "env":
         c = scene.camera
         c.data.type, c.data.panorama_type = "PANO", "EQUIRECTANGULAR"
         c.matrix_world = root.matrix_world @ Matrix.Translation((0, 3.5 * board.U, 3.5 * board.U))
-        board.build(root, place, order)
+        if place not in labs.LABS:
+            board.build(root, place, order)
         c.data.dof.use_dof = False
         frame(scene, (128, 64))
         a = np.roll(render(scene, out)[..., :3], -32, axis=1)  # three.js counts the angle from another side
@@ -151,6 +164,47 @@ def shoot(place, state, part, out, order=0, step=0, small=1.0, samples=64):
         k.lamp("AREA", (x, y - 14, z), 1500, (1.0, 0.78, 0.55), 6, look=(x, y, z))
     a = render(scene, out)
     develop(bloom(a[..., :3], SIZES["center"][1] * small), out, scene, 80, a[..., 3] if part == "front" else None)
+
+
+def patch_box():
+    """The part of the tall picture where parts can stand on the practice board."""
+    (a, b), (c, d) = board.spot(-3.08, 6.9), board.spot(3.08, 1.9)
+    return max(0, a), b, min(1, c), d
+
+
+def thing(scene, name, out):
+    """Something the player moves over the board: alone, with its shadow, seen from where the board is seen."""
+    root = places.start((0, 0, 1.5), -12)
+    k.sky(color=(0.42, 0.42, 0.4))
+    w, h = labs.THINGS[name]
+    g = labs.lying(name)
+    g.parent, g.location, g.scale = root, (0, 3.0 * board.U, 0), (board.U,) * 3
+    floor = k.sheet(0.5, 0.5, k.plain(0xB08A5A, 0.8), (0, 3.0 * board.U, 0), up=root)
+    floor.is_shadow_catcher = True
+    up = 1.35 if name.startswith("probe") else 0
+    (a, b), (c, d) = board.spot(-w / 2, 3.0 + up + h / 2), board.spot(w / 2, 3.0 + up - h / 2)
+    frame(scene, tuple(v * 2 for v in SIZES["center"]) if name == "tape" else SIZES["center"], 1.4, (a, b, c, d))
+    scene.render.film_transparent = True
+    scene.camera.data.dof.use_dof = False
+    a = render(scene, out)
+    develop(a[..., :3], out, scene, 90, a[..., 3])
+
+
+def piece(scene, name, out):
+    """Something the game moves in a place without a board: alone, from the front."""
+    half, up = labs.piece(name)
+    c = bpy.data.objects.new("camera", bpy.data.cameras.new("camera"))
+    scene.collection.objects.link(c)
+    scene.camera = c
+    c.location, c.rotation_euler = (0, -4, up), (math.pi / 2, 0, 0)
+    c.data.sensor_width = 24
+    c.data.lens = 12 / (half / 4)
+    c.data.clip_end = 500
+    scene.render.film_transparent = True
+    size = {"wheel": 620}.get(name, 320)
+    frame(scene, (size, size))
+    a = render(scene, out)
+    develop(a[..., :3], out, scene, 90, a[..., 3])
 
 
 def sprite(scene, on, part, out, samples):
@@ -187,7 +241,9 @@ if __name__ == "__main__":
     p.add_argument("place"), p.add_argument("state"), p.add_argument("part"), p.add_argument("out")
     p.add_argument("--order", type=int, default=0), p.add_argument("--step", type=int, default=0)
     p.add_argument("--small", type=float, default=1), p.add_argument("--samples", type=int, default=64)
+    p.add_argument("--parts", default="", help="for the practice board: bulb:on@a,button:up@b")
     o = p.parse_args()
     t = time.time()
-    shoot(o.place, o.state, o.part, o.out, o.order, o.step, o.small, o.samples)
+    parts = [((q.split(":")[0], q.split(":")[1].split("@")[0]), q.split("@")[1]) for q in o.parts.split(",") if q]
+    shoot(o.place, o.state, o.part, o.out, o.order, o.step, o.small, o.samples, parts)
     print("SHOT", o.out, round(time.time() - t), "s")

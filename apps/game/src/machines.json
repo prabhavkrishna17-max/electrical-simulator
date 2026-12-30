@@ -23,6 +23,8 @@
     "clinic": 300,
     "factory": 1500,
     "mill": 3600,
-    "stadium": 6000
+    "stadium": 6000,
+    "led": 9,
+    "iron": 1000
   }
 }
