@@ -133,7 +133,7 @@ Phases 2 and 4 can run in parallel with two developers. With one, finish electri
 2. Test speed on low-cost Android phones.
 3. Native speakers from the trade correct the Tamil and Hindi.
 4. Run the tests automatically on every push.
-5. World 2: fan with regulator, staircase two-way switch, more rooms.
+5. World 2: fan with regulator and staircase two-way switch (**built**), more rooms.
 
 Service calls (World 5) are built.
 

@@ -12,6 +12,7 @@
   "rccbSensitivity": { "value": 0.03, "unit": "A", "source": "30 mA domestic limit, CEA Safety Regulations 2023 (docs/10-standards-register.md)", "verification": "secondary_source" },
   "touchVoltageLimit": { "value": 50, "unit": "V", "source": "Conventional 50 V AC limit (docs/06-electrical-engine.md ELEC-14)", "verification": "planning_default" },
   "testerGlowVoltage": { "value": 90, "unit": "V", "source": "Game assumption for a neon screwdriver tester", "verification": "planning_default" },
+  "regulatorMaxResistance": { "value": 900, "unit": "ohm", "source": "Game assumption: series resistance of the fan regulator in its slowest position, falling evenly to zero. Real step regulators mostly use capacitors.", "verification": "planning_default" },
   "strayLeakageConductance": { "value": 1e-9, "unit": "S", "source": "Numerical aid: ties unconnected parts weakly to earth", "verification": "planning_default" },
   "thermalTimeScale": { "value": 10, "unit": "x", "source": "Game speed-up for slow breaker trips; shown to the player", "verification": "planning_default" },
   "looseJointResistance": { "value": 1.5, "unit": "ohm", "source": "Game assumption for a wire under a screw that is only just touching. Falls evenly to zero as the screw is tightened.", "verification": "planning_default" },

@@ -2,8 +2,8 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { TRUNK_Y } from '../game/routing';
 import { deviceOf, type ApplianceId, type Colour, type Device, type Wire } from '../game/types';
-import { buildAppliance, buildBody, buildDriver, buildTester, MAT, smokeTexture, mesh, std, type Body } from './parts';
-import { LIGHTS, roomParts, type Look } from './room';
+import { buildAppliance, buildBody, dialAngle, buildDriver, buildTester, MAT, smokeTexture, mesh, std, type Body } from './parts';
+import { FAN, LIGHTS, roomParts, type Look } from './room';
 import { cutWall, look, mix, propLight, ready } from './surfaces';
 import { calendarTexture } from './textures';
 
@@ -62,21 +62,30 @@ export class World {
   }
 
   private buildRoom() {
-    const light = propLight(), groups = new Map<Look, T.BufferGeometry[]>(); let first = true;
-    for (const { look: l, geometry, chart } of roomParts()) {
+    const light = propLight(), groups = new Map<Look, T.BufferGeometry[]>(), blades: T.BufferGeometry[] = []; let first = true;
+    for (const { look: l, geometry, chart, blade } of roomParts()) {
       if (chart) { const m = new T.Mesh(geometry, look(l, true, first)); first = false; m.receiveShadow = true; this.scene.add(m); continue; }
       const g = geometry.index ? geometry.toNonIndexed() : geometry, n = geometry.attributes.position.count, raw = light.take(n), ix = geometry.index;
       const total = g.attributes.position.count;
       for (let s = 0; s < 4; s++) { const c = new Uint8Array(total * 3); for (let i = 0; i < total; i++) { const v = ix ? ix.getX(i) : i; for (let k = 0; k < 3; k++) c[i * 3 + k] = raw[v * 12 + s * 3 + k]; } g.setAttribute(`l${s}`, new T.BufferAttribute(c, 3, true)); }
+      if (blade) { blades.push(g.translate(-FAN[0], -FAN[1], -FAN[2])); continue; }
       groups.set(l, [...(groups.get(l) ?? []), g]);
     }
     for (const [l, list] of groups) { const m = new T.Mesh(mergeGeometries(list), look(l, false)); m.receiveShadow = true; this.scene.add(m); }
+    this.fan.position.set(...FAN); this.fan.add(new T.Mesh(mergeGeometries(blades), look('fan', false)), this.blur); this.blur.rotation.x = Math.PI / 2; this.scene.add(this.fan);
     const cal = new T.Mesh(new T.PlaneGeometry(0.24, 0.36), std(0xffffff, 0.75, 0, { map: calendarTexture() })); cal.position.set(0.61, 1.62, 0.003); cal.castShadow = cal.receiveShadow = true;
     this.scene.add(cal, mesh(new T.CylinderGeometry(0.002, 0.002, 0.012, 10).rotateX(Math.PI / 2), MAT.steel, 0.61, 1.788, 0.006));
   }
 
+  // ---------- the ceiling fan ----------
+  private fan = new T.Group(); private fanTo = 0; private turns = 0;
+  private blur = new T.Mesh(new T.RingGeometry(0.12, 0.58, 48), new T.MeshBasicMaterial({ color: 0x3a372f, transparent: true, opacity: 0, side: T.DoubleSide, depthWrite: false }));
+  /** Share of full speed. A real fan needs some seconds to speed up and slow down. */
+  setFan(share: number) { this.fanTo = share; this.wake(); }
+  setDials(s: Record<string, number>) { for (const b of this.bodies.values()) for (const w in b.dials) b.dials[w].rotation.z = dialAngle(s[w] ?? 5); this.wake(); }
+
   load(devices: Device[]) {
-    this.stage.clear(); this.bodies.clear(); this.setWires([]); this.stub(null); this.driveTo(null); this.setHeat({});
+    this.stage.clear(); this.fanTo = this.turns = 0; this.bodies.clear(); this.setWires([]); this.stub(null); this.driveTo(null); this.setHeat({});
     for (const d of devices) { const b = buildBody(d); this.bodies.set(d.id, b); this.stage.add(b.root); }
     this.levers = this.leversTo = 0; this.wiring = true; this.room();
   }
@@ -231,7 +240,7 @@ export class World {
     const real = this.last ? (now - this.last) / 1000 : 0, dt = Math.min(real, 0.1); this.last = now;
     this.onFrame(Math.min(real, 1)); // true time, so breakers trip on time on slow phones too
     if (!this.started) return;
-    const flowing = this.runs.some((r) => r.dots.visible);
+    const flowing = this.runs.some((r) => r.dots.visible) || this.fanTo > 0 || this.turns > 0.01;
     if (!flowing && now > this.busyUntil) return; // save battery when nothing moves
     this.keepSmooth(real);
     const ease = 1 - Math.exp(-dt * 7);
@@ -248,6 +257,8 @@ export class World {
         const h = s ** 0.4; l.filament.color.setRGB(0.04 + h * 14, 0.036 + s * 8, 0.032 + s * 3.4);
       }
     }
+    this.turns += (this.fanTo - this.turns) * (1 - Math.exp(-dt * (this.fanTo > this.turns ? 1.1 : 0.5)));
+    this.fan.rotation.y -= dt * this.turns * (this.calm ? 1.2 : 19); (this.blur.material as T.MeshBasicMaterial).opacity = this.calm ? 0 : this.turns ** 2 * 0.2; // seen from below it turns anticlockwise
     this.levers += (this.leversTo - this.levers) * Math.min(1, ease * 2.5);
     for (const l of this.bodies.get('db')?.levers ?? []) { l.position.y = 0.045 + (this.levers - 0.5) * 0.02; l.rotation.x = (0.5 - this.levers) * 0.9; }
     // The work light is full while wiring and turned down once the house has light.

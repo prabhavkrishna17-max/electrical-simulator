@@ -137,6 +137,49 @@ describe('levels', () => {
   });
 });
 
+describe('fan with regulator', () => {
+  const l = lv('fan-speed'), at = (k: number, o: Partial<Setup> = {}) => setup(l.guide, { switches: { s1: true }, dial: { r1: k }, ...o });
+  it('by hand: 75 W fan is 705.3 ohm; slowest step adds 900 ohm, so 230 / 1605.8 = 0.143 A and 44% voltage', () => {
+    const r = run(l.devices, at(1)); expect(r.live).toBeCloseTo(0.1432, 3); expect(level(r, 'fan')).toBeCloseTo(0.439, 2);
+    expect(level(run(l.devices, at(3)), 'fan')).toBeCloseTo(705.3 / 1155.8, 2); expect(level(run(l.devices, at(5)), 'fan')).toBeGreaterThan(0.99);
+  });
+  it('the good wiring passes, and so does the regulator before the switch', () => {
+    expect(problems(l, at(2))).toEqual([]);
+    expect(problems(l, setup([['db.L', 'board.r1i'], ['board.r1o', 'board.s1i'], ['board.s1o', 'fan.b'], ['db.N', 'fan.a'], ['db.E', 'fan.E']]))).toEqual([]);
+  });
+  it('each mistake is named', () => {
+    const no = (a: string) => l.guide.filter(([x, y]) => x !== a && y !== a);
+    expect(problems(l, setup(no('fan.E')))).toEqual(['fanNoEarth']);
+    expect(problems(l, setup([...no('board.r1i').filter(([x]) => x !== 'board.r1o'), ['board.s1o', 'fan.a']]))).toEqual(['noSpeed']);
+    expect(problems(l, setup([...l.guide, ['db.L', 'fan.a']]))).toEqual(['fanNoControl']);
+    expect(problems(l, setup([['db.L', 'fan.a'], ['fan.b', 'board.r1i'], ['board.r1o', 'board.s1i'], ['board.s1o', 'db.N'], ['db.E', 'fan.E']]))).toEqual(['fanLive']);
+    expect(problems(l, setup([...l.guide, ['board.r1o', 'db.N']]))).toEqual(['trips']);
+    expect(diagnose(l, setup(no('fan.b'), { switches: { s1: true } }))).toBe('fanNoNeutral'); expect(diagnose(l, setup(no('fan.a')))).toBe('fanNoPhase'); expect(diagnose(l, at(3, { switches: {} }))).toBe('flipSwitch');
+  });
+});
+
+describe('one light, two switches', () => {
+  const l = lv('two-way'), all: Record<string, boolean>[] = [{}, { s1: true }, { s2: true }, { s1: true, s2: true }], lit = (g: [string, string][]) => all.map((switches) => level(run(l.devices, setup(g, { switches })), 'lamp2') > 0.9);
+  const N: [string, string] = ['db.N', 'lamp2.b'];
+  it('lit when both rockers agree; crossing the two joining wires turns that round, and both are fine', () => {
+    expect(lit(l.guide)).toEqual([true, false, false, true]); expect(problems(l, setup(l.guide))).toEqual([]);
+    const crossed: [string, string][] = [['db.L', 'boardA.s1c'], ['boardA.s11', 'boardB.s22'], ['boardA.s12', 'boardB.s21'], ['boardB.s2c', 'lamp2.a'], N];
+    expect(lit(crossed)).toEqual([false, true, true, false]); expect(problems(l, setup(crossed))).toEqual([]);
+  });
+  it('phase may start at either switch, and the hints follow', () => {
+    const other: [string, string][] = [['db.L', 'boardB.s2c'], ['boardA.s11', 'boardB.s21'], ['boardA.s12', 'boardB.s22'], ['boardA.s1c', 'lamp2.a'], N];
+    expect(problems(l, setup(other))).toEqual([]); expect(nextHint(l, setup(other))).toBeNull(); expect(nextHint(l, setup(other.slice(0, 1)))?.kind).toBe('add');
+  });
+  it('the shortcut with phase and neutral at both switches works, but leaves the dark holder live', () => {
+    const g: [string, string][] = [['db.L', 'boardA.s11'], ['db.N', 'boardA.s12'], ['db.L', 'boardB.s21'], ['db.N', 'boardB.s22'], ['boardA.s1c', 'lamp2.a'], ['boardB.s2c', 'lamp2.b']];
+    expect(lit(g)).toEqual([false, true, true, false]); expect(problems(l, setup(g))).toEqual(['liveWhenOff']);
+  });
+  it('mixing the middle and an outer screw gives a light that works in one position only', () => {
+    const g: [string, string][] = [['db.L', 'boardA.s1c'], ['boardA.s11', 'boardB.s2c'], ['boardA.s12', 'boardB.s22'], ['boardB.s21', 'lamp2.a'], N];
+    expect(lit(g)).toEqual([false, false, false, true]); expect(problems(l, setup(g))).toEqual(['notBoth']);
+  });
+});
+
 it('every parameter states its source and status', () => {
   for (const p of Object.values(params)) { expect(p.source.length).toBeGreaterThan(10); expect(p.verification).toBeTruthy(); }
 });
@@ -181,8 +224,8 @@ describe('service calls', () => {
     for (const c of calls) seen.set(c.fault, (seen.get(c.fault) ?? new Set()).add(c.symptom));
     const got = Object.fromEntries([...seen].map(([k, v]) => [k, [...v].sort()]));
     expect(got).toEqual({
-      broken: ['lampDead', 'socketDead'], loose: ['flicker', 'smell'], neutralSwitched: ['shockBulb'], swapped: ['socketSwapped'],
-      noEarth: ['tingle'], short: ['tripsOnSwitch'], crossed: ['wrongSwitch'],
+      broken: ['fanDead', 'lampDead', 'oneSwitch', 'socketDead'], loose: ['flicker', 'smell'], neutralSwitched: ['shockBulb'], swapped: ['socketSwapped'],
+      noEarth: ['tingle'], short: ['tripsOnSwitch'], crossed: ['wrongSwitch'], bypass: ['fanFast'], strapper: ['oneSwitch'], shortcut: ['shockBulb'],
     });
   });
   it('a broken wire is live at one end and dead at the other', () => {

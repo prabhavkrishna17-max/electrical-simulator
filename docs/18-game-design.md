@@ -36,7 +36,7 @@ Failure should be quick, funny and useful. A wrong connection gives a spark, a "
 | World | Jobs | What the player learns |
 |---|---|---|
 | 1. First light (**built**) | One bulb; add a switch; find the hidden danger; two lights; a safe socket | Complete circuit, phase and neutral, switching the phase, parallel, earth and RCCB |
-| 2. The room | Fan, socket, earth wire, staircase two-way switch | Earthing, conductor counts |
+| 2. The room (**fan and two-way switch built**) | Fan, socket, earth wire, staircase two-way switch | Earthing, conductor counts |
 | 3. The board | Split circuits, overloaded kitchen, earth leak, choose the breaker | MCB, RCCB, overload |
 | 4. The house | Wire a 1BHK on a budget; thick or thin wire; long run to a pump | Cable size, voltage drop, cost |
 | 5. Fault finder | Broken neutral, swapped wires, missing earth | Diagnosis |

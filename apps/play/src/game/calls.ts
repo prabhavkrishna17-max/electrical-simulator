@@ -1,14 +1,14 @@
 import { P } from '../sim/parameters';
 import { level, looseScrews, nextHint, problems, run, volts } from './engine';
 import { LEVELS } from './levels';
-import type { Level, Setup } from './types';
+import { STEPS, switchesOf, type Level, type Setup } from './types';
 
 /**
  * Service calls. A fault is put into a healthy circuit, then the solver decides what the customer would notice.
  * The complaint is never chosen by hand, and every call is proved solvable before it is offered.
  */
-export type Fault = 'broken' | 'loose' | 'neutralSwitched' | 'swapped' | 'noEarth' | 'short' | 'crossed';
-export type Symptom = 'tripsAlways' | 'tripsOnSwitch' | 'smell' | 'flicker' | 'socketDead' | 'socketSwapped' | 'tingle' | 'wrongSwitch' | 'lampDead' | 'shockBulb';
+export type Fault = 'broken' | 'loose' | 'neutralSwitched' | 'swapped' | 'noEarth' | 'short' | 'crossed' | 'bypass' | 'strapper' | 'shortcut';
+export type Symptom = 'tripsAlways' | 'tripsOnSwitch' | 'smell' | 'flicker' | 'socketDead' | 'socketSwapped' | 'tingle' | 'wrongSwitch' | 'lampDead' | 'shockBulb' | 'fanDead' | 'fanFast' | 'oneSwitch';
 export interface Call extends Level { n: number; fault: Fault; symptom: Symptom; setup: Setup }
 
 const by = (id: string) => LEVELS.find((l) => l.id === id)!;
@@ -16,8 +16,8 @@ const join = (id: string, ...ls: Level[]): Level => ({
   id, prewired: [], devices: [...new Map(ls.flatMap((l) => l.devices).map((d) => [d.id, d])).values()],
   goals: ls.flatMap((l) => l.goals), guide: ls.flatMap((l) => l.guide),
 });
-const HOUSES = [by('add-switch'), by('safe-socket'), by('two-lights'), join('room', by('two-lights'), by('safe-socket'))];
-const FAULTS: Fault[] = ['broken', 'loose', 'neutralSwitched', 'noEarth', 'short', 'swapped', 'crossed'];
+const HOUSES = [by('add-switch'), by('safe-socket'), by('two-lights'), join('room', by('two-lights'), by('safe-socket')), by('fan-speed'), by('two-way')];
+const FAULTS: Fault[] = ['broken', 'loose', 'neutralSwitched', 'noEarth', 'short', 'swapped', 'crossed', 'bypass', 'strapper', 'shortcut'];
 
 /** Same call number, same call: easy to test and to talk about. */
 function rng(seed: number) {
@@ -36,7 +36,20 @@ function spoil(l: Level, fault: Fault, pick: <T>(x: T[]) => T): Setup | null {
     const w = s.wires.find((x) => x.a === from[0] && x.b === from[1])!; w.a = a; w.b = b;
   };
   if (fault === 'broken') { pick(s.wires.filter((w) => w.colour !== 'green')).broken = true; return s; }
+  if (fault === 'bypass') {
+    if (l.id !== 'fan-speed') return null;
+    s.wires = s.wires.filter((w) => w.b !== 'board.r1i'); move(['board.r1o', 'fan.a'], 'board.s1o', 'fan.a'); return s;
+  }
+  if (fault === 'strapper') { // the middle screw and an outer screw were mixed up
+    if (l.id !== 'two-way') return null;
+    move(['boardA.s11', 'boardB.s21'], 'boardA.s11', 'boardB.s2c'); move(['boardB.s2c', 'lamp2.a'], 'boardB.s21', 'lamp2.a'); return s;
+  }
+  if (fault === 'shortcut') { // saves a wire: each switch picks phase or neutral, so the dark lamp can be live
+    if (l.id !== 'two-way') return null;
+    s.wires = ([['db.L', 'boardA.s11'], ['db.N', 'boardA.s12'], ['db.L', 'boardB.s21'], ['db.N', 'boardB.s22'], ['boardA.s1c', 'lamp2.a'], ['boardB.s2c', 'lamp2.b']] as const).map(([a, b], i) => ({ id: i + 1, a, b, colour: a === 'db.N' ? 'black' : 'red' })); return s;
+  }
   if (fault === 'loose') {
+    if (!lamps.length && !socket) return null;
     if (socket && (!lamps.length || pick([true, false]))) { s.plugged[socket.id] = 'iron'; s.tight![pick([`${socket.id}.L`, `${socket.id}.N`])] = 0.1; }
     else { const g = pick(lamps); s.tight![pick([`${g.lamp}.a`, `${g.lamp}.b`, `board.${g.by}o`])] = 0.1; }
     return s;
@@ -64,9 +77,9 @@ function spoil(l: Level, fault: Fault, pick: <T>(x: T[]) => T): Setup | null {
 
 /** What would the people living here notice? Read from the solved circuit. */
 export function symptomOf(l: Level, s: Setup): Symptom | null {
-  const on = (switches: Setup['switches']) => run(l.devices, { ...s, power: true, switches });
+  const on = (switches: Setup['switches'], k = STEPS) => run(l.devices, { ...s, power: true, switches, dial: { r1: k } });
   if (on({}).tripped) return 'tripsAlways';
-  const ways = l.devices.flatMap((d) => (d.type === 'board' ? d.ways : []));
+  const ways = switchesOf(l.devices);
   if (ways.some((w) => on({ [w]: true }).tripped)) return 'tripsOnSwitch';
   const all = Object.fromEntries(ways.map((w) => [w, true]));
   for (const g of l.goals) {
@@ -75,6 +88,14 @@ export function symptomOf(l: Level, s: Setup): Symptom | null {
       if (v < 0.9 && !looseScrews(s).length) return 'socketDead';
       if (s.plugged[g.socket] === 'badKettle' && volts(r, `${g.socket}.E`) > P.touchVoltageLimit) return 'tingle';
       if (volts(r, `${g.socket}.N`) > P.touchVoltageLimit) return 'socketSwapped';
+    } else if (g.kind === 'fan') {
+      if (level(on(all), g.fan) < 0.5) return 'fanDead';
+      if (level(on(all, 1), g.fan) > 0.9) return 'fanFast';
+    } else if (g.kind === 'twoWay') {
+      const [a, b] = g.by, r = [on({}), on({ [a]: true }), on({ [b]: true }), on({ [a]: true, [b]: true })], lit = r.map((x) => level(x, g.lamp) > 0.5);
+      if (!lit.includes(true)) return 'lampDead';
+      if (lit[0] !== lit[3] || lit[1] !== lit[2] || lit[0] === lit[1]) return 'oneSwitch';
+      if (r.some((x, i) => !lit[i] && Math.max(volts(x, `${g.lamp}.a`), volts(x, `${g.lamp}.b`)) > P.touchVoltageLimit)) return 'shockBulb';
     } else if (g.kind === 'switched') {
       const other = ways.filter((w) => w !== g.by).some((w) => level(on({ [w]: true }), g.lamp) > 0.9);
       if (level(on({ [g.by]: true }), g.lamp) < 0.5) return other ? 'wrongSwitch' : 'lampDead';

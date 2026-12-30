@@ -137,3 +137,15 @@ All entries are **proposed** until the founder accepts them. Do not rewrite an a
 **Choice:** the engine draws parallel pipes from the board. Two circuits share one only where neither wire has to grow and the wires fit.
 **Why:** the grouping factors on record stop at two circuits, and one shared pipe would carry 33 wires at the board in the sample house.
 **Status:** needs confirmation from working electricians, because it raises the pipe quantity.
+
+## D22. A regulator is a plain resistance in the game
+
+**Choice:** the fan regulator is a resistance in series, five steps from 900 ohm to zero, and the fan is a 75 W resistance whose speed follows its share of the voltage.
+**Why:** the solver works with resistive loads. The lesson stays true: the regulator sits in the fan's own path, and skipping it removes the speed control.
+**Not true to life:** most step regulators use capacitors, and a real motor does not slow in proportion. "How real is this?" says so.
+**Checks:** the fan must reach full speed, slow down, be dead when switched off, and trip the RCCB if its insulation fails.
+
+## D23. Two-way switching is judged by behaviour
+
+**Choice:** any wiring passes if pressing either switch always changes the light, and the holder is dead whenever the light is off.
+**Why:** both straight and crossed joining wires are correct. The old shortcut, with phase and neutral at both switches, fails only the second test, which is the reason not to use it. It is also a service call.

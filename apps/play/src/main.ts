@@ -2,12 +2,12 @@ import './ui/style.css';
 import { diagnose, guideMm, jointWatts, looseScrews, level as lampLevel, nextHint, problems, run, usedMm, volts, type Hint } from './game/engine';
 import { makeCall, type Call } from './game/calls';
 import { LEVELS } from './game/levels';
-import { deviceOf, terminalsOf, type ApplianceId, type Colour, type Device, type Level, type Setup } from './game/types';
+import { deviceOf, dialsOf, STEPS, switchesOf, terminalsOf, type ApplianceId, type Colour, type Device, type Level, type Setup } from './game/types';
 import { World } from './scene/world';
 import { openPlan } from './plan/plan';
 import { P } from './sim/parameters';
 import { heat, overloadSeconds, warm } from './sim/protection';
-import { hush, play, setHum, sound, speak, unlock } from './ui/sound';
+import { hush, play, setHum, setWind, sound, speak, unlock } from './ui/sound';
 import { NAMES, WORDS, type Key, type Lang } from './ui/text';
 
 const $ = (s: string) => document.querySelector<HTMLElement>(s)!;
@@ -56,10 +56,14 @@ function deviceName(d: Device) {
   const same = lv!.devices.filter((x) => x.type === d.type);
   return t(d.type) + (same.length > 1 ? ` ${same.indexOf(d) + 1}` : '');
 }
+const switchName = (way: string) => { const all = switchesOf(lv!.devices); return t('switch') + (all.length > 1 ? ` ${all.indexOf(way) + 1}` : ''); };
 function terminalName(id: string) {
   const [d, x] = id.split('.'), board = dev(d);
-  if (board.type === 'board') return `${t('switch')}${board.ways.length > 1 ? ` ${board.ways.indexOf(x.slice(0, -1)) + 1}` : ''}, ${t(x.endsWith('i') ? 'in' : 'out')}`;
-  return board.type === 'lamp' ? t(x === 'a' ? 'side1' : 'side2') : t(x as 'L' | 'N' | 'E');
+  if (board.type === 'board') {
+    const way = x.slice(0, -1), end = x.slice(-1);
+    return `${board.kinds?.[way] === 'regulator' ? t('regulator') : switchName(way)}, ${t(end === 'i' || end === '2' ? 'in' : end === 'c' ? 'middle' : 'out')}`;
+  }
+  return board.type === 'lamp' || (board.type === 'fan' && x !== 'E') ? t(x === 'a' ? 'side1' : board.type === 'fan' ? 'middle' : 'side2') : t(x as 'L' | 'N' | 'E');
 }
 /** Red for phase, black for neutral, green for earth, unless the player picks a coil. */
 function guessColour(a: string, b: string): Colour {
@@ -72,10 +76,11 @@ const task = () => t(call ? `c_${call.symptom}` : lv!.goals.length ? `${lv!.id}.
 function start(l: Level, c: Call | null = null) {
   lv = l; call = c; nextId = 1; history = []; hand = colour = null; testing = tripped = false; heated = 0; judged = '';
   s = { wires: l.prewired.map(([a, b, c]) => ({ id: nextId++, a, b, colour: c })), switches: {}, plugged: { ...l.plugged }, power: false, tight: { ...l.tight } };
-  if (c) { s = structuredClone(c.setup); nextId = 200; }
+  s.dial = Object.fromEntries(dialsOf(l.devices).map((w) => [w, 3]));
+  if (c) { const dial = s.dial; s = structuredClone(c.setup); s.dial = dial; nextId = 200; }
   fix = null; shake = 1; joints = {}; asked = false;
   for (const x of looseScrews(s)) joints[x] = { degC: P.roomTemperature, burn: x.startsWith('socket') ? 0.55 : 0 }; // it has been hot before
-  world.load(l.devices); world.setWires(s.wires); world.setSwitches({}); world.setHeat(joints);
+  world.load(l.devices); world.setWires(s.wires); world.setSwitches({}); world.setDials(s.dial); world.setHeat(joints);
   for (const [x, k] of Object.entries(s.tight!)) world.setTight(x, k);
   for (const [x, a] of Object.entries(s.plugged)) world.setAppliance(x, a);
   refresh();
@@ -87,6 +92,7 @@ function start(l: Level, c: Call | null = null) {
 function refresh() {
   const r = run(lv!.devices, s, shake);
   for (const d of lv!.devices) if (d.type === 'lamp') world.setLamp(d.id, s.power ? lampLevel(r, d.id) : 0);
+  for (const d of lv!.devices) if (d.type === 'fan') { const k = s.power && !r.tripped ? lampLevel(r, d.id) : 0; world.setFan(k < 0.2 ? 0 : k); setWind(k); }
   world.setCurrents(s.power && !r.tripped ? r.amps : {});
   setHum(s.power && !r.tripped && r.live > 0.02);
   return r;
@@ -163,7 +169,7 @@ world.onFrame = (dt) => {
 
 /** Look at the solved circuit and tell the player what is happening. */
 function judge() {
-  const key = JSON.stringify([s.switches, s.plugged]);
+  const key = JSON.stringify([s.switches, s.plugged, s.dial]);
   if (judged === key) return; judged = key;
   const leaky = lv!.devices.find((d) => d.type === 'socket' && s.plugged[d.id] === 'badKettle');
   if (leaky && volts(run(lv!.devices, s), `${leaky.id}.E`) > P.touchVoltageLimit) return say(t('bodyLive'), 'bad');
@@ -177,7 +183,7 @@ function judge() {
 }
 /** Repaired: say what was wrong. The marks reward finding the fault, not rewiring the whole house. */
 function repaired() {
-  const c = call!, kept = c.setup.wires.filter((w) => s.wires.some((x) => x.id === w.id)).length, need = { broken: 1, loose: 0, neutralSwitched: 3, swapped: 2, noEarth: 0, short: 1, crossed: 2 }[c.fault];
+  const c = call!, kept = c.setup.wires.filter((w) => s.wires.some((x) => x.id === w.id)).length, need = { broken: 1, loose: 0, neutralSwitched: 3, swapped: 2, noEarth: 0, short: 1, crossed: 2, bypass: 1, strapper: 2, shortcut: 6 }[c.fault];
   calls = Math.max(calls, c.n + 1); store.set('calls', calls);
   const tidy = c.setup.wires.length - kept <= need;
   card(t('fixed'), `${t('found')}: ${t(`f_${c.fault}`)}`, '', [[t('next2'), ring], [t('home'), jobs]], marks([[true, t('starDone')], [tidy, t('onlyBad')]]));
@@ -199,7 +205,7 @@ function tapDevice(id: string) {
   unlock(); play('tap');
   const d = dev(id);
   if (s.power && !testing) {
-    if (d.type === 'board' && d.ways.length === 1) return flip(d.ways[0]);
+    if (d.type === 'board' && switchesOf([d]).length === 1) return flip(d.ways[0]);
     if (d.type === 'socket') return plugCard(id);
     return card(t('stopTitle'), t('stop'), 'bad', [[t('close'), () => {}]]);
   }
@@ -237,6 +243,7 @@ function afterWire() {
   say(t(lv!.showHints ? (hint ? 'tapHint' : 'ready') : showed || s.wires.length ? 'ready' : 'tapPart'));
 }
 function dropWire() { hand = null; world.stub(null); world.room(); say(t('tapPart')); }
+function dial(way: string) { play('turn'); s.dial![way] = (s.dial![way] % STEPS) + 1; world.setDials(s.dial!); settle(); }
 function flip(way: string) { play('switch'); s.switches[way] = !s.switches[way]; world.setSwitches(s.switches); settle(); }
 /** After any change with the power on: solve again and trip at once if needed. */
 function settle() {
@@ -279,7 +286,7 @@ const on = (sel: string, f: (el: HTMLElement) => void) => ui.querySelectorAll<HT
 function draw() {
   if (!lv) return;
   document.body.className = 'playing';
-  const zoomed = world.zoomed, ways = lv.devices.flatMap((d) => (d.type === 'board' ? d.ways : []));
+  const zoomed = world.zoomed, ways = switchesOf(lv.devices), dials = dialsOf(lv.devices);
   const text = message || (call ? task() : t(lv.id as Key)), ready = !!lv.showHints && !s.power && !hint;
   ui.innerHTML = `<div class="top ${mood}"><div class="say"><button class="icon" id="back" aria-label="${t(zoomed ? 'back' : 'home')}">${icon('back')}</button>
         <p aria-live="polite"${text.length > 95 ? ' class="long"' : ''}>${text}</p>
@@ -287,7 +294,7 @@ function draw() {
       ${s.power ? `<div class="meter">${run(lv.devices, s).live.toFixed(2)} ${t('amps')}</div>` : ''}</div>
     <div class="bottom">${fix ? `<button class="power hold" id="hold" style="--k:${fix.k * 100}%">${icon('driver')}<span>${t('hold')}</span></button><div class="row"><button id="loose">${t('leaveLoose')}</button></div>`
       : hand ? `<div class="row coils">${(['red', 'black', 'green'] as Colour[]).map((c) => `<button data-c="${c}" aria-pressed="${colour === c}"><span class="c ${c}"></span>${t(c)}</button>`).join('')}</div><div class="row"><button id="drop">${t('cancel')}</button></div>`
-      : zoomed ? '' : `${s.power && ways.length ? `<div class="gang">${ways.map((w, i) => `<button class="rocker" data-w="${w}" aria-pressed="${!!s.switches[w]}"><b></b>${t('switch')} ${ways.length > 1 ? i + 1 : ''}</button>`).join('')}</div>` : ''}
+      : zoomed ? '' : `${s.power && ways.length ? `<div class="gang">${ways.map((w, i) => `<button class="rocker" data-w="${w}" aria-pressed="${!!s.switches[w]}"><b></b>${t('switch')} ${ways.length > 1 ? i + 1 : ''}</button>`).join('')}${dials.map((w) => `<button class="rocker dial" data-d="${w}" aria-label="${t('regulator')} ${s.dial![w]}"><b style="--a:${(s.dial![w] - 3) * 54}deg"></b>${t('regulator')} ${s.dial![w]}</button>`).join('')}</div>` : ''}
       <button class="power ${s.power ? 'on' : ''} ${ready ? 'hint' : ''}" id="power"><span class="lever"></span>${t(s.power ? 'powerOff' : 'powerOn')}</button>
       <div class="row"><button id="tester" aria-pressed="${testing}">${icon('tester')}${t('tester')}</button>
         <button id="undo" ${s.power || !history.length ? 'disabled' : ''}>${icon('undo')}${t('undo')}</button>
@@ -305,15 +312,18 @@ function draw() {
   on('#undo', () => { s.wires = history.pop()!; world.setWires(s.wires); hint = lv!.showHints ? nextHint(lv!, s) : null; refresh(); play('screw'); draw(); });
   on('#help', showHelp); on('#drop', dropWire);
   on('[data-c]', (b) => { colour = b.dataset.c as Colour; draw(); });
+  on('[data-d]', (b) => { unlock(); dial(b.dataset.d!); });
   on('[data-w]', (b) => { unlock(); flip(b.dataset.w!); });
   drawSpots();
 }
+/** On screen the position is plain to see: name the switch when there are several, otherwise the screw. */
+function shortName(id: string) { const d = dev(deviceOf(id)), parts = terminalName(id).split(', '); return d.type === 'board' ? parts[d.ways.length > 1 ? 0 : 1] : parts[0]; }
 function drawSpots() {
   const z = world.zoomed, glow = hinted();
-  const make = (id: string, name: string, glowing: boolean, n: number, up: boolean) =>
-    `<button class="spot ${glowing ? 'hint' : ''} ${hand === id ? 'held' : ''} ${up ? 'up' : ''}" data-id="${id}" aria-label="${name}"><span>${name}</span>${n ? `<i>${n}</i>` : ''}</button>`;
+  const make = (id: string, name: string, glowing: boolean, n: number, up: boolean, short = name) =>
+    `<button class="spot ${glowing ? 'hint' : ''} ${hand === id ? 'held' : ''} ${up ? 'up' : ''}" data-id="${id}" aria-label="${name}"><span>${short}</span>${n ? `<i>${n}</i>` : ''}</button>`;
   spots.innerHTML = !lv || fix ? '' : z
-    ? terminalsOf(dev(z)).map((x) => make(x, terminalName(x), glow === x, s.wires.filter((w) => w.a === x || w.b === x).length, /o$|\.E$/.test(x) && dev(z).type !== 'db')).join('')
+    ? terminalsOf(dev(z)).map((x) => make(x, terminalName(x), glow === x, s.wires.filter((w) => w.a === x || w.b === x).length, /[o1]$|\.E$/.test(x) && dev(z).type !== 'db', shortName(x))).join('')
     : lv.devices.map((d) => make(d.id, deviceName(d), !!glow && deviceOf(glow) === d.id, 0, d.type === 'socket')).join('');
   spots.querySelectorAll<HTMLElement>('button').forEach((b) => { b.onclick = () => (z ? tapTerminal : tapDevice)(b.dataset.id!); });
   placeSpots();
@@ -329,7 +339,7 @@ function placeSpots() {
 }
 
 // ---------- pages ----------
-function leave() { lv = null; call = null; ui.className = ''; fix = null; document.body.className = ''; hush(); setHum(false); spots.innerHTML = ''; document.querySelectorAll('.veil').forEach((v) => v.remove()); busy = false; }
+function leave() { lv = null; call = null; ui.className = ''; fix = null; document.body.className = ''; hush(); setHum(false); setWind(0); spots.innerHTML = ''; document.querySelectorAll('.veil').forEach((v) => v.remove()); busy = false; }
 /** A lit, finished room behind the menus. */
 function backdrop(lit: boolean) {
   const l = LEVELS[1]; world.load(l.devices); world.setWires(l.guide.map(([a, b], id) => ({ id, a, b, colour: guessColour(a, b) })));

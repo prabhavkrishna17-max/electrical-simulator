@@ -41,6 +41,17 @@ export function setHum(on: boolean) {
   }
   hum.gain.gain.setTargetAtTime(on && sound.on ? 0.012 : 0, ctx.currentTime, 0.1);
 }
+let wind: { gain: GainNode; tone: BiquadFilterNode } | null = null;
+/** Air pushed by the fan: louder and brighter as it speeds up. */
+export function setWind(share: number) {
+  if (!ctx) return;
+  if (!wind) {
+    if (!share) return;
+    const b = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = b; s.loop = true; f.type = 'lowpass'; g.gain.value = 0; s.connect(f).connect(g).connect(ctx.destination); s.start(); wind = { gain: g, tone: f };
+  }
+  wind.gain.gain.setTargetAtTime(sound.on ? share ** 2 * 0.07 : 0, ctx.currentTime, 0.9); wind.tone.frequency.setTargetAtTime(160 + share * 520, ctx.currentTime, 0.9);
+}
 /** Read text aloud with the phone's own voice, if it has one for the language. */
 export function speak(text: string, lang: string) {
   const s = globalThis.speechSynthesis; if (!s) return;

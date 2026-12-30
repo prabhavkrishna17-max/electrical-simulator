@@ -59,6 +59,8 @@ h1 { font-size: clamp(32px, 8.6vw, 46px); } h2 { font-size: 30px; }
 .coils button { font-size: 18px; } .coils .c { width: 38px; height: 38px; border-radius: 50%; border: 12px solid; background: #d9c9a4; box-shadow: 0 0 0 1px rgb(255 255 255 / .25); }
 .red { border-color: #c8161d !important; color: #c8161d; } .black { border-color: #101413 !important; color: #101413; } .green { border-color: #118a3e !important; color: #118a3e; }
 
+/* A fan regulator beside the switches */
+.dial { background: linear-gradient(#f4f6f1, #e6eae3); } .rocker.dial b { position: relative; width: 58px; height: 58px; margin-top: -4px; border-radius: 50%; background: linear-gradient(#fff, #d3d9d1); box-shadow: 0 2px 5px rgb(0 0 0 / .4), inset 0 0 0 1px #aeb6ad; rotate: var(--a); } .rocker.dial b::after { content: ''; position: absolute; left: 50%; top: 5px; width: 5px; height: 19px; translate: -50% 0; border-radius: 2px; background: var(--red); }
 /* A switch plate with rockers */
 .gang { display: flex; background: linear-gradient(#f6f7f3, #dfe3dc); padding: 10px; gap: 3px; border-radius: 7px; box-shadow: var(--moulded); }
 .rocker { flex: 1; min-height: 104px; padding: 10px 4px; border-radius: 3px; color: var(--ink); font-weight: 700; font-size: 17px; line-height: 1.1; display: grid; justify-items: center; align-content: space-between; background: linear-gradient(#cfd5cd, #f4f6f1 46%, #fff); box-shadow: inset 0 0 0 1px #aeb6ad; }

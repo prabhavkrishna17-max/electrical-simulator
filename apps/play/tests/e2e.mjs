@@ -85,6 +85,17 @@ const tests = {
     await g.tap('.spot[data-id="socket1"]'); await g.shot('scorched'); await g.tap('.spot[data-id="socket1.L"]'); assert.match(await g.page.textContent('.card'), /loose/); await g.card(); await g.tighten();
     await g.power(); await win(g); return g;
   },
+  async fanSpeed() {
+    const g = await open('fan', 'ta'), p = g.page; await g.job(6); await g.shot('room'); await g.tap('.spot[data-id="board"]'); await g.shot('board'); await g.tap('#back'); await g.tap('.spot[data-id="fan"]'); await g.shot('box'); await g.tap('#back');
+    for (const [a, b] of [['db.L', 'board.s1i'], ['board.s1o', 'board.r1i'], ['board.r1o', 'fan.a'], ['db.N', 'fan.b'], ['db.E', 'fan.E']]) await g.wire(a, b);
+    await g.shot('wired'); await g.power(); const amps = async () => +(await p.textContent('.meter')).match(/[\d.]+/)[0];
+    await g.tap('[data-w="s1"]'); const mid = await amps(); await g.tap('[data-d="r1"]'); await g.tap('[data-d="r1"]'); assert.ok(await amps() > mid, 'full speed takes more current'); await g.shot('running'); await win(g); await g.shot('win'); return g;
+  },
+  async twoWay() {
+    const g = await open('stairs', 'hi'), p = g.page; await g.job(7); await g.tap('.spot[data-id="boardA"]'); await g.shot('switch'); await g.tap('#back');
+    for (const [a, b] of [['db.L', 'boardA.s1c'], ['boardA.s11', 'boardB.s21'], ['boardA.s12', 'boardB.s22'], ['boardB.s2c', 'lamp2.a'], ['db.N', 'lamp2.b']]) await g.wire(a, b);
+    await g.shot('wired'); await g.power(); await g.tap('[data-w="s1"]'); assert.match(await p.textContent('.meter'), /0\.00/); await g.tap('[data-w="s2"]'); assert.match(await p.textContent('.meter'), /0\.26/); await g.shot('lit'); await win(g); return g;
+  },
   async planHouse() {
     const g = await open('plan', 'ta', undefined, true), p = g.page, T = { timeout: 60000 };
     await g.tap('#plan'); await g.shot('start'); await g.tap('[data-s="sample"]'); await p.waitForSelector('.wires:not(.old) path', { ...T, state: 'attached' }); await g.shot('sheet');
@@ -123,7 +134,7 @@ const tests = {
     await win(g); await g.shot('fixed'); assert.equal(await g.page.locator('.got div.on').count(), 2); return g;
   },
   async socketAndOverload() {
-    const g = await open('free', 'en', { width: 900, height: 520 }); await g.job(6);
+    const g = await open('free', 'en', { width: 900, height: 520 }); await g.job(8);
     for (const n of [1, 2]) for (const t of ['L', 'N', 'E']) await g.wire(`db.${t}`, `socket${n}.${t}`);
     await g.power();
     const plug = async (n, i) => { await g.tap(`.spot[data-id="socket${n}"]`); await g.page.click(`.card button:nth-of-type(${i})`); };

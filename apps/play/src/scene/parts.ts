@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { P } from '../sim/parameters';
-import type { ApplianceId, Device } from '../game/types';
+import { STEPS, type ApplianceId, type Device } from '../game/types';
 
 const M = 1 / 1000;
 export const std = (color: number, roughness = 0.6, metalness = 0, extra: T.MeshStandardMaterialParameters = {}) => new T.MeshStandardMaterial({ color, roughness, metalness, ...extra });
@@ -36,6 +36,9 @@ export function print(w: number, h: number, draw: (c: CanvasRenderingContext2D, 
 }
 const words = (lines: [string, number, number, string?][]) => (c: CanvasRenderingContext2D, W: number, H: number) => { for (const [s, y, size, col] of lines) { c.fillStyle = col ?? '#23262b'; c.font = `700 ${size * H}px Arial, sans-serif`; c.fillText(s, W / 2, y * H, W * 0.96); } };
 
+/** Turn of the regulator knob for each step, clockwise from slow to full. */
+export const dialAngle = (step: number) => ((STEPS + 1) / 2 - step) * 0.95;
+
 export interface Body {
   device: Device; root: T.Group; cover: T.Group; open: number; openTo: number; swing: (k: number) => void;
   /** Terminal positions inside the box, relative to the root. */
@@ -44,7 +47,7 @@ export interface Body {
   entry: number; via: Record<string, [number, number]>;
   /** Width and height to frame when zoomed, and the size of the hole in the wall. */
   frame: [number, number]; hole?: [number, number];
-  rockers: Record<string, T.Object3D>;
+  rockers: Record<string, T.Object3D>; dials: Record<string, T.Object3D>;
   /** Screw heads that turn, and the burn marks behind them. */
   screws: Record<string, T.Group>; marks: Record<string, T.MeshBasicMaterial>; stain?: T.MeshBasicMaterial;
   bulb?: { glass: T.MeshPhysicalMaterial; filament: T.MeshBasicMaterial; halo: T.SpriteMaterial; light: T.PointLight; now: number; shown: number };
@@ -66,7 +69,7 @@ const glowTexture = (() => { const el = document.createElement('canvas'); el.wid
 
 export function buildBody(d: Device): Body {
   const root = new T.Group(), cover = new T.Group(); root.position.set(d.x * M, d.y * M, 0);
-  const b: Body = { device: d, root, cover, open: 0, openTo: 0, swing: () => {}, terminals: {}, entry: 0, via: {}, top: 0.05, frame: [0.2, 0.2], rockers: {}, screws: {}, marks: {} };
+  const b: Body = { device: d, root, cover, open: 0, openTo: 0, swing: () => {}, terminals: {}, entry: 0, via: {}, top: 0.05, frame: [0.2, 0.2], rockers: {}, dials: {}, screws: {}, marks: {} };
   const term = (id: string, x: number, y: number, z = 0.02) => { const key = `${d.id}.${id}`, [body, head] = screw(x, y, z), [mark, m] = soot(0.06, x, y, z + 0.0068); root.add(body, mark); b.screws[key] = head; b.marks[key] = m; b.terminals[key] = new T.Vector3(x, y, z + 0.0085); };
   const tray = (w: number, h: number, depth: number, m: T.Material) => {
     b.hole = [w, h]; root.add(box(w, h, 0.004, m, 0, 0, 0.002));
@@ -110,13 +113,32 @@ export function buildBody(d: Device): Body {
     const n = d.ways.length, w = n * 0.08 + 0.03, h = 0.14; b.top = h / 2; b.frame = [w + 0.1, 0.22];
     tray(w, h, 0.04, MAT.zinc); hinge(w, 0.044); plate(w, h);
     d.ways.forEach((way, i) => {
-      const x = (i - (n - 1) / 2) * 0.08;
-      root.add(box(0.034, 0.052, 0.024, MAT.white, x, 0, 0.014, 0.002), box(0.024, 0.036, 0.002, MAT.bakelite, x, 0, 0.0265, 0.0008)); term(way + 'o', x, 0.04); term(way + 'i', x, -0.04); b.via[`${d.id}.${way}i`] = [x - 0.03, 0.006];
+      const x = (i - (n - 1) / 2) * 0.08, kind = d.kinds?.[way];
+      root.add(box(0.034, 0.052, 0.024, MAT.white, x, 0, 0.014, 0.002), box(0.024, 0.036, 0.002, MAT.bakelite, x, 0, 0.0265, 0.0008)); 
+      if (kind === 'twoWay') { term(way + '1', x, 0.04); term(way + '2', x, -0.04); term(way + 'c', x + 0.031, 0); b.via[`${d.id}.${way}2`] = [x - 0.03, 0.006]; b.via[`${d.id}.${way}c`] = [x + 0.034, 0.03]; }
+      else { term(way + 'o', x, 0.04); term(way + 'i', x, -0.04); b.via[`${d.id}.${way}i`] = [x - 0.03, 0.006]; }
       const l = print(0.02, 0.008, words([[`${P.mcbRating} A  ${P.supplyVoltage} V~`, 0.5, 0.6, '#d8d4c8']])); l.position.set(x, 0, 0.0277); root.add(l);
       cover.add(box(0.037, 0.063, 0.0016, MAT.inside, w / 2 + x, 0, 0.0039, 0.0007));
+      if (kind === 'regulator') {
+        const k = new T.Group(); k.position.set(w / 2 + x, 0, 0.0045); const grip = lathe([[0, 0.013], [0.012, 0.013], [0.0138, 0.0115], [0.0148, 0.003], [0.0148, 0]], MAT.white); grip.rotation.x = Math.PI / 2;
+        k.add(grip, box(0.0042, 0.026, 0.004, MAT.white, 0, 0, 0.0145, 0.0015), box(0.0016, 0.008, 0.0004, MAT.red, 0, 0.0085, 0.0167)); cover.add(box(0.0345, 0.0605, 0.002, MAT.white, w / 2 + x, 0, 0.0042, 0.0009), k); b.dials[way] = k;
+        const ring = print(0.034, 0.034, (c, W, H) => { c.fillStyle = '#3a4042'; c.font = `700 ${H * 0.15}px Arial, sans-serif`; for (let j = 1; j <= STEPS; j++) { const a = dialAngle(j); c.fillText(String(j), W / 2 - Math.sin(a) * W * 0.44 * 0.97, H / 2 - Math.cos(a) * H * 0.44); } });
+        ring.position.set(w / 2 + x, 0, 0.0054); cover.add(ring); return;
+      }
       const r = new T.Group(); r.position.set(w / 2 + x, 0, 0.0055); r.add(box(0.0325, 0.0585, 0.0085, MAT.white, 0, 0, 0, 0.0032), box(0.0022, 0.0085, 0.0004, MAT.red, 0, 0.018, 0.0043)); b.rockers[way] = r; cover.add(r);
     });
     for (const s of [-1, 1]) cover.add(cyl(0.0032, 0.0012, MAT.steel, w / 2, s * (h / 2 - 0.006), 0.0043));
+  }
+  if (d.type === 'fan') {
+    // The fan's connection box, with a surface pipe to the ceiling hook. The fan itself hangs in the room.
+    const w = 0.13, h = 0.11; b.top = h / 2; b.frame = [0.2, 0.19]; tray(w, h, 0.04, MAT.zinc);
+    root.add(box(0.1, 0.026, 0.01, MAT.bakelite, 0, 0.004, 0.009, 0.0015));
+    for (const [id, x, name, col] of [['a', -0.034, '1', '#23262b'], ['b', 0, '2', '#23262b'], ['E', 0.034, 'E', '#0c7a35']] as const) { term(id, x, 0.004); const l = print(0.012, 0.01, words([[name, 0.55, 0.9, col]])); l.position.set(x, -0.021, 0.0046); root.add(l); }
+    const pipe = (g: T.BufferGeometry, x: number, y: number, z: number) => root.add(mesh(g, MAT.plastic, x, y, z)), up = 2.985 - d.y * M;
+    pipe(new T.CylinderGeometry(0.0125, 0.0125, up - h / 2, 20), 0.045, (up + h / 2) / 2, 0.024); pipe(new T.SphereGeometry(0.0145, 20, 14), 0.045, up, 0.024);
+    pipe(new T.CylinderGeometry(0.0125, 0.0125, 2.05, 20).rotateX(Math.PI / 2), 0.045, up, 1.05);
+    for (const s of [0.3, 0.72]) root.add(box(0.036, 0.012, 0.028, MAT.zinc, 0.045, h / 2 + (up - h / 2) * s, 0.014, 0.002));
+    hinge(w, 0.044); plate(w, h); for (const s of [-1, 1]) cover.add(cyl(0.0032, 0.0012, MAT.steel, w / 2 + s * 0.05, 0, 0.0043));
   }
   if (d.type === 'lamp') {
     b.top = 0.05; b.frame = [0.2, 0.33];

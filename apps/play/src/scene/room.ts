@@ -17,7 +17,7 @@ export const ALBEDO: Record<Look, [number, number, number]> = {
 };
 export const WALL_BAND = { y: 0.95, lower: [0.09, 0.32, 0.31] as [number, number, number] };
 
-export interface Part { look: Look; geometry: T.BufferGeometry; /** Pixel box in the light map; without it light is stored per vertex. */ chart?: [number, number, number, number] }
+export interface Part { look: Look; geometry: T.BufferGeometry; /** Pixel box in the light map; without it light is stored per vertex. */ chart?: [number, number, number, number]; /** Turns with the fan. */ blade?: boolean }
 export const LIGHTMAP = { w: 1024, h: 768 };
 /** The four light sources that are baked separately and mixed while playing. */
 export const LIGHTS = {
@@ -68,6 +68,9 @@ function curtain(w: number, h: number, seed: number) {
   g.computeVertexNormals(); return g;
 }
 
+/** Middle of the ceiling fan. Its blades are separate so that they can turn. */
+export const FAN: [number, number, number] = [0.15, 2.62, 2.1];
+
 export function roomParts(): Part[] {
   const { w: W, h: H, d: D } = ROOM, out: Part[] = [], add = (look: Look, geometry: T.BufferGeometry) => { out.push({ look, geometry }); };
   /** Flat surface with its own area of the light map; u, v run in metres. */
@@ -117,10 +120,10 @@ export function roomParts(): Part[] {
   add('steel', place(new T.CylinderGeometry(0.009, 0.009, 0.12, 16), [-W / 2 + 0.075, 1.03, 2.7]));
 
   // Ceiling fan, switched off
-  const F: [number, number, number] = [0.15, 2.62, 2.1];
+  const F = FAN;
   add('fan', place(new T.CylinderGeometry(0.012, 0.012, 0.3, 12, 4), [F[0], 2.84, F[2]])); add('fan', place(new T.CylinderGeometry(0.02, 0.065, 0.06, 28, 2), [F[0], 2.965, F[2]]));
   add('fan', place(new T.LatheGeometry([[0, -0.055], [0.05, -0.052], [0.09, -0.03], [0.105, 0], [0.09, 0.03], [0.04, 0.05], [0, 0.055]].map(([x, y]) => new T.Vector2(x, y)), 44), F));
-  for (let i = 0; i < 3; i++) { const g = place(rounded(0.46, 0.006, 0.125, 0.003), [0.35, 0, 0], [0.16, 0, 0]); add('fan', place(g, F, [0, 1.4 + (i * 2 * Math.PI) / 3, 0])); }
+  for (let i = 0; i < 3; i++) { const g = place(rounded(0.46, 0.006, 0.125, 0.003), [0.35, 0, 0], [0.16, 0, 0]); out.push({ look: 'fan', geometry: place(g, F, [0, 1.4 + (i * 2 * Math.PI) / 3, 0]), blade: true }); }
 
   // Aluminium ladder against the right wall
   const lad = new T.Matrix4().makeRotationFromEuler(new T.Euler(0, 0, -0.17)).setPosition(1.42, 1.03, 2.35), up = (g: T.BufferGeometry) => add('alu', g.applyMatrix4(lad));
