@@ -21,8 +21,10 @@ const ICONS = {
 export const icon = (name: keyof typeof ICONS) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 const round = (id: string, name: keyof typeof ICONS, label: string, more = '') =>
   `<button class="chip round" id="${id}" aria-label="${label}" ${more}>${icon(name)}</button>`;
-const big = (id: string, text: string, name?: keyof typeof ICONS) =>
-  `<button class="go" id="${id}"><span>${name ? icon(name) : ''}${text}</span></button>`;
+const big = (id: string, text: string, name?: keyof typeof ICONS, small = '') =>
+  `<button class="go ${small ? 'two' : ''}" id="${id}"><span>${name ? icon(name) : ''}${text}</span>${small ? `<small>${small}</small>` : ''}</button>`;
+/** People count from one, the program from zero. */
+const level = (n: number) => `${words().level} ${n + 1}`;
 const starRow = (n: number, label = words().stars) =>
   `<p class="stars" role="img" aria-label="${n} ${label}">${[1, 2, 3].map((i) => `<i class="${i <= n ? 'on' : ''}">${icon('star')}</i>`).join('')}</p>`;
 const shout = (text: string) => `<h1 class="slam">${text}</h1>`;
@@ -31,27 +33,36 @@ const languages = () =>
 
 export function lobby(lit: number, allDone: boolean) {
   const w = words();
-  return `<div class="corner"><button class="chip" id="lang" aria-label="தமிழ், हिन्दी, English">${languages()}</button><span>${round('mute', progress.sound ? 'say' : 'mute', w.mute, `aria-pressed="${progress.sound}"`)}${round('settings', 'gear', w.settings)}</span></div>
+  return `<div class="corner"><button class="chip" id="lang" aria-label="தமிழ், हिन्दी, English">${languages()}</button>${round('mute', progress.sound ? 'say' : 'mute', w.mute, `aria-pressed="${progress.sound}"`)}</div>
     <h1 class="logo"><span>${w.title}</span></h1>
     <div class="foot">${allDone ? `<p class="shout">${w.all}</p>` : ''}<p id="lamps" class="unseen" role="img" data-lit="${lit}" aria-label="${lit} / ${LEVELS.length}"></p>
-      <div class="pair">${progress.done ? `<button class="go side" id="map" aria-label="${w.map}"><span>${icon('map')}</span></button>` : ''}${big('play', allDone ? w.again : w.play)}</div><p class="safe">${w.safety}</p></div>`;
+      ${big('play', allDone ? w.again : w.play, undefined, level(progress.done))}
+      <div class="duo"><button class="side" id="map">${icon('map')}<span>${w.map}</span></button><button class="side" id="settings">${icon('gear')}<span>${w.settings}</span></button></div>
+      <p class="safe">${w.safety}</p></div>`;
 }
 
-/** All ten places. A finished place is lit and shows its stars; a place not reached yet is dark and locked. */
-export function places() {
+/** Every level so far, night by night, and the next night still dark. Finished levels are lit and show their stars. */
+export function levels() {
   const w = words(),
-    open = Math.min(LEVELS.length - 1, progress.done);
-  const tile = (i: number) => {
-    const id = LEVELS[i].id,
-      stars = progress.stars[id] ?? 0,
-      lit = i < progress.done,
-      locked = i > open,
-      fixed = progress.stars[`fix.${id}`];
-    return `<button class="tile ${lit ? 'lit' : ''} ${locked ? 'locked' : ''}" data-place="${i}" ${locked ? 'disabled' : ''} aria-label="${w.places[id]}${locked ? `. ${w.locked}` : `. ${stars} ${w.stars}`}">
+    size = LEVELS.length,
+    nights = Math.floor(progress.done / size) + 2;
+  const tile = (n: number) => {
+    const i = n % size,
+      name = w.places[LEVELS[i].id],
+      stars = progress.stars[n] ?? 0,
+      lit = n < progress.done,
+      locked = n > progress.done;
+    return `<button class="tile ${lit ? 'lit' : locked ? 'locked' : 'now'}" data-level="${n}" ${locked ? 'disabled' : ''} aria-label="${level(n)}. ${name}. ${locked ? w.locked : `${stars} ${w.stars}`}">
       <span class="pic" style="background-image:url(${lit ? smallOn : smallOff});background-position:${(i % 5) * 25}% ${Math.floor(i / 5) * 100}%"></span>
-      ${locked ? `<i class="lock">${icon('lock')}</i>` : lit ? starRow(stars) : ''}${fixed ? `<i class="fixed">${icon('fix')}</i>` : ''}<strong>${w.places[id]}</strong></button>`;
+      <b>${n + 1}</b>${locked ? `<i class="lock">${icon('lock')}</i>` : lit ? starRow(stars) : ''}<strong>${name}</strong></button>`;
   };
-  return `<header>${round('back', 'back', w.back)}<h2>${w.map}</h2></header><div class="tiles">${LEVELS.map((_, i) => tile(i)).join('')}</div>`;
+  const night = (k: number) => {
+    const finished = Math.min(size, Math.max(0, progress.done - k * size));
+    return `<section><h3>${w.night} ${k + 1}<span>${k ? w.finding : w.wiring}</span><em>${finished}/${size}</em></h3><div class="bar"><i style="width:${(finished / size) * 100}%"></i></div>
+      <div class="tiles">${LEVELS.map((_, i) => tile(k * size + i)).join('')}</div></section>`;
+  };
+  return `<header>${round('back', 'back', w.back)}<h2>${w.map}</h2><p class="total" role="img" aria-label="${progress.total()} ${w.stars}">${icon('star')}${progress.total()}</p></header>
+    <div class="nights">${Array.from({ length: nights }, (_, k) => night(k)).join('')}</div>`;
 }
 
 export function settings(asking: boolean) {
@@ -73,7 +84,7 @@ export const task = (job: Job, pressing: boolean) => {
 export function board(job: Job, state: string, canPower: boolean) {
   const w = words();
   return `<div class="corner">${round('back', 'back', w.back)}${round('say', 'say', w.say)}</div>
-    <div class="job"><h2>${job.symptom ? icon('fix') : ''}${w.places[job.level.id]}</h2><p>${task(job, state === 'switch')}</p></div>
+    <div class="job"><small>${level(job.n)}</small><h2>${job.symptom ? icon('fix') : ''}${w.places[job.level.id]}</h2><p>${task(job, state === 'switch')}</p></div>
     ${canPower ? `<div class="foot">${big('power', w.power, 'bolt')}</div>` : ''}${state === 'switch' ? `<button id="press" aria-label="${w.switch}"><i></i></button>` : ''}
     <div id="hand" hidden><svg viewBox="0 0 64 72"><path d="M24 6a7 7 0 0114 0v24l3-1a6 6 0 018 4 6 6 0 018 5v14c0 12-8 18-19 18-10 0-15-4-20-13L8 40c-3-6 4-11 9-6l7 7z"/></svg></div>`;
 }
@@ -90,7 +101,7 @@ export function targets(job: Job) {
 }
 export const won = (job: Job, stars: number) => {
   const w = words();
-  return `<div class="msg">${shout(w.title)}${starRow(stars)}<p class="why">${w.learnt[job.level.id]}</p></div><div class="foot">${big('next', w.next)}</div>`;
+  return `<div class="msg">${shout(w.title)}${starRow(stars)}<p class="why">${w.learnt[job.level.id]}</p></div><div class="foot"><div class="pair"><button class="side" id="map" aria-label="${w.map}">${icon('map')}</button>${big('next', w.next, undefined, level(job.n + 1))}</div></div>`;
 };
 export const lost = (title: string, why: string) =>
   `<div class="msg">${shout(title)}<p class="why">${why}</p></div><div class="foot">${big('retry', words().retry)}</div>`;
@@ -101,7 +112,7 @@ export const lamps = () => (progress.party ? LEVELS.length : progress.done % LEV
 
 /** Big words shrink until they fit. Measured again after each step: phones set to large text enlarge every size we ask for. */
 export function shrink(root: HTMLElement) {
-  root.querySelectorAll<HTMLElement>('.slam, .logo span, .go span, .job h2').forEach((h) => {
+  root.querySelectorAll<HTMLElement>('.slam, .logo span, .go span, .side span, .job h2, header h2').forEach((h) => {
     h.style.fontSize = '';
     let size = parseFloat(getComputedStyle(h).fontSize);
     const box = h.parentElement!,
@@ -109,11 +120,13 @@ export function shrink(root: HTMLElement) {
     inside.selectNodeContents(h);
     for (let i = 0; i < 5; i++) {
       const r = inside.getBoundingClientRect();
-      const room = box.matches('.go')
-        ? Math.min((box.clientWidth - 28) / r.width, (box.clientHeight - 10) / (r.height * 0.7))
-        : h.tagName === 'H2'
-          ? box.clientWidth / r.width
-          : box.clientWidth / (h.offsetWidth + h.offsetHeight * 0.25);
+      let room: number;
+      if (box.classList.contains('go'))
+        room = Math.min((box.clientWidth - 28) / r.width, (box.clientHeight - 10) / (r.height * 0.7));
+      else if (box.classList.contains('side'))
+        room = (box.clientWidth - 58) / r.width; // the icon takes the rest
+      else if (h.tagName === 'H2') room = (box.tagName === 'HEADER' ? h.clientWidth : box.clientWidth) / r.width;
+      else room = box.clientWidth / (h.offsetWidth + h.offsetHeight * 0.25);
       if (room >= 1 || !r.width) break;
       size *= room;
       h.style.fontSize = `${size}px`;

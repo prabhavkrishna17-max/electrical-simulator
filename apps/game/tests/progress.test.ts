@@ -16,13 +16,13 @@ beforeEach(() => {
 it('remembers finished jobs and keeps the better stars', async () => {
   const { progress, starsFor } = await load();
   expect(progress.done).toBe(0);
-  progress.earn('fan', starsFor(1));
-  progress.earn('fan', starsFor(4));
+  progress.earn(0, starsFor(1));
+  progress.earn(0, starsFor(4));
   progress.finish(0);
   progress.finish(0);
   const again = (await load()).progress;
   expect(again.done).toBe(1);
-  expect(again.stars).toEqual({ fan: 2 }); // finishing the same job twice counts once
+  expect(again.stars).toEqual({ 0: 2 }); // finishing the same job twice counts once
 });
 it('a night of ten jobs ends with a party, and starting again forgets everything', async () => {
   const { progress } = await load();
@@ -52,4 +52,12 @@ it('broken or missing memory never stops the game', async () => {
   const other = (await load()).progress;
   other.finish(0);
   expect(other.done).toBe(1);
+});
+it('stars from the first version move to their level', async () => {
+  // before, stars were kept under the name of the place, and under fix.<place> for repairs
+  memory.set('current.done', '23');
+  memory.set('current.stars', JSON.stringify({ bulb: 3, fan: 1, 'fix.bulb': 2, 'fix.wheel': 3, nonsense: 3 }));
+  const { progress } = await load();
+  expect(progress.stars).toEqual({ 0: 3, 1: 1, 20: 2, 19: 3 });
+  expect(progress.total()).toBe(9);
 });

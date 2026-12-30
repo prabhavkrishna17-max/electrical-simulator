@@ -6,7 +6,7 @@ import { bad, hush, play, quiet, rest, run, sound, speak, unlock, wake } from '.
 import { makeStage, type Stage } from './stage';
 
 type Point = { x: number; y: number };
-type State = 'lobby' | 'places' | 'settings' | 'wire' | 'live' | 'switch' | 'end';
+type State = 'lobby' | 'levels' | 'settings' | 'wire' | 'live' | 'switch' | 'end';
 const find = <E extends HTMLElement>(s: string) => document.querySelector<E>(s)!;
 const ui = find('#ui'),
   points = find('#points'),
@@ -18,8 +18,8 @@ let stage: Stage;
 let state: State = 'lobby',
   now: Job = job(0),
   placed: Placed = {};
-/** `replay`: a finished place was opened again from the list of places. `touched`: something on a repair board was changed. */
-let replay = false,
+/** `listed`: this level was opened from the list of levels, so Back returns there. `touched`: something on a repair board was changed. */
+let listed = false,
   touched = false,
   slips = 0,
   fresh = false,
@@ -77,7 +77,7 @@ addEventListener('popstate', (e) => {
   else lobby();
 });
 
-// ---------- first screen, places, settings ----------
+// ---------- first screen, levels, settings ----------
 function lobby() {
   clearTimeout(timer);
   hush();
@@ -103,7 +103,7 @@ function lobby() {
   });
   on('#map', () => {
     play('tap');
-    places();
+    levels();
   });
   on('#settings', () => {
     play('tap');
@@ -126,7 +126,7 @@ function nextLanguage() {
   progress.save();
   play('tap');
 }
-function places() {
+function levels() {
   clearTimeout(timer);
   hush();
   quiet();
@@ -136,16 +136,19 @@ function places() {
     const lit = screens.lamps();
     stage.lobby(lit, false);
   }
-  state = 'places';
-  show('sheet places', screens.places());
+  state = 'levels';
+  show('sheet levels', screens.levels());
+  // the night's own title first, then as far as needed to see the level
+  const tile = ui.querySelector(`[data-level="${listed ? now.n : progress.done}"]`);
+  tile?.closest('section')?.scrollIntoView();
+  tile?.scrollIntoView({ block: 'nearest' });
+  listed = false;
   on('#back', lobby);
-  ui.querySelectorAll<HTMLElement>('[data-place]').forEach((tile) =>
+  ui.querySelectorAll<HTMLElement>('[data-level]').forEach((tile) =>
     tile.addEventListener('click', () => {
       unlock();
       play('tap');
-      const n = Number(tile.dataset.place);
-      if (n < progress.done) begin(job(n), true);
-      else begin(job(progress.done));
+      begin(job(Number(tile.dataset.level)), true);
     }),
   );
 }
@@ -200,24 +203,24 @@ function settings() {
 }
 
 // ---------- a job ----------
-function begin(next: Job, again = false) {
+function begin(next: Job, fromList = false) {
   enter();
   clearTimeout(timer);
   quiet();
   now = next;
-  replay = again;
+  listed = fromList;
   placed = { ...now.start };
   held = '';
   drag = null;
   idle = 0;
   slips = 0;
   touched = false;
-  help = now.n < 2 && !again;
+  help = now.n < 2 && now.n === progress.done;
   stage.load(now.level, now.order);
   stage.settled(placed);
   state = 'wire';
   const after = job(now.n + 1);
-  if (!again) stage.soon(after.level.id, after.order);
+  stage.soon(after.level.id, after.order);
   points.innerHTML = screens.targets(now);
   points.querySelectorAll<HTMLElement>('button').forEach((b) =>
     b.addEventListener('click', () => {
@@ -237,7 +240,7 @@ const canPower = () => state === 'wire' && ready(now.level, placed) && (now.kind
 function board() {
   show(`level ${state}`, screens.board(now, state, canPower()));
   on('#back', () => {
-    if (replay) places();
+    if (listed) levels();
     else lobby();
   });
   on('#say', () => say(screens.task(now, state === 'switch')));
@@ -316,11 +319,8 @@ function end(result: Result) {
   hush();
   if (result === 'win') {
     const stars = starsFor(slips);
-    progress.earn(now.kind === 'repair' ? `fix.${level.id}` : level.id, stars);
-    if (!replay) {
-      progress.finish(now.n);
-      fresh = true;
-    }
+    progress.earn(now.n, stars);
+    fresh = progress.finish(now.n);
     play('win');
     for (let i = 0; i < stars; i++) play('star', 0.55 + i * 0.22);
     later(300, () => run(level.id));
@@ -328,9 +328,13 @@ function end(result: Result) {
     show('level won', screens.won(now, stars));
     on('#next', () => {
       play('tap');
-      if (replay) places();
-      else if (progress.party) lobby();
-      else begin(job(progress.done));
+      if (fresh && progress.party) lobby();
+      else begin(job(now.n + 1), listed);
+    });
+    on('#map', () => {
+      play('tap');
+      listed = true;
+      levels();
     });
   } else {
     const [title, why] = w.bad[result];

@@ -23,6 +23,10 @@ type Words = Record<
   | 'hole'
   | 'switch'
   | 'map'
+  | 'level'
+  | 'night'
+  | 'wiring'
+  | 'finding'
   | 'settings'
   | 'voices'
   | 'language'
@@ -30,7 +34,6 @@ type Words = Record<
   | 'sure'
   | 'yes'
   | 'no'
-  | 'repair'
   | 'locked'
   | 'stars'
   | 'credits'
@@ -66,15 +69,18 @@ export const WORDS: Record<Lang, Words> = {
     thin: 'Thin red wire',
     hole: 'terminal',
     switch: 'Switch',
-    map: 'Places',
+    map: 'Levels',
+    level: 'Level',
+    night: 'Night',
+    wiring: 'Connect the wires',
+    finding: 'Find the mistake',
     settings: 'Settings',
     voices: 'Voice',
     language: 'Language',
     restart: 'Start from the beginning',
-    sure: 'All your lights and stars will go. Sure?',
+    sure: 'All your levels and stars will go. Sure?',
     yes: 'Yes',
     no: 'No',
-    repair: 'Repair',
     locked: 'Not open yet',
     stars: 'stars',
     credits: 'Letters: Baloo 2 by Ek Type (OFL). Pictures made in Blender with free objects from Poly Haven (CC0).',
@@ -155,15 +161,18 @@ export const WORDS: Record<Lang, Words> = {
     thin: 'மெல்லிய சிவப்பு வயர்',
     hole: 'டெர்மினல்',
     switch: 'சுவிட்ச்',
-    map: 'இடங்கள்',
+    map: 'லெவல்கள்',
+    level: 'லெவல்',
+    night: 'இரவு',
+    wiring: 'வயரை இணை',
+    finding: 'தவறைக் கண்டுபிடி',
     settings: 'அமைப்பு',
     voices: 'குரல்',
     language: 'மொழி',
     restart: 'முதலிலிருந்து தொடங்கு',
-    sure: 'விளக்குகளும் நட்சத்திரங்களும் போய்விடும். சரியா?',
+    sure: 'லெவல்களும் நட்சத்திரங்களும் போய்விடும். சரியா?',
     yes: 'சரி',
     no: 'வேண்டாம்',
-    repair: 'ரிப்பேர்',
     locked: 'இன்னும் திறக்கவில்லை',
     stars: 'நட்சத்திரம்',
     credits: 'எழுத்து: Baloo Thambi 2, Ek Type (OFL). படங்கள்: Blender, Poly Haven (CC0).',
@@ -244,15 +253,18 @@ export const WORDS: Record<Lang, Words> = {
     thin: 'पतला लाल तार',
     hole: 'टर्मिनल',
     switch: 'स्विच',
-    map: 'जगहें',
+    map: 'लेवल',
+    level: 'लेवल',
+    night: 'रात',
+    wiring: 'तार जोड़ो',
+    finding: 'गलती ढूँढो',
     settings: 'सेटिंग',
     voices: 'बोलना',
     language: 'भाषा',
     restart: 'शुरू से खेलो',
-    sure: 'सारी बत्तियाँ और तारे चले जाएँगे। पक्का?',
+    sure: 'सारे लेवल और तारे चले जाएँगे। पक्का?',
     yes: 'हाँ',
     no: 'नहीं',
-    repair: 'मरम्मत',
     locked: 'अभी बंद है',
     stars: 'तारे',
     credits: 'अक्षर: Baloo 2, Ek Type (OFL). तस्वीरें: Blender, Poly Haven (CC0).',

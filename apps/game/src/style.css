@@ -227,6 +227,7 @@ svg {
   position: absolute;
   inset: auto 16px calc(18px + env(safe-area-inset-bottom));
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 10px;
 }
@@ -254,32 +255,79 @@ svg {
   line-height: 1;
   text-transform: uppercase;
 }
-/* On the first screen a small button beside it opens the list of places. */
+/* Under the word Play or Next stands the number of the level. */
+.go.two span {
+  height: auto;
+  padding-top: 8px;
+}
+.go small {
+  display: block;
+  font-size: 17px;
+  line-height: 1;
+  margin-top: -1px;
+}
+/* Quiet dark buttons: Levels and Settings on the first screen, Levels beside Next. */
+.side {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  height: 56px;
+  min-width: 0;
+  padding: 0 12px;
+  border-radius: 7px;
+  transform: skewX(-8deg);
+  background: rgb(14 13 12 / 0.82);
+  box-shadow: 0 3px 5px rgb(0 0 0 / 0.35);
+}
+.side:active {
+  background: #000;
+}
+.side svg {
+  flex: none;
+  width: 25px;
+  height: 25px;
+  stroke-width: 0.6;
+}
+.side span {
+  font-size: 21px;
+  line-height: 1;
+  padding-top: 5px;
+  white-space: nowrap;
+}
+.duo,
 .pair {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   width: min(100%, 420px);
 }
-.pair .go {
-  flex: 1;
-  width: 0;
+.duo .side {
+  flex: 1 1 0;
 }
 .pair .side {
   flex: none;
-  width: 84px;
-  background: rgb(14 13 12 / 0.8);
-  color: #fff;
-}
-.pair .side:active {
-  background: #000;
+  width: 72px;
+  height: auto;
 }
 .pair .side svg {
-  stroke-width: 0;
-  margin-top: -8px;
+  width: 32px;
+  height: 32px;
+}
+.level .foot .pair .go {
+  flex: 1;
+  width: 0;
 }
 :lang(ta) .go span,
 :lang(hi) .go span {
   font-size: 36px;
+}
+/* Tamil letters reach far below the line. */
+:lang(ta) .go.two span {
+  font-size: 31px;
+  padding-top: 4px;
+}
+:lang(ta) .go small {
+  margin-top: 6px;
 }
 .go svg {
   width: 40px;
@@ -314,13 +362,18 @@ svg {
 .job h2 {
   font-size: 29px;
   font-weight: 800;
-  line-height: 50px;
+  line-height: 32px;
   text-transform: uppercase;
   transform: skewX(-8deg);
   white-space: nowrap;
 }
+.job small {
+  display: block;
+  font-size: 16px;
+  line-height: 18px;
+}
 .job p {
-  margin: 0 -52px;
+  margin: 2px -52px 0;
   font-size: 21px;
   text-wrap: balance;
 }
@@ -432,7 +485,7 @@ svg {
   color: var(--yellow);
 }
 
-/* Places and settings: a dark sheet over the house. */
+/* Levels and settings: a dark sheet over the house. */
 .sheet {
   pointer-events: auto !important;
   background: rgb(9 10 14 / 0.9);
@@ -450,6 +503,8 @@ svg {
   padding: 0 14px 12px;
 }
 .sheet header h2 {
+  min-width: 0;
+  white-space: nowrap;
   font-size: 32px;
   font-weight: 800;
   line-height: 1;
@@ -457,7 +512,7 @@ svg {
   transform: skewX(-8deg);
   padding-top: 8px;
 }
-.tiles,
+.nights,
 .rows {
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -465,6 +520,55 @@ svg {
   width: 100%;
   max-width: 920px;
   margin: 0 auto;
+}
+/* All stars together, at the right end of the title. */
+.total {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 25px;
+  line-height: 1;
+  padding-top: 6px;
+}
+.total svg {
+  color: var(--yellow);
+  width: 28px;
+  height: 28px;
+  stroke-width: 1;
+  margin-top: -7px;
+}
+.nights section + section {
+  margin-top: 30px;
+}
+.nights h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  font-size: 23px;
+  line-height: 1.1;
+}
+.nights h3 span {
+  flex: 1;
+  font-size: 17px;
+  font-weight: 600;
+  color: rgb(255 255 255 / 0.78);
+}
+.nights h3 em {
+  font-style: normal;
+  font-size: 19px;
+}
+.bar {
+  height: 8px;
+  margin: 5px 0 14px;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.18);
+  overflow: hidden;
+}
+.bar i {
+  display: block;
+  height: 100%;
+  background: var(--yellow);
 }
 .tiles {
   display: grid;
@@ -474,6 +578,7 @@ svg {
 }
 .tile {
   position: relative;
+  scroll-margin: 6px 0 18px;
   text-align: start;
   border-radius: 6px;
 }
@@ -492,17 +597,41 @@ svg {
 .tile:active .pic {
   filter: brightness(1.2);
 }
+.tile b {
+  position: absolute;
+  left: 0;
+  top: 0;
+  min-width: 38px;
+  height: 36px;
+  line-height: 40px;
+  padding: 0 8px;
+  text-align: center;
+  font-size: 23px;
+  font-weight: 800;
+  border-radius: 6px 0 6px;
+  background: rgb(14 13 12 / 0.82);
+}
 .tile .stars {
   position: absolute;
-  left: 8px;
+  right: 0;
   top: 0;
   gap: 1px;
-  height: 0;
+  height: 36px;
+  align-items: center;
+  padding: 0 7px;
+  border-radius: 0 6px 0 6px;
+  background: rgb(14 13 12 / 0.82);
+}
+.tile .stars i {
+  color: rgb(255 255 255 / 0.26);
+}
+.tile .stars i.on {
+  color: var(--yellow);
 }
 .tile .stars svg {
-  width: 25px;
-  height: 25px;
-  margin-top: 8px;
+  width: 22px;
+  height: 22px;
+  filter: none;
 }
 .tile.locked {
   cursor: default;
@@ -519,28 +648,16 @@ svg {
   place-items: center;
 }
 .lock svg {
-  width: 34px;
-  height: 34px;
+  width: 32px;
+  height: 32px;
 }
-.tile .fixed {
-  position: absolute;
-  right: 8px;
-  top: 8px;
-  width: 30px;
-  height: 30px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
+/* the level to play now */
+.tile.now .pic {
+  box-shadow: 0 0 0 4px var(--yellow);
+}
+.tile.now b {
   background: var(--yellow);
   color: var(--ink);
-}
-.fixed svg {
-  width: 18px;
-  height: 18px;
-  stroke-width: 1;
-}
-.tile:not(.lit, .locked) .pic {
-  box-shadow: 0 0 0 4px var(--yellow);
 }
 .rows {
   display: grid;
@@ -679,8 +796,21 @@ button.row:active {
   .go {
     height: 68px;
   }
-  .pair .side {
-    width: 68px;
+  .side {
+    height: 48px;
+  }
+  .go.two span {
+    padding-top: 6px;
+  }
+  .go small {
+    font-size: 15px;
+    margin-top: -3px;
+  }
+  :lang(ta) .go.two span {
+    font-size: 25px;
+  }
+  :lang(ta) .go small {
+    margin-top: 4px;
   }
   .stars svg {
     width: 38px;
@@ -768,8 +898,12 @@ button.row:active {
     width: 230px;
     margin-left: -115px;
   }
+  .lobby .foot {
+    width: 330px;
+    margin-left: -165px;
+  }
   .safe {
-    margin: 0 -60px;
+    margin: 0 -10px;
   }
   .level .foot {
     left: auto;
@@ -789,6 +923,22 @@ button.row:active {
     right: auto;
     width: 25vw;
     text-align: start;
+  }
+  .side {
+    height: 42px;
+  }
+  .go small {
+    font-size: 14px;
+    margin-top: -3px;
+  }
+  :lang(ta) .go.two span {
+    font-size: 21px;
+  }
+  :lang(ta) .go small {
+    margin-top: 3px;
+  }
+  .go.two span {
+    padding-top: 5px;
   }
   .job h2 {
     white-space: normal;

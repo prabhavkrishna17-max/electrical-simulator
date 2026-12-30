@@ -24,25 +24,41 @@ const whole = (x: string | null) => {
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 const known = (x: string | null) => LANGS.find((l) => l === x);
-function readStars(): Record<string, number> {
+/** Stars by level number, starting at 0. Until version 1.0 they were kept under the name of the place: those are moved to their level. */
+function readStars(done: number): Record<number, number> {
   try {
-    const all: unknown = JSON.parse(store.get('stars') ?? '{}');
-    return Object.fromEntries(Object.entries(all as object).filter(([, v]) => v === 1 || v === 2 || v === 3));
+    const all = JSON.parse(store.get('stars') ?? '{}') as object;
+    const mine: Record<number, number> = {};
+    for (const [key, v] of Object.entries(all)) {
+      const n = /^\d+$/.test(key) ? Number(key) : oldLevel(key, done);
+      if (n >= 0 && n < done && (v === 1 || v === 2 || v === 3)) mine[n] = Math.max(mine[n] ?? 0, v);
+    }
+    return mine;
   } catch {
     return {};
   }
 }
 
+function oldLevel(key: string, done: number) {
+  const fixed = key.startsWith('fix.');
+  const place = LEVELS.findIndex((l) => l.id === key.replace('fix.', ''));
+  if (place < 0 || !fixed) return place;
+  let n = place + LEVELS.length; // the last repair finished at this place
+  while (n + LEVELS.length < done) n += LEVELS.length;
+  return n;
+}
+
+const done = whole(store.get('done'));
 export const progress = {
   lang: known(store.get('lang')) ?? LANGS.find((l) => globalThis.navigator?.language?.startsWith(l)) ?? 'en',
   /** How many jobs are finished, over all nights. */
-  done: whole(store.get('done')),
+  done,
   /** The last night's party has not been left yet. */
   party: store.get('party') === '1',
   sound: store.get('mute') !== '1',
   voice: store.get('voice') !== '0',
-  /** Best result for each place: 3 stars for no mistakes. Repair jobs are kept under `fix.<place>`. */
-  stars: readStars(),
+  /** Best result of each finished level: 3 stars for no mistakes. */
+  stars: readStars(done),
   save() {
     store.set('lang', this.lang);
     store.set('done', this.done);
@@ -52,15 +68,20 @@ export const progress = {
     store.set('stars', JSON.stringify(this.stars));
   },
   /** Keep the better result. */
-  earn(key: string, stars: number) {
-    this.stars[key] = Math.max(this.stars[key] ?? 0, stars);
+  earn(n: number, stars: number) {
+    this.stars[n] = Math.max(this.stars[n] ?? 0, stars);
     this.save();
   },
+  total() {
+    return Object.values(this.stars).reduce((a, b) => a + b, 0);
+  },
+  /** True if this level was finished for the first time. */
   finish(n: number) {
-    if (n !== this.done) return;
+    if (n !== this.done) return false;
     this.done++;
     this.party = this.done % LEVELS.length === 0;
     this.save();
+    return true;
   },
   restart() {
     this.done = 0;

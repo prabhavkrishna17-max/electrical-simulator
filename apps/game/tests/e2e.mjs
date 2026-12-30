@@ -2,34 +2,29 @@
 // Needs Playwright with Chromium. Screenshots go to $SHOTS if set.
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.env.SHOTS,
   only = process.argv[2];
 const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
-  ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {}),
 });
-const url = new URL('../dist/index.html', import.meta.url).href;
-/** The same page with every letter `k` times larger, as on a phone set to large text. Written once per run. */
-const made = {},
-  large = (k) => {
-    if (!made[k]) {
-      const file = join(tmpdir(), `current-${process.pid}-${k}.html`);
-      writeFileSync(
-        file,
-        readFileSync(new URL(url), 'utf8').replace(/<style[^>]*>[^]*?<\/style>/g, (css) =>
-          css.replace(/font-size:\s*([^;}]+)/g, `font-size:calc(($1)*${k})`).replace(/font:\s*700 18px/g, `font:700 ${18 * k}px`),
-        ),
-      );
-      process.on('exit', () => rmSync(file, { force: true }));
-      made[k] = pathToFileURL(file).href;
-    }
-    return made[k];
-  };
+// The game is opened from a web address, as players do. Opened as a file, Chromium sometimes forgets what a test stored.
+const html = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
+/** The same page with every letter `k` times larger, as on a phone set to large text. */
+const large = (k) =>
+  html.replace(/<style[^>]*>[^]*?<\/style>/g, (css) =>
+    css.replace(/font-size:\s*([^;}]+)/g, `font-size:calc(($1)*${k})`).replace(/font:\s*700 18px/g, `font:700 ${18 * k}px`),
+  );
+const pages = { 1: html };
+const server = createServer((ask, answer) => {
+  const k = Number(ask.url.slice(1));
+  answer.setHeader('content-type', 'text/html; charset=utf-8');
+  answer.end(k ? (pages[k] ??= large(k)) : '');
+});
+await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+const url = `http://127.0.0.1:${server.address().port}/`;
 /** The right terminal for each wire, level by level. */
 const RIGHT = [
   { red: 'a.L' },
@@ -69,10 +64,7 @@ async function open(
     errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && !/ERR_|net::/.test(m.text()) && errors.push(m.text()));
-  let from = url;
   if (text !== 1) {
-    // Android makes every letter bigger, also those whose size the game sets itself
-    from = large(text);
     await page.addInitScript((k) => {
       // sizes set by script grow too
       const d = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'style');
@@ -93,7 +85,7 @@ async function open(
       });
     }, text);
   }
-  await page.goto(from, { waitUntil: 'commit' });
+  await page.goto(url + text, { waitUntil: 'commit' });
   await page.waitForSelector('#play');
   await page.evaluate(() => document.fonts.ready);
   const mid = async (sel) => {
@@ -144,15 +136,17 @@ async function open(
           if (
             r.left < -1 ||
             r.right > innerWidth + 1 ||
-            (!e.closest('.tiles, .rows') && (r.top < -1 || r.bottom > innerHeight + 1))
+            (!e.closest('.nights, .rows') && (r.top < -1 || r.bottom > innerHeight + 1))
           )
             out.push(`${e.textContent} ${Math.round(r.left)} to ${Math.round(r.right)}`);
         }
-        const go = one('.go:not(.side)')?.getBoundingClientRect(),
+        for (const e of document.querySelectorAll('.side span'))
+          if (box(e).right > e.closest('button').getBoundingClientRect().right - 4)
+            out.push(`${e.textContent} is too wide for its button`);
+        const go = one('.go')?.getBoundingClientRect(),
           why = one('.why')?.getBoundingClientRect();
-        if (go && box(one('.go:not(.side) span')).width > go.width - 12) out.push('the button is too narrow');
-        if (document.querySelector('#play') && !document.querySelector('#map') && Math.abs(go.left + go.right - innerWidth) > 4)
-          out.push('the button is not in the middle');
+        if (go && box(one('.go span')).width > go.width - 12) out.push('the button is too narrow');
+        if (one('#play') && Math.abs(go.left + go.right - innerWidth) > 4) out.push('the button is not in the middle');
         if (go && why && why.bottom > go.top + 0.5 && why.right > go.left && why.left < go.right)
           out.push('the words touch the button');
         return out;
@@ -190,10 +184,10 @@ async function bigWords(lang, text = 1) {
   for (const [done, map, r] of ends) {
     const g = await open(`${lang}${text > 1 ? '-large' : ''}-${r}`, { lang, done, view: small, text });
     if (r === 'win') {
-      await check(g, '.logo span, #play, .safe');
+      await check(g, '.logo span, #play, #play small, .side, .side span, .safe');
       await g.page.setViewportSize(small);
       await g.page.click('#map');
-      await check(g, 'header h2, .tile strong');
+      await check(g, 'header h2, .total, .nights h3, .tile strong');
       await g.page.click('#back');
       await g.page.click('#settings');
       await check(g, 'header h2, .row span');
@@ -202,7 +196,7 @@ async function bigWords(lang, text = 1) {
       await g.page.waitForSelector('#play');
     }
     await g.play();
-    await check(g, '.job h2, .job p');
+    await check(g, '.job small, .job h2, .job p');
     await g.page.setViewportSize(small);
     await g.page.waitForTimeout(50);
     await g.fill(map);
@@ -213,7 +207,7 @@ async function bigWords(lang, text = 1) {
     }
     await g.power();
     await g.ends(r);
-    await check(g, '.slam, .why, .go');
+    await check(g, '.slam, .why, .go, .side');
     assert.deepEqual(g.errors, []);
     await g.page.context().close();
   }
@@ -337,7 +331,7 @@ const tests = {
     const g = await open('offline', { lang: 'ta', done: 3 }),
       asked = [];
     g.page.on('request', (r) => {
-      if (/^https?:/.test(r.url())) asked.push(r.url());
+      if (/^https?:/.test(r.url()) && r.url() !== g.page.url()) asked.push(r.url());
     });
     await g.page.reload();
     await g.page.waitForSelector('#play');
@@ -385,26 +379,31 @@ const tests = {
     await g.power();
     await g.ends('win');
     assert.equal(await g.page.locator('.stars .on').count(), 2);
-    await g.page.click('#next');
+    await g.page.click('#map'); // from here straight to the list of levels
+    const on = (n) => g.page.locator(`[data-level="${n}"] .stars .on`).count();
+    assert.equal(await g.page.locator('.tile').count(), 20); // this night and the next
+    assert.equal(await g.page.locator('.tile[disabled]').count(), 16);
+    assert.equal(await g.page.locator('.tile.now b').textContent(), '4');
+    assert.equal(await on(2), 2);
+    assert.match(await g.page.textContent('.total'), /^2$/);
+    await g.shot('levels');
+    await g.page.click('[data-level="2"]');
     await g.page.waitForSelector('#points button');
-    await g.page.click('#back');
-    await g.page.click('#map');
-    assert.equal(await g.page.locator('.tile').count(), 10);
-    assert.equal(await g.page.locator('.tile[disabled]').count(), 6);
-    assert.equal(await g.page.locator('[data-place="2"] .stars .on').count(), 2);
-    await g.shot('places');
-    await g.page.click('[data-place="2"]');
-    await g.page.waitForSelector('#points button');
+    assert.match(await g.page.textContent('.job small'), /3$/);
     await g.page.waitForTimeout(120);
     await g.fill(RIGHT[2]);
     await g.power();
     await g.ends('win');
-    await g.page.click('#next');
-    assert.equal(await g.page.locator('[data-place="2"] .stars .on').count(), 3);
+    await g.page.click('#next'); // on to the next level, which is the one still open
+    await g.page.waitForSelector('#points button');
+    assert.match(await g.page.textContent('.job small'), /4$/);
+    await g.page.click('#back'); // back to the list, because the level was opened there
+    assert.equal(await on(2), 3);
     assert.equal(await g.page.evaluate(() => localStorage.getItem('current.done')), '3');
     await g.page.reload();
+    assert.match(await g.page.textContent('#play small'), /4$/);
     await g.page.click('#map');
-    assert.equal(await g.page.locator('[data-place="2"] .stars .on').count(), 3);
+    assert.equal(await on(2), 3);
     return g; // and the phone remembers it
   },
   async settings() {
@@ -424,7 +423,7 @@ const tests = {
     await g.page.click('#yes');
     await g.page.waitForSelector('#play');
     assert.equal(await at('done'), '0');
-    assert.equal(await g.page.locator('#map').count(), 0);
+    assert.match(await g.page.textContent('#play small'), /1$/);
     return g;
   },
   async phoneBack() {
