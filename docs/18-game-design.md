@@ -11,7 +11,7 @@ The founder found the realistic practice too complicated and asked for a game th
 - **Mistakes are part of the fun:** boom, zap, trip, too hot, stuck on, wrong way, nothing. The circuit solver decides which. Then the power goes off and only the wrong wires come out.
 - **Reward:** the machine runs, with its own sound. On the first screen, one more bulb burns in front of the house. After ten levels a new night starts, with the terminals in another order.
 - **Look:** every place is a picture that looks like a photograph, first in the dusk of the power cut and then lit up. The wires, lever, switch, sparks and smoke move in front of it. Nobody is seen: the hands are the player's. Wires carry a white sleeve with L, N or E, so colour is never the only sign.
-- **Lettering:** big, slanted, heavy. This is the only playful part.
+- **Lettering:** big, slanted, heavy. This is the only playful part. Many people set their phone to large text, so words are measured and must fit in all three languages with text 30% larger than normal.
 
 Everything below describes the **realistic practice** in the work app.
 

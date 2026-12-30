@@ -17,8 +17,9 @@ svg { width: 26px; height: 26px; fill: currentColor; stroke: currentColor; strok
 
 .logo, .slam { text-align: center; font-weight: 800; line-height: 1; letter-spacing: -0.02em; text-transform: uppercase; transform: rotate(-4deg) skewX(-11deg); color: #fff; text-shadow: 0 2px 3px rgb(0 0 0 / .55), 0 10px 34px rgb(0 0 0 / .6); } :lang(ta) .logo, :lang(ta) .slam { letter-spacing: 0; }
 .logo { position: absolute; left: 0; right: 0; top: 14%; font-size: clamp(62px, 20.5vw, 124px); } :lang(ta) .logo { font-size: clamp(58px, 18vw, 114px); }
-.msg { position: absolute; inset: 59% 14px auto; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 12px; }
-.slam { font-size: min(20vw, 128px); white-space: nowrap; } .logo span { display: inline-block; white-space: nowrap; } .won .slam { color: var(--yellow); } .won .msg { inset: 66% 14px auto; }
+/* The message starts at --at, and slides up when its words are too tall, so it never goes behind the button. */
+.msg { --at: 59vh; --button: calc(114px + env(safe-area-inset-bottom)); position: absolute; inset: 0 14px var(--button); display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none; } .msg::before { content: ''; flex: 0 1 calc(var(--at) - 12px); } .msg > * { flex: none; } .why { max-width: 100%; }
+.slam { font-size: min(20vw, 128px); white-space: nowrap; } .logo span { display: inline-block; white-space: nowrap; } :lang(hi) .slam { margin-bottom: .1em; } .won .slam { color: var(--yellow); } .won .msg { --at: 66vh; }
 .why, .shout { text-align: center; text-wrap: balance; font-size: 21px; padding: 9px 18px 6px; border-radius: 6px; background: rgb(14 13 12 / .8); } .shout { font-size: 23px; }
 
 .foot { position: absolute; inset: auto 16px calc(18px + env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 10px; }
@@ -39,16 +40,16 @@ svg { width: 26px; height: 26px; fill: currentColor; stroke: currentColor; strok
 @keyframes rise { from { opacity: 0; translate: 0 40px; } }
 @media (prefers-reduced-motion: no-preference) { .slam { animation: slam .32s cubic-bezier(.2, .9, .3, 1) both; } .level .foot .go { animation: rise .3s ease-out both; } .won .foot .go { animation-delay: .9s; } .won .slam { animation-delay: .35s; } }
 @media (prefers-reduced-motion: reduce) { #press i { animation: none; } }
-@media (max-height: 700px) and (max-aspect-ratio: 1/1) { .go { height: 68px; } .go span { font-size: 36px; } .foot { bottom: 10px; } .level .foot .go { width: 70%; } }
-@media (max-width: 350px) { .level .foot .go { width: 86%; } :lang(ta) .go span { font-size: 29px; } .why { font-size: 18px; padding: 7px 14px 4px; } .msg { inset: 55% 10px auto; gap: 8px; } }
+@media (max-height: 700px) and (max-aspect-ratio: 1/1) { .go { height: 68px; } .go span { font-size: 36px; } .foot { bottom: 10px; } .level .foot .go { width: 70%; } .msg { --button: 88px; } }
+@media (max-width: 350px) { .level .foot .go { width: 86%; } :lang(ta) .go span { font-size: 29px; } .why { font-size: 18px; padding: 7px 14px 4px; } .msg { --at: 55vh; left: 10px; right: 10px; gap: 8px; } }
 @media (min-aspect-ratio: 1/1) {
   .logo, :lang(ta) .logo { top: 5%; font-size: min(10vw, 19vh); }
-  .msg, .won .msg { inset: 34% 1vw auto 60%; } .slam { font-size: min(9vw, 18vh); }
+  .msg, .won .msg { --at: 34vh; --button: calc(26vh + 84px); left: 60%; right: 1vw; } .slam { font-size: min(9vw, 18vh); }
   .foot { left: 50%; right: auto; width: 360px; margin-left: -180px; } .go { height: 74px; } .shout { white-space: nowrap; }
   .won .foot, .lost .foot { left: 60%; margin-left: 0; width: 38vw; bottom: 26%; }
 }
 @media (min-aspect-ratio: 1/1) and (max-height: 520px) {
-  .go { height: 58px; } .go span, :lang(ta) .go span, :lang(hi) .go span { font-size: 28px; } .foot { bottom: 12px; gap: 5px; width: 230px; } .level .foot { left: auto; right: 16px; margin: 0; } .won .foot, .lost .foot { left: 62%; right: auto; width: 33vw; bottom: 16px; }
+  .go { height: 58px; } .go span, :lang(ta) .go span, :lang(hi) .go span { font-size: 28px; } .foot { bottom: 12px; gap: 5px; width: 230px; margin-left: -115px; } .safe { margin: 0 -60px; } .level .foot { left: auto; right: 16px; margin: 0; } .won .foot, .lost .foot { left: 62%; right: auto; width: 33vw; bottom: 16px; }
   .job { top: 66px; left: 16px; right: auto; width: 25vw; text-align: start; } .job h2 { white-space: normal; line-height: 1.1; font-size: 25px; } .job p { margin: 8px 0 0; font-size: 18px; } #ui::before { height: 100%; width: 34%; background: linear-gradient(90deg, rgb(0 0 0 / .6), transparent); }
-  .msg, .won .msg { inset: 20% 1vw auto 60%; } .why { font-size: 17px; }
+  .msg, .won .msg { --at: 20vh; --button: 82px; } .why { font-size: 17px; }
 }

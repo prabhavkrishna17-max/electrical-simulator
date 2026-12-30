@@ -22,8 +22,15 @@ const ICON = { say: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.500 8.500a5 5 0
 const icon = (k: keyof typeof ICON) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 /** Big words, sized by how many letters they have, so they always fit on one line. */
 const slam = (x: string) => `<h1 class="slam">${x}</h1>`;
-/** Big words shrink until they fit: Tamil letters are much wider than Latin ones. */
-const shrink = () => ui.querySelectorAll<HTMLElement>('.slam, .logo span').forEach((h) => { h.style.fontSize = ''; const room = h.parentElement!.clientWidth, need = h.offsetWidth + h.offsetHeight * 0.25; if (need > room) h.style.fontSize = `${parseFloat(getComputedStyle(h).fontSize) * room / need}px`; });
+/** Big words shrink until they fit. Measured again after each step: phones set to large text enlarge every size we ask for. */
+const shrink = () => ui.querySelectorAll<HTMLElement>('.slam, .logo span, .go span, .job h2').forEach((h) => {
+  h.style.fontSize = ''; let size = parseFloat(getComputedStyle(h).fontSize);
+  const box = h.parentElement!, words = document.createRange(), button = box.matches('.go'); words.selectNodeContents(h);
+  for (let i = 0; i < 5; i++) {
+    const r = words.getBoundingClientRect(), k = button ? Math.min((box.clientWidth - 28) / r.width, (box.clientHeight - 10) / (r.height * 0.7)) : h.tagName === 'H2' ? box.clientWidth / r.width : box.clientWidth / (h.offsetWidth + h.offsetHeight * 0.25);
+    if (k >= 1) break; size *= k; h.style.fontSize = `${size}px`;
+  }
+});
 const on = (s: string, f: () => void) => ui.querySelector(s)?.addEventListener('click', () => { unlock(); f(); });
 
 // ---------- lobby ----------
@@ -53,7 +60,7 @@ function hud() {
   ui.className = `level ${state}`; ui.innerHTML = `<div class="corner"><button class="chip round" id="back" aria-label="${w().back}">${icon('back')}</button><button class="chip round" id="say" aria-label="${w().say}">${icon('say')}</button></div>
     <div class="job"><h2>${w().places[lv.id]}</h2><p>${state === 'switch' ? w().press : w().jobs[lv.id]}</p></div>
     ${full ? `<div class="foot"><button class="go" id="power"><span>${icon('bolt')}${w().power}</span></button></div>` : ''}${state === 'switch' ? `<button id="press" aria-label="${w().switch}"><i></i></button>` : ''}<div id="hand" hidden><svg viewBox="0 0 64 72"><path d="M24 6a7 7 0 0114 0v24l3-1a6 6 0 018 4 6 6 0 018 5v14c0 12-8 18-19 18-10 0-15-4-20-13L8 40c-3-6 4-11 9-6l7 7z"/></svg></div>`;
-  on('#back', lobby); on('#say', () => say(state === 'switch' ? w().press : w().jobs[lv.id])); on('#power', power); on('#press', press);
+  on('#back', lobby); on('#say', () => say(state === 'switch' ? w().press : w().jobs[lv.id])); on('#power', power); on('#press', press); shrink();
 }
 function take(id: string) { play('pick'); held = id; delete placed[id]; stage.place(placed); stage.lift(id); idle = 0; if (ui.querySelector('#power')) hud(); }
 function put(id: string, hole: string) {

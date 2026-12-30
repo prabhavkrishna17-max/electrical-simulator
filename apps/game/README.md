@@ -31,10 +31,11 @@ node tools/levels.mjs > render/levels.json      # after any change to positions 
 export SCENE_CACHE=/somewhere/outside/the/repo
 python render/fetch.py $SCENE_CACHE             # free CC0 models, surfaces and skies from polyhaven.com
 python render/cricket.py $SCENE_CACHE           # the match on the television
+python render/overlap.py [place...]             # finds things standing inside each other; run it before taking pictures
 python render/all.py /somewhere/raw [place...]  # takes the pictures; finished ones are skipped
 python render/pack.py /somewhere/raw src/photos
 ```
 
-`render/places.py` builds each place, `render/board.py` the wooden board, `render/shoot.py` takes one picture. `board.py` and `stage.ts` share the same four camera numbers: change both or neither.
+`render/places.py` builds each place, `render/board.py` the wooden board, `render/shoot.py` takes one picture. `board.py` and `stage.ts` share the same four camera numbers: change both or neither. `overlap.py` still reports three touches in the fan, television and AC rooms (a bed 6 cm into a wall, a table and a plant pressed against their neighbours); they cannot be seen in the pictures.
 
 To add a level, add one `make(...)` line in `src/circuit.ts`, a place in `render/places.py`, its wattage, its words, how it wakes up (`WAKE` in `stage.ts`) and its sound. The tests then prove that only the right wiring wins.

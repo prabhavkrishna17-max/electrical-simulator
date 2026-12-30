@@ -217,4 +217,4 @@ All entries are **proposed** until the founder accepts them. Do not rewrite an a
 **How:** the pictures are made in advance with Blender, using free scanned objects and surfaces from Poly Haven (CC0). A phone could not draw this live. The loose wires, lever, switch, sparks and smoke are drawn live, by a camera in exactly the same position. The recipe is in `apps/game/render`.
 **Cost:** the game is one file of several megabytes. A new place needs a new scene and about half an hour of computer time.
 **Not changed:** the levels, the rules and the circuit solver.
-**Look out for:** no real brand names or certification marks in a picture. Pictures must not show wiring that a professional would call wrong; no electrician has checked them yet.
+**Look out for:** no real brand names or certification marks in a picture. Nothing may stand inside something else: the founder spotted a chair with a pillar through it on the first screen, so `render/overlap.py` now checks every place. Pictures must not show wiring that a professional would call wrong; no electrician has checked them yet.

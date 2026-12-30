@@ -990,14 +990,14 @@ def home(on):
     k.rod(0.09, 10.4, tiles, (0, y - 1.85 + ln * math.cos(slope), 2.76 + ln * math.sin(slope)), (0, pi / 2, 0))
     kolam((0, 5.6, 0.004), 0.78)
     k.model("vintage_day_bed", (-2.0, y - 0.62, 0.45), (0, 0, 0), 0.9)
-    k.model("plastic_monobloc_chair_01", (1.02, 7.35, 0), (0, 0, -0.5))
-    k.model("potted_plant_02", (-1.25, 7.3, 0), (0, 0, 1), 1.25)
-    k.model("potted_plant_01", (1.62, 7.6, 0), (0, 0, 2), 1.2)
-    k.model("brass_pot_01", (0.86, y - 1.05, 0.45), (0, 0, 0.3), 0.9)
-    k.model("wooden_ladder", (-2.35, 7.2, 0), (-0.2, 0, 0.2)) if (k.CACHE / "models" / "wooden_ladder").exists() else None
-    k.model("tree_small_02", (-5.6, 9.5, 0), (0, 0, 0), 1.3)
-    k.model("tree_small_02", (6.0, 11.5, 0), (0, 0, 2), 1.5)
-    k.model("shrub_01", (3.2, 7.4, 0), (0, 0, 1), 1.3)
+    k.model("plastic_monobloc_chair_01", (1.6, 8.25, 0.45), (0, 0, -0.3))
+    k.model("potted_plant_02", (-1.2, 6.85, 0), (0, 0, 1), 1.25)
+    k.model("potted_plant_01", (0.98, 6.98, 0), (0, 0, 2), 0.86)
+    k.model("brass_pot_01", (-0.8, y - 0.3, 0.45), (0, 0, 0.3), 0.9)
+    k.model("wooden_ladder", (-2.45, 6.7, 0), (0, 0, 0.2)) if (k.CACHE / "models" / "wooden_ladder").exists() else None
+    k.model("tree_small_02", (-8.2, 10.5, 0), (0, 0, 0), 1.4)
+    k.model("tree_small_02", (3.4, 17.0, 0), (0, 0, 2), 1.6)
+    k.model("shrub_01", (5.0, 6.7, 0), (0, 0, 0.1), 1.3)  # a row of small plants, over 3 m long
     # the string of bulbs, from pole to pole
     pole = k.photo("wood_table_worn", 0.5)
     ends = [(-1.75, 3.9, 2.75), (1.7, 5.05, 2.8), (-1.95, 6.3, 2.8), (2.1, 7.5, 2.8)]
