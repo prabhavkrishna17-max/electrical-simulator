@@ -26,18 +26,22 @@ export interface Wiring extends Money {
   routes: { nodes: Node[]; segments: { id: string; from: string; to: string; lengthMm: number; circuits: string[]; conduits: { id: string; sizeMm: number | null }[] }[] };
   nets: { id: string; circuit: string; elements: string[]; segments: string[] }[];
 }
-export type Net = 'cold' | 'hot' | 'drain';
+export type Net = 'cold' | 'hot' | 'drain' | 'rise';
 export interface Water extends Money {
-  trade: 'water'; summary: { fixtures: number; coldMetres: string; hotMetres: string; drainMetres: string };
-  demand: { dailyLitres: string; storageLitres: string; tankLitres: string | number | null; sumpLitres: string | number | null; tankWaterKg: string | null };
+  trade: 'water'; summary: { fixtures: number; points: number; coldMetres: string; hotMetres: string; drainMetres: string };
+  demand: { litresPerPerson: string; dailyLitres: string; storageLitres: string; tankLitres: string | number | null; sumpLitres: string | number | null; tankWaterKg: string | null };
+  /** What to ask the shop for. The engine never picks a pump. */
+  pump: { id: string; ask: { litresPerMinute: string; headM: string } } | null;
   networks: Record<Net, { nodes: Node[]; segments: { id: string; from: string; to: string; lengthMm: number; sizeMm: number | null; fixtures: string[] }[] }>;
   fixtures: { id: string; type: string; room: string; headM: string | null; kPa: string | null; neededKPa: string | null; status: string }[];
 }
 export type Result = Wiring | Water;
+export interface Part { materialTotal: string | null; labourAmount: string | null; gstTotal: string | null; total: string | null; incomplete: boolean; incompleteReasons: string[]; missingPrices: string[] }
+export interface House { wiring: Wiring; water: Water; bill: Omit<Part, 'missingPrices'> & { missingPrices: { trade: Trade; specId: string }[]; trades: Record<Trade, Part> } }
 interface Py { FS: { mkdirTree(p: string): void; writeFile(p: string, s: string): void }; runPython(code: string): Run }
 type Run = (request: string) => string;
 
-let ready: Promise<Record<Trade, Run>> | null = null;
+let ready: Promise<Record<Trade | 'house', Run>> | null = null;
 /** Our own copy when the host has one, then the public copies of the same version. */
 async function* homes() {
   const own = new URL('./py/', location.href).href;
@@ -56,13 +60,23 @@ export function load() {
   ready ??= (async () => {
     const py = await python(); py.FS.mkdirTree('/lib/gharsim_core');
     for (const [path, code] of Object.entries(SOURCES)) py.FS.writeFile(`/lib/gharsim_core/${path.split('/').pop()}`, code);
-    return { wiring: py.runPython("import sys; sys.path.insert(0, '/lib')\nfrom gharsim_core import compute_json, compute_plumbing_json\ncompute_json"), water: py.runPython('compute_plumbing_json') };
+    return { wiring: py.runPython("import sys; sys.path.insert(0, '/lib')\nfrom gharsim_core import compute_house_json, compute_json, compute_plumbing_json\ncompute_json"), water: py.runPython('compute_plumbing_json'), house: py.runPython('compute_house_json') };
   })();
   ready.catch(() => { ready = null; });
   return ready;
 }
-export async function compute(trade: Trade, design: Design, prices: Record<string, Price>, settings: object): Promise<Result> {
-  const out = JSON.parse((await load())[trade](JSON.stringify({ design: forTrade(design, trade), ...(trade === 'water' ? { parameters: pipes, catalogue: fittings } : { parameters, catalogue }), settings, prices }))) as Result & { error?: { message: string } };
+type Prices = Record<string, Price>;
+const ask = (trade: Trade, design: Design, prices: Prices, settings: object) => ({ design: forTrade(design, trade), ...(trade === 'water' ? { parameters: pipes, catalogue: fittings } : { parameters, catalogue }), settings, prices });
+async function run<R>(name: Trade | 'house', request: object): Promise<R> {
+  const out = JSON.parse((await load())[name](JSON.stringify(request))) as R & { error?: { message: string } };
   if (out.error) throw new Error(out.error.message);
-  out.trade = trade; return out;
+  return out;
+}
+export async function compute(trade: Trade, design: Design, prices: Prices, settings: object): Promise<Result> {
+  const out = await run<Result>(trade, ask(trade, design, prices, settings)); out.trade = trade; return out;
+}
+/** Both trades from the same drawing in one go, with the bill the engine adds up from them. */
+export async function computeHouse(design: Design, prices: Prices, settings: Record<Trade, object>): Promise<House> {
+  const out = await run<House>('house', { wiring: ask('wiring', design, prices, settings.wiring), water: ask('water', design, prices, settings.water) });
+  out.wiring.trade = 'wiring'; out.water.trade = 'water'; return out;
 }

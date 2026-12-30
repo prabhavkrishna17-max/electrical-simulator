@@ -154,7 +154,7 @@ All entries are **proposed** until the founder accepts them. Do not rewrite an a
 
 **Choice:** wiring and water share one house drawing. A switch at the top chooses which trade is shown, listed and checked; the other trade's items stay faintly visible. A geyser and a washing machine belong to both.
 **Why:** a moved wall or geyser must change both lists. Two drawings would drift apart.
-**Cost:** each trade has its own bill and its own labour rate. There is no combined total yet, and nothing checks the distance between pipes and wires, which the Checks page says.
+**Cost:** each trade has its own bill and its own labour rate. The full bill adds them (D30). Nothing checks the distance between pipes and wires, which the Checks page says.
 
 ## D25. Plumbing is planned from the roof tank by gravity
 
@@ -162,7 +162,7 @@ All entries are **proposed** until the founder accepts them. Do not rewrite an a
 **Demand:** flows and the square-root rule for simultaneous use come from IS 12183 (Part 1):1987. They are visible parameters, to be confirmed against SP 7:2026. The minimum pressure at each tap has no source yet.
 **The only questions asked:** how many people, and how often water comes. The tank size follows from them.
 **Geyser:** a missing pressure-relief valve is a critical problem with a one-tap answer.
-**Not covered:** pressure pumps, the pump and pipe up to the tank, underground drains, upper floors.
+**Not covered:** pressure pumps, underground drains, upper floors. The pump and its pipe up to the tank were added in D29.
 
 ## D26. Two apps: a simple game, and a work app
 
@@ -179,3 +179,25 @@ All entries are **proposed** until the founder accepts them. Do not rewrite an a
 **Left out:** screws, testers, wire routes, slow breaker trips and prices.
 **Simplified, and worth knowing:** wattages are typical sizes chosen for the game. Thin wire "burns" above 6 A, a game assumption and not a rating. Large machines are assumed to have a breaker big enough for them.
 **Status:** set by the founder. Needs play tests, and a native check of the Tamil and Hindi.
+
+## D28. The planner starts at 150 litres a person a day
+
+**Choice:** 150 L instead of 135 L. The founder agreed to this.
+**Why:** IS 1172:1993 gives 150 to 200 L for homes with full flushing, and allows 135 L only for lower-income housing. Starting at 135 L could leave the tank too small.
+**Shown:** the screen says how many litres are counted for each person.
+**Status:** the edition is old. Confirm against SP 7:2026.
+
+## D29. The pump line is planned, but the pump is not chosen
+
+**Choice:** one water pump, shared by both trades like a geyser. The water plan draws its pipe up to the roof tank and lists the parts. The wiring plan gives it a circuit. The screen shows two numbers to ask for: litres a minute, and height in metres.
+**Why not pick a pump:** the right one depends on the maker's chart, and horsepower alone misleads.
+**Sump:** at least half of the roof tank (IS 12183 Part 1:1987, clause 8.4). Without this rule, a home with water every day got a sump of only 125 L.
+**One tap:** "Add a pump and a tank in the ground" places the pump on the outside wall nearest to the roof tank. The user can drag it.
+**Weakest parts, for a plumber to check:** the parts list at the pump, 2 m from the ground floor down to the lowest water, 30 minutes to fill the tank, and 40% pump efficiency.
+**The two sides are not linked yet:** wiring still uses 750 W for the pump, whatever the water side works out.
+
+## D30. The full bill adds two finished bills
+
+**Choice:** a third button beside Wiring and Water shows one bill, with one block for each trade: material, charge, and what to fix first. The core calculates both trades in one call and adds them (COST-08).
+**Why:** a homeowner asks what the whole job costs. Adding finished bills keeps every figure equal to the one on its own page.
+**Limits:** no discount, transport or contingency on the screen yet. A 2-bedroom house needs about 90 prices, which is too many to type. Saved shop rates, or reading a photo of a bill, should come next.

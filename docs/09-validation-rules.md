@@ -60,7 +60,8 @@ Added by the engine, not yet reviewed:
 |---|---|---|
 | P-CON-01 | Fixture has no supply or no drain | Critical |
 | PLAN-DRN-01 | No listed drain pipe is large enough (not yet reviewed) | Warning |
-| PLAN-PMP-01 | Pump and rising main are not in the list (not yet reviewed) | Information |
+| PLAN-PMP-01 | There is a pump but no roof tank to fill (not yet reviewed) | Critical |
+| PLAN-PMP-02 | The flow and height the pump must give, to match with the maker's chart (not yet reviewed) | Information |
 | P-CON-02 | Supply and drainage are joined | Critical |
 | P-CON-03 | Materials or sizes joined without a suitable adapter | Warning |
 | P-SUP-01 | Pressure at a fixture below its minimum | Warning |

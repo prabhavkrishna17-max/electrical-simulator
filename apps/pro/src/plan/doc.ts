@@ -12,13 +12,16 @@ export interface Design {
   /** Household facts for the water tank. */
   water?: { people: number; daysBetweenSupply: number };
 }
-/** One drawing holds both trades. A geyser and a washing machine belong to both. */
+/** One drawing holds both trades. A geyser, a washing machine and the water pump belong to both. */
 const WATER_ONLY: Kind[] = ['wc', 'basin', 'shower', 'kitchen_sink', 'tap', 'tank', 'stack'];
-const BOTH: Kind[] = ['geyser', 'washing_machine'];
+const BOTH: Kind[] = ['geyser', 'washing_machine', 'pump'];
+/** A house has one of each, so placing another moves it. */
+const ONE: Kind[] = ['db', 'tank', 'pump'];
 export const inTrade = (k: Kind, t: Trade) => BOTH.includes(k) || WATER_ONLY.includes(k) === (t === 'water');
 /** The part of the drawing that one trade's calculation needs. */
 export function forTrade(d: Design, t: Trade): object {
-  const { water, ...house } = d, mine = d.components.filter((c) => inTrade(c.type, t)).map(({ reliefValve, board, circuit, watts, ...c }) => (t === 'water' ? { ...c, ...(c.type === 'geyser' ? { reliefValve: !!reliefValve } : {}) } : { ...c, ...(board ? { board } : {}), ...(circuit ? { circuit } : {}), ...(watts ? { watts } : {}) }));
+  const { water, ...house } = d, pump = d.components.find((c) => c.type === 'pump');
+  const mine = d.components.filter((c) => inTrade(c.type, t) && (t === 'wiring' || c.type !== 'pump' || c === pump)).map(({ reliefValve, board, circuit, watts, ...c }) => (t === 'water' ? { ...c, ...(c.type === 'pump' ? { type: 'sump_pump' } : {}), ...(c.type === 'geyser' ? { reliefValve: !!reliefValve } : {}) } : { ...c, ...(board ? { board } : {}), ...(circuit ? { circuit } : {}), ...(watts ? { watts } : {}) }));
   return t === 'wiring' ? { ...house, components: mine } : { ...house, components: [], twoWay: [], plumbing: { items: mine, ...water } };
 }
 export const SWITCHED: Kind[] = ['light', 'fan', 'exhaust', 'tv', 'socket6'];
@@ -63,7 +66,7 @@ function rewire(d: Design, only?: (c: Item) => boolean) {
 export function addItem(src: Design, type: Kind, x: number, y: number): { d: Design; id: string } | null {
   const d = copy(src), r = roomAt(d, x, y) ?? closest(d, x, y);
   if (!r) return null;
-  if (type === 'db' || type === 'tank') { const old = d.components.find((c) => c.type === type); if (old) return { d: moveItem(d, old.id, x, y), id: old.id }; }
+  if (ONE.includes(type)) { const old = d.components.find((c) => c.type === type); if (old) return { d: moveItem(d, old.id, x, y), id: old.id }; }
   const id = type === 'db' ? 'db' : fresh(d, type), c: Item = { id, type, floor: d.floors[0].id, room: r.id, ...settle(r, type, x, y) };
   d.components.push(c); rewire(d, (o) => o.id === id || (type === 'switchboard' && o.room === r.id));
   return { d, id };
@@ -127,7 +130,7 @@ const USUAL: Record<Use, [Kind, number, number][]> = {
   passage: [['switchboard', 0.2, 0], ['light', 0.5, 0.5]], other: [['switchboard', 0.2, 0], ['light', 0.5, 0.5]],
 };
 export function fillRoom(src: Design, id: string): Design {
-  let d = copy(src); const r = room(d, id)!; d.components = d.components.filter((c) => c.room !== id || c.type === 'db' || c.type === 'tank' || c.type === 'stack');
+  let d = copy(src); const r = room(d, id)!; d.components = d.components.filter((c) => c.room !== id || ONE.includes(c.type) || c.type === 'stack');
   if (!d.components.some((c) => c.type === 'db') && r.use !== 'bath') d = addItem(d, 'db', r.x + r.w * 0.45, r.y)!.d;
   // Water needs a tank above and a pipe going down. The first wet room gets both.
   if (r.use === 'bath' || r.use === 'kitchen') {
@@ -139,6 +142,17 @@ export function fillRoom(src: Design, id: string): Design {
     const c = item(d, made.id)!; if (c.room !== id) { c.room = id; Object.assign(c, settle(r, k, r.x + r.w * x, r.y + r.d * y)); rewire(d, (o) => o.id === c.id); }
   }
   rewire(d); return d;
+}
+/** One tap for the pump and the tank in the ground: on the outside wall nearest to the roof tank, clear of other fittings. */
+export function addPump(src: Design): Design {
+  const b = bounds(src), tank = src.components.find((c) => c.type === 'tank') ?? { x: b.x + b.w / 2, y: b.y + b.d / 2 }, far = (p: { x: number; y: number }) => Math.abs(p.x - tank.x) + Math.abs(p.y - tank.y);
+  const along = (from: number, size: number) => Array.from({ length: Math.max(1, Math.floor(size / 300) - 1) }, (_, i) => from + 300 * (i + 1));
+  const spots = rooms(src).filter((r) => r.use !== 'bath').flatMap((r) => [
+    ...[r.x, r.x + r.w].filter((x) => x === b.x || x === b.x + b.w).flatMap((x) => along(r.y, r.d).map((y) => ({ x, y }))),
+    ...[r.y, r.y + r.d].filter((y) => y === b.y || y === b.y + b.d).flatMap((y) => along(r.x, r.w).map((x) => ({ x, y })))]);
+  const clear = spots.filter((p) => src.components.every((c) => c.type === 'pump' || Math.abs(c.x - p.x) + Math.abs(c.y - p.y) >= 400));
+  const at = (clear.length ? clear : spots.length ? spots : [{ x: b.x, y: b.y }]).sort((p, q) => far(p) - far(q))[0];
+  return addItem(src, 'pump', at.x, at.y)?.d ?? src;
 }
 /** Names come from the use, numbered when there are several, in the user's language. */
 export function nameRooms(src: Design, word: (u: Use) => string): Design {

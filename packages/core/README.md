@@ -50,8 +50,19 @@ from gharsim_core import compute_plumbing, compute_plumbing_json  # same request
 - Optional on an item: `flowLps`, `minKPa`, `trap: false`; on a geyser `reliefValve: true`, `litres`, `watts`; on the tank `litres`. The tank's `heightMm` is its outlet above the slab.
 - A geyser in `design.components` counts too, unless `plumbing.items` has one in that room.
 - `settings` are those of `compute` without `demandFactor` and `sanctionedLoadW`, plus `simultaneity`: `"root"` or a share above 0 and up to 1.
-- The result has `summary`, `demand`, `networks` (`cold`, `hot`, `drain`), `fixtures`, `geysers`, `pump`, `boq`, `totals`, `warnings`, `checksSummary`, `notCovered` and `parametersUsed`. Every `trace` in `demand`, segments, fixtures and pump is a list.
+- The result has `summary`, `demand`, `networks` (`cold`, `hot`, `drain`, `rise`), `fixtures`, `geysers`, `pump`, `boq`, `totals`, `warnings`, `checksSummary`, `notCovered` and `parametersUsed`. Every `trace` in `demand`, segments, fixtures and pump is a list.
 - Supply segments run from the tank or geyser to the fixture; drain segments run from the fixture to the outlet. Drain nodes are drawn level, and the true fall is in `fallMm`, `invertStartMm` and `invertEndMm` (below the floor).
+
+## Both trades in one bill
+
+```python
+from gharsim_core import compute_house, compute_house_json
+
+result = compute_house({"wiring": {"design", "parameters", "catalogue", "settings", "prices"}, "water": {...}})
+result["bill"]["total"]  # also result["wiring"] and result["water"], as compute and compute_plumbing return them
+```
+
+`bill` has `materialTotal`, `gstTotal`, `labourAmount`, `total` and others, the same for each trade in `trades`, and `incomplete`, `incompleteReasons`, `missingPrices` and `trace`. An amount nobody knows is `null`, never zero. A product that is in both catalogues is an error.
 
 ## Modules
 
@@ -65,6 +76,7 @@ from gharsim_core import compute_plumbing, compute_plumbing_json  # same request
 | `compute.py` | Joins the steps |
 | `water.py`, `drainage.py` | Plumbing formulas and pipe sizes: pressure pipes; gravity pipes |
 | `plumbing.py`, `plumbing_rules.py` | `compute_plumbing`: networks and material; warnings |
+| `house.py` | `compute_house`: both trades and one bill |
 
 For your own routes, use `Graph`, `take_off`, `couplers` and `boq_line` directly, as `tests/test_golden.py` does.
 
@@ -78,9 +90,10 @@ For your own routes, use `Graph`, `take_off`, `couplers` and `boq_line` directly
 - **Pipe size:** each supply pipe starts at the smallest size under the velocity limit, then grows where a fixture lacks pressure. If no size can help, it stays small and the warning asks for a higher tank.
 - **Drain load:** fixture units come from IS 1742:1983. The table row used is the largest one not above the true bore.
 - **Hot water:** fixtures use the geyser in their own room, or else the nearest. Hot pipe stays low inside one room, and runs at the ceiling when it leaves.
-- **Tank:** without a sump pump the overhead tank holds all storage. With one, it holds `tankDays` and the sump holds the rest.
+- **Tank:** without a sump pump the overhead tank holds all storage. With one, it holds `tankDays` and the sump holds the rest, and at least half as much as the tank.
+- **Pump:** `pump.ask` is what to look for in the maker's chart, rounded up. The library never picks a pump. The parts at the pump come from `accessories.sump_pump`, where `{size}` and `{material}` are filled in.
 - **Tees:** a tee has one size, with a reducer on each smaller arm, instead of a reducing tee.
 
 ## Not covered
 
-Three phase, the incoming cable, main switch, earth electrode, bends, fixings, fittings and appliances, backup circuits, several RCCBs, avoiding doors and columns, distances from water, starting current and breaker coordination. For plumbing: fixtures and taps, clamps, solvent cement, the drain from the stack to the chamber, the rising pipe and pump, and rainwater. The result lists these in `notCovered` and `checksSummary`.
+Three phase, the incoming cable, main switch, earth electrode, bends, fixings, fittings and appliances, backup circuits, several RCCBs, avoiding doors and columns, distances from water, starting current and breaker coordination. For plumbing: fixtures and taps, clamps, solvent cement, the drain from the stack to the chamber, the pipe from the street, the sump, the pump's base and level switch, and rainwater. The result lists these in `notCovered` and `checksSummary`.

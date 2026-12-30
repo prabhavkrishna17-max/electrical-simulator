@@ -3,13 +3,13 @@ import sample from '../../../../data/samples/2bhk.json';
 import samplePipes from '../../../../data/samples/2bhk-plumbing.json';
 import tax from '../../../../data/tax/gst-v1.json';
 import type { Lang } from '../ui/text';
-import { compute, load, type Net, type Water, type Line, type Price, type Result, type Warning } from './calc';
-import { addItem, addRoom, bounds, empty, fillRoom, inTrade, item, moveItem, moveRoom, nameRooms, remove, room, roomAt, rooms, sizeRoom, sizeText, stepSize, type Design, type Kind, type Room, type Trade, type Use } from './doc';
+import { compute, computeHouse, load, type House, type Net, type Water, type Line, type Price, type Result, type Warning } from './calc';
+import { addItem, addPump, addRoom, bounds, empty, fillRoom, inTrade, item, moveItem, moveRoom, nameRooms, remove, room, roomAt, rooms, sizeRoom, sizeText, stepSize, type Design, type Kind, type Room, type Trade, type Use } from './doc';
 import { PLAN_WORDS, type PlanWords } from './words';
 
 interface Host { ui: HTMLElement; lang: Lang; store: { get<V>(k: string, d: V): V; set(k: string, v: unknown): void }; speak(text: string): void; back(): void }
 type Tab = 'draw' | 'list' | 'checks';
-const NETS: Net[] = ['drain', 'cold', 'hot'];
+const NETS: Net[] = ['drain', 'cold', 'hot', 'rise'];
 
 /** Drawing symbols. The same ones appear on the plan and on the buttons, so the buttons are the legend. */
 const SYMBOL: Record<Kind, string> = {
@@ -24,15 +24,15 @@ const SYMBOL: Record<Kind, string> = {
   tap: '<path d="M-10-3H3C7-3 8 0 8 4H3C3 2 2 2 0 2H-10zM-3-3v-5M-8-8H2M5 8v2"/>', tank: '<path d="M-9-6V8C-9 11 9 11 9 8V-6"/><ellipse cy="-6" rx="9" ry="3.500"/><path d="M-9 0C-9 3 9 3 9 0"/>', stack: '<circle r="8.500"/><circle r="5"/><path d="M0-3v5M-2.500 0L0 3 2.500 0"/>',
 };
 const KINDS: Kind[] = ['light', 'fan', 'switchboard', 'socket6', 'socket16', 'ac', 'geyser', 'exhaust', 'tv', 'fridge', 'washing_machine', 'microwave', 'oven', 'induction', 'pump', 'db'];
-const WATER_KINDS: Kind[] = ['wc', 'basin', 'shower', 'kitchen_sink', 'tap', 'geyser', 'washing_machine', 'tank', 'stack'];
-/** The ready house with both trades in one drawing. */
+const WATER_KINDS: Kind[] = ['wc', 'basin', 'shower', 'kitchen_sink', 'tap', 'geyser', 'washing_machine', 'tank', 'pump', 'stack'];
+/** The ready house with both trades in one drawing, and a pump to fill the roof tank. */
 const ready = (): Design => {
   const d = structuredClone(sample) as unknown as Design, shared = ['geyser', 'washing_machine'];
   for (const c of d.components) if (c.type === 'geyser') c.reliefValve = true;
-  d.components.push(...(samplePipes.items as unknown as Design['components']).filter((c) => !shared.includes(c.type))); d.water = { people: samplePipes.people, daysBetweenSupply: samplePipes.daysBetweenSupply }; return d;
+  d.components.push(...(samplePipes.items as unknown as Design['components']).filter((c) => !shared.includes(c.type))); d.water = { people: samplePipes.people, daysBetweenSupply: samplePipes.daysBetweenSupply }; return addPump(d);
 };
 const USES: Use[] = ['hall', 'bedroom', 'kitchen', 'bath', 'passage', 'other'];
-const ICON = { back: 'M15 5l-7 7 7 7', speak: 'M4 9v6h4l5 4V5L8 9zM16.500 8.500a5 5 0 010 7M19 6a9 9 0 010 12', undo: 'M9 7L4 12l5 5M4 12h10a6 6 0 010 8h-2', whole: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', bin: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', fill: 'M12 5v14M5 12h14', show: 'M12 21s7-7 7-12a7 7 0 10-14 0c0 5 7 12 7 12zM12 11.500v-.01', copy: 'M8 8h12v12H8zM16 8V4H4v12h4', draw: 'M4 20V6h9v14zM13 11h7v9H4', wiring: 'M13 2L5 13h6l-1 9 9-12h-6z', water: 'M12 3c4 5 6 8 6 11a6 6 0 01-12 0c0-3 2-6 6-11z', list: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', checks: 'M4 12.500l5.500 5.500L20 6' };
+const ICON = { back: 'M15 5l-7 7 7 7', speak: 'M4 9v6h4l5 4V5L8 9zM16.500 8.500a5 5 0 010 7M19 6a9 9 0 010 12', undo: 'M9 7L4 12l5 5M4 12h10a6 6 0 010 8h-2', whole: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', bin: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', fill: 'M12 5v14M5 12h14', show: 'M12 21s7-7 7-12a7 7 0 10-14 0c0 5 7 12 7 12zM12 11.500v-.01', copy: 'M8 8h12v12H8zM16 8V4H4v12h4', draw: 'M4 20V6h9v14zM13 11h7v9H4', wiring: 'M13 2L5 13h6l-1 9 9-12h-6z', water: 'M12 3c4 5 6 8 6 11a6 6 0 01-12 0c0-3 2-6 6-11z', list: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', bill: 'M7 4h10M7 8.500h10M7 13h3a4.500 4.500 0 000-9M7 13l7 8', go: 'M9 5l7 7-7 7', checks: 'M4 12.500l5.500 5.500L20 6' };
 const icon = (n: keyof typeof ICON) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
 const symbol = (k: Kind) => `<svg viewBox="-13 -13 26 26" aria-hidden="true">${SYMBOL[k]}</svg>`;
 
@@ -41,8 +41,10 @@ export function openPlan(host: Host) {
   const t = (k: keyof PlanWords, v: Record<string, string | number> = {}) => w[k].replace(/\{(\w+)\}/g, (_, x: string) => String(v[x] ?? ''));
   const rupees = (v: string | number) => '₹ ' + Number(v).toLocaleString('en-IN', { maximumFractionDigits: 2 });
   let d: Design = empty(), past: Design[] = [], tab: Tab = 'draw', picked: string | null = null, place: Kind | null = null, open: string | null = null;
-  let feet: boolean = store.get('feet', true), prices: Record<string, Price> = store.get('prices', {}), trade: Trade = store.get('trade', 'wiring'), labour: string | null = null;
-  const wage = () => store.get<string | null>(trade === 'water' ? 'labourWater' : 'labour', null); labour = wage();
+  let feet: boolean = store.get('feet', true), prices: Record<string, Price> = store.get('prices', {}), trade: Trade = store.get('trade', 'wiring');
+  /** The full bill shows both trades at once. */
+  let whole = false, both: House | null = null;
+  const wageKey = (x: Trade) => (x === 'water' ? 'labourWater' : 'labour'), wage = (x: Trade = trade) => store.get<string | null>(wageKey(x), null);
   let result: Result | null = null, fresh = false, state: 'loading' | 'ok' | 'offline' | 'failed' = 'loading', rev = 0;
   let lit = new Set<string>(), view: { x: number; y: number; s: number } | null = null;
   const $ = <E extends Element = HTMLElement>(s: string) => ui.querySelector<E>(s)!;
@@ -54,16 +56,19 @@ export function openPlan(host: Host) {
     d = nameRooms(next, (u) => t(u)); lit = new Set(); store.set('plan', d); calculate();
   }
   let wait = 0;
+  const results = (): Result[] => whole ? (both ? [both.wiring, both.water] : []) : result ? [result] : [];
+  const planned = (x: Trade) => d.components.some((c) => inTrade(c.type, x) && !['db', 'tank', 'stack'].includes(c.type));
   function calculate() {
     fresh = false; clearTimeout(wait); const mine = ++rev;
-    if (!d.components.some((c) => inTrade(c.type, trade) && !['db', 'tank', 'stack'].includes(c.type))) { result = null; state = 'ok'; return; }
+    if (whole ? !planned('wiring') && !planned('water') : !planned(trade)) { result = both = null; state = 'ok'; return; }
     wait = window.setTimeout(async () => {
       try {
         const now = new Date(), asOf = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-        const r = await compute(trade, d, prices, { asOf, ...(labour ? { labour: { ratePerPoint: labour } } : {}) });
-        if (mine !== rev) return; result = r; fresh = true; state = 'ok';
-      } catch (e) { if (mine !== rev) return; result = null; state = navigator.onLine === false || !(await load().then(() => true, () => false)) ? 'offline' : 'failed'; console.warn(String(e)); }
-      if (alive()) { drawSheet(); if (tab !== 'draw' || wide()) drawPanel(); }
+        const settings = (x: Trade) => ({ asOf, ...(wage(x) ? { labour: { ratePerPoint: wage(x) } } : {}) });
+        const r = whole ? null : await compute(trade, d, prices, settings(trade)), h = whole ? await computeHouse(d, prices, { wiring: settings('wiring'), water: settings('water') }) : null;
+        if (mine !== rev) return; result = r; both = h; fresh = true; state = 'ok';
+      } catch (e) { if (mine !== rev) return; result = both = null; state = navigator.onLine === false || !(await load().then(() => true, () => false)) ? 'offline' : 'failed'; console.warn(String(e)); }
+      if (alive()) { drawSheet(); if (whole || tab !== 'draw' || wide()) drawPanel(); }
     }, 120);
   }
   const alive = () => !!ui.querySelector('.plan'), wide = () => matchMedia('(min-aspect-ratio: 1/1)').matches;
@@ -80,7 +85,7 @@ export function openPlan(host: Host) {
     const el = $<SVGSVGElement>('.sheet'); if (!el) return; if (!view) fit(); keepNodes();
     const v = view!, X = (x: number) => +((x - v.x) * v.s).toFixed(1), Y = (y: number) => +((y - v.y) * v.s).toFixed(1), b = bounds(d);
     const run = (net: string, list: { id: string; from: string; to: string }[]) => list.map((s) => { const [p, q] = [s.from, s.to].map((n) => nodes.get(net + n)!); return p.x === q.x && p.y === q.y ? '' : `<path d="M${X(p.x)} ${Y(p.y)}L${X(q.x)} ${Y(q.y)}"${lit.has(s.id) ? ' class="lit"' : ''}/>`; }).join('');
-    const wires = !result ? '' : result.trade === 'wiring' ? run('', result.routes.segments) : NETS.map((n) => `<g class="${n}">${run(n, (result as Water).networks[n].segments)}</g>`).join('');
+    const wires = results().map((r) => r.trade === 'wiring' ? run('', r.routes.segments) : NETS.map((n) => `<g class="${n}">${run(n, r.networks[n].segments)}</g>`).join('')).join(''), here = (c: { type: Kind }) => whole || inTrade(c.type, trade);
     const dim = (x1: number, y1: number, x2: number, y2: number, mm: number) => { const up = x1 === x2; return `<path d="M${x1} ${y1}L${x2} ${y2}M${up ? x1 - 5 : x1} ${up ? y1 : y1 - 5}l${up ? 10 : 0} ${up ? 0 : 10}M${up ? x2 - 5 : x2} ${up ? y2 : y2 - 5}l${up ? 10 : 0} ${up ? 0 : 10}"/><text x="${(x1 + x2) / 2}" y="${(y1 + y2) / 2 - 7}"${up ? ` transform="rotate(-90 ${x1} ${(y1 + y2) / 2})"` : ''}>${sizeText(mm, feet)}</text>`; };
     const at = room(d, picked ?? '');
     el.innerHTML = `<defs><pattern id="tile" width="9" height="9" patternUnits="userSpaceOnUse"><path d="M9 0H0V9" fill="none" stroke="#c4d6d3" stroke-width="1"/></pattern><pattern id="paper" x="${X(0)}" y="${Y(0)}" width="${500 * v.s}" height="${500 * v.s}" patternUnits="userSpaceOnUse"><path d="M${500 * v.s} 0H0V${500 * v.s}" fill="none" stroke="#cbd6cd" stroke-width="1"/></pattern></defs><rect width="100%" height="100%" fill="url(#paper)" stroke="none"/>
@@ -88,14 +93,14 @@ export function openPlan(host: Host) {
       <g class="walls" style="stroke-width:${Math.max(3, Math.min(9, 150 * v.s))}">${rooms(d).map((r) => `<rect x="${X(r.x)}" y="${Y(r.y)}" width="${(r.w * v.s).toFixed(1)}" height="${(r.d * v.s).toFixed(1)}"/>`).join('')}</g>
       <g class="wires ${fresh ? '' : 'old'} ${lit.size ? 'some' : ''}">${wires}</g>
       <g class="names">${rooms(d).map((r) => name(r, X(r.x + r.w / 2), Y(r.y + r.d * freeRow(r)) + 5, r.w * v.s)).join('')}</g>
-      <g class="items">${[...d.components].sort((a, b) => +inTrade(a.type, trade) - +inTrade(b.type, trade)).map((c) => `<g transform="translate(${X(c.x)} ${Y(c.y)}) scale(${Math.max(0.62, Math.min(1.25, v.s * 20))})" class="${c.type} ${inTrade(c.type, trade) ? '' : 'faint'} ${c.id === picked ? 'picked' : ''} ${lit.has(c.id) ? 'lit' : ''}"><circle r="14" class="pad"/>${SYMBOL[c.type]}</g>`).join('')}</g>
+      <g class="items">${[...d.components].sort((a, b) => +here(a) - +here(b)).map((c) => `<g transform="translate(${X(c.x)} ${Y(c.y)}) scale(${Math.max(0.62, Math.min(1.25, v.s * 20))})" class="${c.type} ${here(c) ? '' : 'faint'} ${c.id === picked ? 'picked' : ''} ${lit.has(c.id) ? 'lit' : ''}"><circle r="14" class="pad"/>${SYMBOL[c.type]}</g>`).join('')}</g>
       ${rooms(d).length ? `<g class="dims">${at ? dim(X(at.x), Y(at.y) - 16, X(at.x + at.w), Y(at.y) - 16, at.w) + dim(X(at.x) - 16, Y(at.y), X(at.x) - 16, Y(at.y + at.d), at.d) : dim(X(b.x), Y(b.y) - 22, X(b.x + b.w), Y(b.y) - 22, b.w) + dim(X(b.x) - 22, Y(b.y), X(b.x) - 22, Y(b.y + b.d), b.d)}</g>` : ''}`;
   }
   /** The emptiest height in the room for its name, so it does not sit on a light. */
   const freeRow = (r: Room) => { const own = d.components.filter((c) => c.room === r.id && Math.abs(c.x - r.x - r.w / 2) < r.w * 0.42), gap = (f: number) => Math.min(1, ...own.map((c) => Math.abs((c.y - r.y) / r.d - f))); return [0.66, 0.34, 0.5, 0.78, 0.22, 0.86, 0.14].filter((f) => Math.min(f, 1 - f) * r.d * view!.s > 13 || f === 0.5).reduce((a, b) => (gap(b) > gap(a) + 0.04 ? b : a), 0.5); };
   const name = (r: Room, x: number, y: number, width: number) => { const size = Math.min(17, Math.max(9, (width - 12) / (r.name.length * 0.62))); return `<text x="${x}" y="${y}" style="font-size:${size.toFixed(1)}px">${r.name}</text>`; };
-  let nodes = new Map<string, { x: number; y: number }>(), nodesOf: Result | null = null;
-  const keepNodes = () => { if (nodesOf !== result) { nodesOf = result; nodes = new Map(!result ? [] : result.trade === 'wiring' ? result.routes.nodes.map((n) => [n.id, n]) : NETS.flatMap((k) => (result as Water).networks[k].nodes.map((n) => [k + n.id, n] as const))); } };
+  let nodes = new Map<string, { x: number; y: number }>(), nodesOf: Result | House | null = null;
+  const keepNodes = () => { const now = whole ? both : result; if (nodesOf !== now) { nodesOf = now; nodes = new Map(results().flatMap((r) => r.trade === 'wiring' ? r.routes.nodes.map((n) => [n.id, n] as const) : NETS.flatMap((k) => r.networks[k].nodes.map((n) => [k + n.id, n] as const)))); } };
 
   function touch() {
     const el = $<SVGSVGElement>('.sheet'), fingers = new Map<number, { x: number; y: number }>();
@@ -106,7 +111,7 @@ export function openPlan(host: Host) {
     el.onpointerdown = (e) => {
       el.setPointerCapture(e.pointerId); const p = at(e), m = mm(p); fingers.set(e.pointerId, p); moved = false;
       if (fingers.size === 2) { const [a, b] = [...fingers.values()]; gap = Math.hypot(a.x - b.x, a.y - b.y); if (from && from.kind !== 'sheet') d = from.was; from = null; return; }
-      const c = place ? undefined : near(p), r = place ? undefined : roomAt(d, m.x, m.y), hold = !c && r && r.id === picked;
+      const still = place || whole, c = still ? undefined : near(p), r = still ? undefined : roomAt(d, m.x, m.y), hold = !c && r && r.id === picked;
       from = { ...p, mm: m, id: c?.id ?? r?.id ?? null, kind: c ? 'item' : hold ? 'room' : 'sheet', was: d, off: c ? { x: c.x - m.x, y: c.y - m.y } : r ? { x: r.x - m.x, y: r.y - m.y } : { x: 0, y: 0 } };
     };
     el.onpointermove = (e) => {
@@ -124,7 +129,7 @@ export function openPlan(host: Host) {
     el.onpointerup = el.onpointercancel = (e) => {
       const p = fingers.get(e.pointerId); fingers.delete(e.pointerId); gap = 0; if (!from || !p) return; const f = from; from = null;
       if (moved && f.kind !== 'sheet') { const next = d; d = f.was; change(next); return draw(); }
-      if (moved || e.type === 'pointercancel') return;
+      if (moved || whole || e.type === 'pointercancel') return;
       if (place) { const made = addItem(d, place, f.mm.x, f.mm.y); if (made) { change(made.d); lit = new Set([made.id]); } return draw(); }
       picked = f.id === picked && f.kind !== 'item' ? null : f.id; lit = new Set(); draw(); host.speak(tip());
     };
@@ -137,7 +142,7 @@ export function openPlan(host: Host) {
   const tip = () => place ? t('tipPlace', { n: t(place) }) : !rooms(d).length ? t('tipEmpty') : room(d, picked ?? '') ? t('tipRoom') : item(d, picked ?? '') ? t('tipItem') : t('tipStart');
   function drawPanel() {
     const p = $('.panel'); if (!p) return; const top = p.scrollTop;
-    p.innerHTML = tab === 'draw' ? palette() : tab === 'list' ? bill() : checks(); p.scrollTop = top;
+    p.innerHTML = whole ? fullBill() : tab === 'draw' ? palette() : tab === 'list' ? bill() : checks(); p.scrollTop = top;
     const size = (w: number, h: number) => { change(sizeRoom(d, picked!, w, h)); draw(); };
     press('[data-add]', (b) => { const made = addRoom(d, b.dataset.add as Use); picked = made.id; place = null; change(made.d); fit(); draw(); });
     press('[data-put]', (b) => { place = place === b.dataset.put ? null : b.dataset.put as Kind; picked = null; draw(); host.speak(tip()); });
@@ -151,7 +156,8 @@ export function openPlan(host: Host) {
     press('[data-find]', (b) => show(b.dataset.find!.split(' ')));
     press('#relief', () => { const next = structuredClone(d), c = item(next, picked!)!; c.reliefValve = !c.reliefValve; change(next); draw(); });
     press('[data-count]', (b) => { const [k, n] = b.dataset.count!.split(',') as ['people' | 'daysBetweenSupply', string], next = structuredClone(d), was = house(); next.water = { ...was, [k]: Math.max(1, Math.min(30, was[k] + +n)) }; change(next); drawPanel(); });
-    press('#labour', askLabour); press('#copy', () => void copyList()); press('#retry', () => { state = 'loading'; calculate(); drawPanel(); });
+    press('#labour', () => askLabour(trade)); press('#copy', () => void copyList(listText())); press('#copybill', () => void copyList(billText())); press('#addpump', () => { change(addPump(d)); drawPanel(); });
+    press('[data-wage]', (b) => askLabour(b.dataset.wage as Trade)); press('[data-to]', (b) => { const [x, to] = b.dataset.to!.split(',') as [Trade, Tab]; look(x, false, to); }); press('#retry', () => { state = 'loading'; calculate(); drawPanel(); });
   }
   function palette() {
     const r = room(d, picked ?? ''), c = item(d, picked ?? '');
@@ -163,8 +169,9 @@ export function openPlan(host: Host) {
   const house = () => ({ people: d.water?.people ?? 5, daysBetweenSupply: d.water?.daysBetweenSupply ?? 1 });
   /** Catalogue names in the user's language, built from the spec id. */
   function specName(id: string): string {
-    const l = result?.boq.find((x) => x.specId === id), p = id.split('.'), n = id.match(/(\d+)(?:a|m|way)?(?:\.|$)/)?.[1] ?? '';
+    const l = results().flatMap((r) => r.boq).find((x) => x.specId === id), p = id.split('.'), n = id.match(/(\d+)(?:a|m|way)?(?:\.|$)/)?.[1] ?? '';
     const size = p.at(-1)!.replace('x', ' × '), made = p.find((x) => ['cpvc', 'upvc', 'swr'].includes(x)), thing = `t_${p.filter((x) => x !== made).slice(0, -1).join('_')}` as keyof PlanWords;
+    if (p[0] === 'pump') return t('pump');
     if (p[0] === 'tank') return t('s_tank', { a: Number(size).toLocaleString('en-IN') });
     if (thing in w) return `${w[thing]}, ${made ? `${t(`m_${made}` as 'm_cpvc')} ` : ''}${size} mm`;
     if (p[0] === 'wire') return t('s_wire', { a: p[3].replace('_', '.'), c: t(p[4] as 'red') });
@@ -175,15 +182,16 @@ export function openPlan(host: Host) {
     if (p[0] === 'plate') return t('s_platem', { a: n });
     return p[0] === 'db' ? t('s_db', { a: n }) : p[0] === 'socket' ? t('s_socket', { a: n }) : p[0] === 'regulator' ? t('s_regulator') : l?.category ?? id;
   }
-  const many = (l: Line) => l.category === 'wire' ? t(l.packs === '1' ? 'coil' : 'coils', { n: l.packs, p: l.packSize }) : l.unit === 'm' ? t(l.packs === '1' ? 'length' : 'lengths', { n: l.packs, p: l.packSize }) : l.packs;
+  /** How many to buy. The pump also carries the two numbers the shop must match. */
+  const many = (l: Line) => l.category === 'pump' && result?.trade === 'water' && result.pump ? `${l.packs}, ${t('perMinute', { n: result.pump.ask.litresPerMinute })}, ${t('lift', { n: result.pump.ask.headM })}` : l.category === 'wire' ? t(l.packs === '1' ? 'coil' : 'coils', { n: l.packs, p: l.packSize }) : l.unit === 'm' ? t(l.packs === '1' ? 'length' : 'lengths', { n: l.packs, p: l.packSize }) : l.packs;
   const GROUPS: [keyof PlanWords, string[]][] = [['wires', ['wire']], ['pipes', ['conduit', 'coupler', 'junction_box']], ['board', ['db', 'mcb', 'rccb']], ['plates', ['switch', 'socket', 'regulator']], ['boxes', ['box', 'plate']]];
-  const WATER_GROUPS: typeof GROUPS = [['supplyPipes', ['supply_pipe']], ['drainPipes', ['drain_pipe']], ['joints', ['elbow', 'tee', 'coupler', 'reducer']], ['valves', ['valve', 'connection']], ['traps', ['trap', 'access', 'vent']], ['tank', ['tank', 'pump']]];
-  const busy = () => state === 'loading' ? `<p class="note">${t('loading')}</p><div class="run"></div>` : state === 'ok' ? `<p class="note">${t(trade === 'water' ? 'nothingWater' : 'nothing')}</p>` : `<p class="note">${t(state)}</p><div class="acts"><button id="retry">${t('retry')}</button></div>`;
+  const WATER_GROUPS: typeof GROUPS = [['supplyPipes', ['supply_pipe']], ['drainPipes', ['drain_pipe']], ['joints', ['elbow', 'tee', 'coupler', 'reducer']], ['valves', ['valve', 'connection']], ['traps', ['trap', 'access', 'vent']], ['tankPump', ['tank', 'pump']]];
+  const busy = () => state === 'loading' ? `<p class="note">${t('loading')}</p><div class="run"></div>` : state === 'ok' ? `<p class="note">${t(trade === 'water' && !whole ? 'nothingWater' : 'nothing')}</p>` : `<p class="note">${t(state)}</p><div class="acts"><button id="retry">${t('retry')}</button></div>`;
   function bill() {
-    if (!result) return busy(); const m = result.totals, r = result;
+    if (!result) return busy(); const m = result.totals, r = result, labour = wage();
     return `<div class="sum"><span>${t(m.incomplete ? 'soFar' : 'total')}</span><b>${m.materialTotal === null ? '₹ –' : rupees(m.materialTotal)}</b>${m.missingPrices.length ? `<em>${t('noPrice', { n: m.missingPrices.length })}</em>` : ''}${m.gstTotal !== null ? `<small>${t('withGst', { n: rupees(m.gstTotal) })}</small>` : ''}</div>
       ${(r.trade === 'water' ? WATER_GROUPS : GROUPS).map(([g, cats]) => { const ls = r.boq.filter((l) => cats.includes(l.category)); return ls.length ? `<h3>${t(g)}</h3>${ls.map(line).join('')}` : ''; }).join('')}
-      <h3>${t(r.trade === 'water' ? 'workWater' : 'work')}</h3><div class="line"><button class="what" id="labour"><b>${t('points', { n: r.trade === 'water' ? r.summary.fixtures : r.summary.points })}</b><span>${labour ? `${rupees(labour)} ${t('perPoint')}` : t('price')}</span></button><strong>${m.labourAmount ? rupees(m.labourAmount) : ''}</strong></div>${m.labourAmount && m.projectTotal ? `<div class="line grand"><span>${t('grand')}${m.incomplete ? `, ${t('noPrice', { n: m.missingPrices.length })}` : ''}</span><strong>${rupees(m.projectTotal)}</strong></div>` : ''}
+      <h3>${t(r.trade === 'water' ? 'workWater' : 'work')}</h3><div class="line"><button class="what" id="labour"><b>${t('points', { n: r.summary.points })}</b><span>${labour ? `${rupees(labour)} ${t('perPoint')}` : t('price')}</span></button><strong>${m.labourAmount ? rupees(m.labourAmount) : ''}</strong></div>${m.labourAmount && m.projectTotal ? `<div class="line grand"><span>${t('grand')}${m.incomplete ? `, ${t('noPrice', { n: m.missingPrices.length })}` : ''}</span><strong>${rupees(m.projectTotal)}</strong></div>` : ''}
       <div class="acts"><button id="copy">${icon('copy')}${t('copy')}</button></div><p class="note">${t(r.trade === 'water' ? 'excludesWater' : 'excludes')}</p><p class="note">${t(r.trade === 'water' ? 'honestWater' : 'honest')}</p>`;
   }
   function line(l: Line) {
@@ -191,8 +199,10 @@ export function openPlan(host: Host) {
     const why = l.unit === 'm' ? `<dl><dt>${t('onPlan')}</dt><dd>${m(l.theoretical)}</dd>${l.installation !== l.theoretical ? `<dt>${t('ends')}</dt><dd>+ ${m(less(l.installation, l.theoretical))}</dd>` : ''}<dt>${t('extra')}</dt><dd>+ ${m(less(l.required, l.installation))}</dd><dt>${t('need')}</dt><dd><b>${m(l.required)}</b></dd><dt>${t('buy')}</dt><dd>${m(l.purchased)}</dd><dt>${t('left')}</dt><dd>${m(l.leftover)}</dd></dl>` : '';
     return `<div class="line ${open === l.specId ? 'open' : ''}"><button class="what" data-line="${l.specId}" aria-expanded="${open === l.specId}">${l.category === 'wire' ? `<i class="coil ${l.specId.split('.').pop()}"></i>` : ''}<b>${specName(l.specId)}</b><span>${many(l)}</span></button><button class="cost" data-price="${l.specId}">${l.amount !== null ? rupees(l.amount) : t('price')}</button>${open === l.specId ? `<div class="why">${why}<button data-show="${l.specId}">${icon('show')}${t('show')}</button></div>` : ''}</div>`;
   }
+  /** The pump's own message is the card at the top, and prices belong to the bill. */
+  const found = (r: Result) => r.warnings.filter((x) => x.key !== 'price_missing' && x.key !== 'pump_to_choose');
   function checks() {
-    if (!result) return busy(); const r = result, ws = r.warnings.filter((x) => x.key !== 'price_missing');
+    if (!result) return busy(); const r = result, ws = found(r);
     const text = (x: Warning) => { const k = `w_${x.key}` as keyof PlanWords; return k in w ? t(k, Object.fromEntries(Object.entries(x.params).map(([a, b]) => [a, ['item', 'point', 'board', 'room', 'a', 'b', 'stack'].includes(a) ? label(b) : b]))) : x.message; };
     const unknown = /unknown|not_measured|not_checked|tank_weight/, bad = ws.filter((x) => x.severity !== 'information'), un = ws.filter((x) => x.severity === 'information' && unknown.test(x.key)), fact = ws.filter((x) => x.severity === 'information' && !unknown.test(x.key));
     const row = (x: Warning) => { const go = x.elements.filter((e) => item(d, e) || room(d, e) || (r.trade === 'wiring' ? r.circuits.some((c) => c.id === e) : NETS.some((n) => r.networks[n].segments.some((s) => s.id === e)))); return go.length ? `<button class="say1 ${x.severity}" data-find="${go.join(' ')}">${text(x)}${icon('show')}</button>` : `<p class="say1 ${x.severity}">${text(x)}</p>`; };
@@ -203,12 +213,31 @@ export function openPlan(host: Host) {
       ${un.length ? `<h3>${t('notChecked')}</h3>${un.map(row).join('')}` : ''}<h3>${t('board')}</h3><div class="ways">${r.circuits.map((c) => `<button data-find="${[c.id, ...c.points].join(' ')}"><span class="mcb on"></span><b>${c.breakerA ?? '–'} A</b><span>${[...new Set(c.points.map((p) => t(item(d, p)?.type ?? 'light')))].slice(0, 3).join(', ')}<small>${[...new Set(c.points.map((p) => room(d, item(d, p)?.room ?? '')?.name))].join(', ')}</small></span><em>${c.wireMm2 ?? '–'} sq mm</em></button>`).join('')}</div>
       <p class="note">${t('load')}: <b>${(Number(r.load.demandW) / 1000).toFixed(1)} kW, ${Math.round(Number(r.load.currentA))} A</b></p>${fact.length ? `<h3>${t('fact')}</h3>${fact.map(row).join('')}` : ''}<p class="note">${t('honest')}</p>`;
   }
-  /** People and supply days are the only questions. The engine works out the litres. */
+  /** People and supply days are the only questions. The engine works out the litres and what the pump must do. */
   function tankCard(r: Water) {
-    const n = (v: string | number | null) => (v === null ? '–' : Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 })), h = house();
+    const n = (v: string | number | null) => (v === null ? '–' : Number(v).toLocaleString('en-IN', { maximumFractionDigits: 0 })), h = house(), pump = r.pump;
     const step = (k: 'people' | 'daysBetweenSupply', word: string, v: string) => `<div class="step"><button data-count="${k},-1" aria-label="${word} −">−</button><span>${word}<b>${v}</b></span><button data-count="${k},1" aria-label="${word} +">+</button></div>`;
-    return `<div class="tankcard"><svg viewBox="0 0 60 66" aria-hidden="true"><path class="fillup" d="M7 24V56C7 62 53 62 53 56V24z"/><path d="M6 14V56C6 63 54 63 54 56V14"/><ellipse cx="30" cy="13" rx="24" ry="6"/><path d="M6 28C6 34 54 34 54 28M6 42C6 48 54 48 54 42"/></svg><div><b>${n(r.demand.tankLitres)} L</b><span>${t('tankOn')}</span>${Number(r.demand.sumpLitres) > 0 ? `<b class="small">${n(r.demand.sumpLitres)} L</b><span>${t('sump')}</span>` : ''}<span>${t('daily', { n: n(r.demand.dailyLitres) })}</span></div></div>
-      <div class="steps">${step('people', t('people'), String(h.people))}${step('daysBetweenSupply', t('every'), t(h.daysBetweenSupply === 1 ? 'day1' : 'dayN', { n: h.daysBetweenSupply }))}</div>`;
+    const roof = '<path class="fillup" d="M50 22V48C50 53 96 53 96 48V22z"/><path d="M49 13V48C49 54 97 54 97 48V13"/><ellipse cx="73" cy="12" rx="24" ry="5.500"/><path d="M49 25C49 31 97 31 97 25M49 37C49 43 97 43 97 37"/>';
+    // A cut through the house: water goes from the ground tank, through the pump, up to the roof tank.
+    const cut = `<svg class="cut" viewBox="0 0 116 224" aria-hidden="true">${roof}<path d="M36 56H112M36 62H112M42 62V166M106 62V166"/><path class="soil" d="M2 166H114M8 166l-5 7M22 166l-5 7"/><rect class="fillup" x="30" y="184" width="76" height="32"/><path d="M30 172H106V217H30z"/>
+      <path class="rise" d="M52 208V158M46 146H22V6H62V16"/><circle cx="52" cy="150" r="9" class="pumpdot"/><path d="M48 145l8 5-8 5z" fill="currentColor"/><path class="rise" d="M15 78l7-9 7 9"/></svg>`;
+    return `<div class="tankcard ${pump ? 'tall' : ''}">${pump ? cut : `<svg viewBox="45 4 56 52" aria-hidden="true">${roof}</svg>`}<div><p><b>${n(r.demand.tankLitres)} L</b><span>${t('tankOn')}</span></p>${pump ? `<p><b>${t('perMinute', { n: pump.ask.litresPerMinute })}</b><b>${t('lift', { n: pump.ask.headM })}</b><span>${t('askPump')}</span></p>` : ''}${Number(r.demand.sumpLitres) > 0 ? `<p><b>${n(r.demand.sumpLitres)} L</b><span>${t('sump')}</span></p>` : ''}</div></div>
+      <p class="note use">${t('daily', { n: n(r.demand.dailyLitres), p: n(r.demand.litresPerPerson) })}</p><div class="steps">${step('people', t('people'), String(h.people))}${step('daysBetweenSupply', t('every'), t(h.daysBetweenSupply === 1 ? 'day1' : 'dayN', { n: h.daysBetweenSupply }))}</div>${d.components.some((c) => c.type === 'pump') ? '' : `<button class="fill" id="addpump">${icon('fill')}${t('addPump')}</button>`}`;
+  }
+  /** One bill for the house. Every figure comes from the engine; this only lays them out. */
+  function fullBill() {
+    if (!both) return busy(); const b = both.bill, money = (v: string | null) => (v === null ? '₹ –' : rupees(v));
+    const part = (x: Trade) => {
+      const p = b.trades[x], r = both![x], fix = found(r).filter((q) => q.severity !== 'information').length;
+      const head = `<div class="trade"><h3>${icon(x)}${t(x)}</h3><strong>${planned(x) ? money(p.total) : ''}</strong></div>`;
+      if (!planned(x)) return `${head}<button class="row" data-to="${x},draw"><span>${t('nothingYet')}</span>${icon('go')}</button>`;
+      return `${head}${fix ? `<button class="row fix" data-to="${x},checks"><span>${t('fixFirst', { n: fix })}</span>${icon('go')}</button>` : ''}
+        <button class="row" data-to="${x},list"><span>${t('material')}${p.missingPrices.length ? `<small>${t('noPrice', { n: p.missingPrices.length })}</small>` : ''}</span><b>${!r.boq.length ? '–' : p.materialTotal === null ? t('price') : rupees(p.materialTotal)}</b>${icon('go')}</button>
+        <button class="row" data-wage="${x}"><span>${t(x === 'water' ? 'workWater' : 'work')}<small>${t('points', { n: r.summary.points })}${wage(x) ? `, ${rupees(wage(x)!)} ${t('perPoint')}` : ''}</small></span><b>${p.labourAmount === null ? t('price') : rupees(p.labourAmount)}</b>${icon('go')}</button>`;
+    };
+    return `<div class="sum"><span>${t(b.incomplete ? 'sofarHouse' : 'billTotal')}</span><b>${money(b.total)}</b>${b.missingPrices.length ? `<em>${t('noPrice', { n: b.missingPrices.length })}</em>` : ''}${b.gstTotal !== null ? `<small>${t('gstInside', { n: rupees(b.gstTotal) })}</small>` : ''}</div>
+      ${part('wiring')}${part('water')}<div class="line grand"><span>${t(b.incomplete ? 'sofarHouse' : 'billTotal')}</span><strong>${money(b.total)}</strong></div>
+      <div class="acts"><button id="copybill">${icon('copy')}${t('copyBill')}</button></div><p class="note">${t('excludes')}</p><p class="note">${t('excludesWater')}</p><p class="note">${t('honestBoth')}</p>`;
   }
   /** Light up on the plan whatever a number or a warning is made of: nets, circuits, rooms or items. */
   function show(ids: string[]) {
@@ -231,7 +260,7 @@ export function openPlan(host: Host) {
   /** Money stays as the text that was typed; only the engine does arithmetic on it. */
   const typed = (v: HTMLElement, id = '#amount') => { const x = v.querySelector<HTMLInputElement>(id)!.value.replace(/[,\s₹]/g, ''); return /^\d+(\.\d{1,2})?$/.test(x) ? x : null; };
   const wrong = (v: HTMLElement) => { v.querySelector('.money')!.classList.add('wrong'); v.querySelector('input')!.focus(); };
-  const repriced = () => { store.set('prices', prices); store.set(trade === 'water' ? 'labourWater' : 'labour', labour); calculate(); drawPanel(); };
+  const repriced = () => { store.set('prices', prices); calculate(); drawPanel(); };
   function askPrice(id: string) {
     const l = result!.boq.find((x) => x.specId === id)!, old = prices[id], group = (tax.categories as Record<string, string>)[l.category] ?? 'other', rate = old?.gstRate ?? tax.rates[group as 'wire'].rate;
     const save = (inclusive: boolean) => () => {
@@ -243,35 +272,48 @@ export function openPlan(host: Host) {
   }
   /** "18" becomes "0.18" by moving the point, not by dividing floats. */
   const percent = (s: string) => { const [a, b = ''] = s.split('.'), x = a.padStart(3, '0'); return `${x.slice(0, -2)}.${x.slice(-2)}${b}`; };
-  function askLabour() {
-    const v = sheetCard(t(trade === 'water' ? 'workWater' : 'work'), t('perPoint'), labour ?? '', '', [[t('done'), () => { const x = typed(v); if (x === null || Number(x) === 0) return wrong(v); labour = x; v.remove(); repriced(); }], [labour ? t('clear') : t('back'), () => { if (labour) { labour = null; repriced(); } v.remove(); }]]);
+  function askLabour(x: Trade) {
+    const old = wage(x), v = sheetCard(t(x === 'water' ? 'workWater' : 'work'), t('perPoint'), old ?? '', '', [[t('done'), () => { const n = typed(v); if (n === null || Number(n) === 0) return wrong(v); store.set(wageKey(x), n); v.remove(); repriced(); }], [old ? t('clear') : t('back'), () => { if (old) { store.set(wageKey(x), null); repriced(); } v.remove(); }]]);
   }
-  async function copyList() {
-    const r = result!, text = [`GharSim, ${t(trade)}, ${t('list')}`, '', ...r.boq.map((l) => `${specName(l.specId)}: ${many(l)}`), '', t(trade === 'water' ? 'excludesWater' : 'excludes'), t(trade === 'water' ? 'honestWater' : 'honest')].join('\n'), b = $('#copy');
+  const listText = () => {
+    const r = result!; return [`GharSim, ${t(trade)}, ${t('list')}`, '', ...r.boq.map((l) => `${specName(l.specId)}: ${many(l)}`), '', t(trade === 'water' ? 'excludesWater' : 'excludes'), t(trade === 'water' ? 'honestWater' : 'honest')].join('\n');
+  };
+  const billText = () => {
+    const b = both!.bill, row = (word: string, v: string | null) => `${word}: ${v === null ? t('noPriceYet') : rupees(v)}`;
+    return [`GharSim, ${t('fullBill')}`, '', ...(['wiring', 'water'] as Trade[]).flatMap((x) => { const p = b.trades[x]; return [t(x), row(t('material'), p.materialTotal), row(t(x === 'water' ? 'workWater' : 'work'), p.labourAmount), ...(p.missingPrices.length ? [t('noPrice', { n: p.missingPrices.length })] : []), '']; }),
+      row(t(b.incomplete ? 'sofarHouse' : 'billTotal'), b.total), '', t('excludes'), t('excludesWater'), t('honestBoth')].join('\n');
+  };
+  async function copyList(text: string) {
+    const b = $('#copy, #copybill');
     try { await navigator.clipboard.writeText(text); b.textContent = t('copied'); } catch { b.textContent = t('copyFail'); }
   }
 
   // ---------- the page ----------
+  /** Show one trade, or both with the full bill. */
+  function look(x: Trade, all: boolean, to: Tab = tab) {
+    trade = x; whole = all; tab = to; if (!all) store.set('trade', trade);
+    picked = place = open = null; lit = new Set(); result = both = null; state = 'loading'; calculate(); draw(); const p = $('.panel'); if (p) p.scrollTop = 0;
+  }
   function draw() {
     if (!alive()) {
       ui.innerHTML = `<div class="page plan"><div class="say"><button class="icon" id="back" aria-label="${t('back')}">${icon('back')}</button><p aria-live="polite"></p><button class="icon" id="speak" aria-label="${t('say')}">${icon('speak')}</button></div>
-        <div class="trades">${(['wiring', 'water'] as Trade[]).map((x) => `<button data-trade="${x}">${icon(x)}${t(x)}</button>`).join('')}</div>
+        <div class="trades">${(['wiring', 'water'] as Trade[]).map((x) => `<button data-trade="${x}">${icon(x)}${t(x)}</button>`).join('')}<button data-trade="house">${icon('bill')}${t('fullBill')}</button></div>
         <div class="desk"><svg class="sheet" role="img" aria-label="${t('draw')}"></svg><div class="over"><button id="unit"></button><button id="undo" aria-label="${t('undo')}">${icon('undo')}</button><button id="whole" aria-label="${t('whole')}" hidden>${icon('whole')}</button></div></div>
         <div class="panel"></div><nav class="tabs">${(['draw', 'list', 'checks'] as Tab[]).map((x) => `<button data-tab="${x}">${icon(x)}${t(x)}</button>`).join('')}</nav></div>`;
-      press('#back', () => { if (tab !== 'draw' && !wide()) { tab = 'draw'; return draw(); } window.removeEventListener('resize', again); begin(); });
+      press('#back', () => { if (whole) return look(trade, false, wide() ? tab : 'draw'); if (tab !== 'draw' && !wide()) { tab = 'draw'; return draw(); } window.removeEventListener('resize', again); begin(); });
       press('#speak', () => host.speak(tip()));
       press('#unit', () => { feet = !feet; store.set('feet', feet); draw(); });
       press('#undo', () => { const was = past.pop(); if (was) { change(was, false); picked = null; draw(); } });
       press('#whole', () => { fit(); $('#whole').hidden = true; drawSheet(); });
-      press('[data-trade]', (b) => { if (trade === b.dataset.trade) return; trade = b.dataset.trade as Trade; store.set('trade', trade); labour = wage(); picked = place = open = null; lit = new Set(); result = null; state = 'loading'; calculate(); draw(); host.speak(t(trade)); });
+      press('[data-trade]', (b) => { const x = b.dataset.trade as Trade | 'house'; if (x === (whole ? 'house' : trade)) return; look(x === 'house' ? trade : x, x === 'house'); host.speak(t(x === 'house' ? 'fullBill' : x)); });
       press('[data-tab]', (b) => { tab = b.dataset.tab as Tab; open = null; place = null; draw(); $('.panel').scrollTop = 0; });
       touch(); window.addEventListener('resize', again);
     }
-    const page = $('.plan'); page.dataset.tab = tab; page.dataset.trade = trade; $('.say p').textContent = tab === 'draw' ? tip() : t(tab);
+    const page = $('.plan'); page.dataset.tab = whole ? 'bill' : tab; page.dataset.trade = whole ? 'house' : trade; $('.say p').textContent = whole ? t('fullBill') : tab === 'draw' ? tip() : t(tab);
     $('#unit').textContent = feet ? t('unit') : 'm'; $<HTMLButtonElement>('#undo').disabled = !past.length;
-    ui.querySelectorAll<HTMLElement>('.trades button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.trade === trade)));
+    ui.querySelectorAll<HTMLElement>('.trades button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.trade === (whole ? 'house' : trade))));
     ui.querySelectorAll<HTMLElement>('.tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.tab === tab)));
-    drawPanel(); if (tab === 'draw' || wide()) { if ($('#whole').hidden) fit(); drawSheet(); }
+    drawPanel(); if ((tab === 'draw' && !whole) || wide()) { if ($('#whole').hidden) fit(); drawSheet(); }
   }
   const again = () => { if (!alive()) return window.removeEventListener('resize', again); fit(); draw(); };
   function begin() {
@@ -279,7 +321,7 @@ export function openPlan(host: Host) {
     ui.innerHTML = `<div class="page plan starts"><div class="say"><button class="icon" id="home" aria-label="${t('back')}">${icon('back')}</button><p>${t('startTitle')}</p></div>
       ${saved && rooms(saved).length ? `<button data-s="keep">${small(saved)}<h2>${t('keep')}</h2></button>` : ''}<button data-s="sample">${small(ready())}<h2>${t('sample')}</h2></button><button data-s="blank"><svg viewBox="0 0 100 60"></svg><h2>${t('blank')}</h2></button></div>`;
     press('#home', host.back);
-    press('[data-s]', (b) => { ui.innerHTML = ''; past = []; picked = place = null; tab = 'draw'; view = null; state = 'loading'; change(b.dataset.s === 'keep' ? saved! : b.dataset.s === 'sample' ? ready() : empty(), false); draw(); host.speak(tip()); });
+    press('[data-s]', (b) => { ui.innerHTML = ''; past = []; picked = place = null; tab = 'draw'; whole = false; view = null; state = 'loading'; change(b.dataset.s === 'keep' ? saved! : b.dataset.s === 'sample' ? ready() : empty(), false); draw(); host.speak(tip()); });
     void load().catch(() => {});
   }
   const small = (x: Design) => { const b = bounds(x); return `<svg viewBox="${b.x - 100} ${b.y - 100} ${b.w + 200} ${b.d + 200}">${rooms(x).map((r) => `<rect x="${r.x}" y="${r.y}" width="${r.w}" height="${r.d}"/>`).join('')}${x.components.filter((c) => c.type === 'light').map((c) => `<circle cx="${c.x}" cy="${c.y}" r="190"/>`).join('')}</svg>`; };

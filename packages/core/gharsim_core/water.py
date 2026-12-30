@@ -1,5 +1,5 @@
 """Water supply formulas: docs/07 sections 7.1 to 7.4 and 7.6. Decimals throughout; pressure pipes only."""
-from decimal import Decimal
+from decimal import ROUND_CEILING, Decimal
 from math import isqrt
 
 from .base import InputError, ceil, trace
@@ -42,6 +42,11 @@ def pump_input_watts(flow_lps, head_m, efficiency, kpa_per_m):
     if not 0 < efficiency <= 1:
         raise InputError("The pump efficiency must be above 0 and at most 1")
     return flow_lps * head_m * kpa_per_m / efficiency
+
+
+def round_up(value, step):
+    """To a whole number of steps, so a pump is never asked for less than it must do."""
+    return value.quantize(Decimal(step), rounding=ROUND_CEILING)
 
 
 # --- 7.4 pipes ---

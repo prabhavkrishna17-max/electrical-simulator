@@ -6,21 +6,30 @@
 
 **PLB-01 Daily demand:** `D = people × litres per person + other uses`
 
-Example: 5 × 135 = 675 L/day. The per-person figure is a visible choice (135, 150, 200 or custom), not a hidden constant. IS 1172:1993 gives 150–200 L, including 45 L for flushing, and allows 135 L for lower-income housing. The planner starts at 135 L, so it can undersize the tank for a home with normal flushing. **Open decision:** start at 150 L instead?
+Example: 5 × 150 = 750 L/day. The per-person figure is shown on the screen, not a hidden constant. IS 1172:1993 gives 150–200 L, including 45 L for flushing, and allows 135 L for lower-income housing. The planner starts at 150 L ([D28](decisions.md)).
 
 **PLB-02 Storage:** `V_total = D × (days between supplies + reserve days)`
 
-Example: water every 2 days with half a day in reserve: 675 × 2.5 = 1,688 L in total.
+Example: water every 2 days with half a day in reserve: 750 × 2.5 = 1,875 L in total.
 
-**PLB-03 Split:** The user chooses how many days the overhead tank holds. The sump holds the rest, or the volume of one tanker if that is larger. Round up to sizes in the catalogue. Also show the full weight: water alone is 1 kg per litre, so a 1,000 L tank needs a structural check by an engineer.
+**PLB-03 Split:** The user chooses how many days the overhead tank holds. The sump holds the rest, and at least half as much as the roof tank ([IS 12183 (Part 1):1987](https://law.resource.org/pub/in/bis/S03/is.12183.1.1987.pdf), clause 8.4). A tanker may need a larger sump; the tool does not ask about tankers yet. Round up to sizes in the catalogue. Also show the full weight: water alone is 1 kg per litre, so a 1,000 L tank needs a structural check by an engineer.
 
 ## 7.2 Pump
 
 - **PLB-10 Flow:** `Q = tank volume ÷ filling time`
+- **PLB-32 for the pump line:** pipe diameters for each elbow, the ball valve, non-return valve and foot valve
 - **PLB-11 Head:** `H = vertical lift + pipe friction + fitting losses + outlet pressure`
 - **PLB-12 Input power:** `P = ρ × g × Q × H ÷ efficiency`
 
 Example: 1,000 L in 30 minutes is 0.556 L/s. With 17 m head and 40% overall efficiency †, input power is 232 W, about 0.31 hp. Choose a pump from the maker's curve at that flow and head, not from horsepower alone. The pump then becomes a load in the electrical engine.
+
+**The pump line.** The engine draws the pipe from the lowest water in the sump, up the wall at the pump, across the roof and into the top of the tank. It uses the cold water product, in the smallest size that keeps water at or below 2.0 m/s and is not narrower than a 25 mm pipe, the opening shop listings give for small house pumps (from search summaries). Its pipe and joints are added to the same lines as the rest of the water pipe, so wastage and packs are still applied once.
+
+**Parts at the pump and tank** are listed in `accessories.sump_pump` of the catalogue, in the order water meets them: foot valve, elbow, union, pump, union, non-return valve, ball valve, elbow, tank connector, with five threaded adapters. No published source gives this list, so a plumber must check it.
+
+Hand-worked example (`test_tank_and_pump`): 1,000 L tank, 7.85 m lift, 12.05 m of 25 mm CPVC pipe with a 22.4 mm bore. The water moves at 1.41 m/s. Fittings count as 303 diameters, or 6.79 m of pipe. Friction is 0.101 × 18.84 = 1.90 m, and 10 kPa at the inlet is 1.02 m, so the head is **10.77 m**. The screen asks for 34 L a minute at 10.8 m, both rounded up.
+
+The tool gives these two numbers and never picks a pump. Not included: the sump itself, the pump's base, a water level switch and the pipe from the street.
 
 ## 7.3 Pressure from an overhead tank
 

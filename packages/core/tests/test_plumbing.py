@@ -12,6 +12,9 @@ from gharsim_core import InputError, compute_plumbing_json, drainage as dr, wate
 PRICE = {"price": "100", "per": "pack", "taxInclusive": False, "gstRate": "0.18", "source": "test", "date": "2026-12-01"}
 
 
+PUMP = {"id": "pump", "type": "sump_pump", "floor": "g", "x": 9000, "y": 8400}
+
+
 def keys(result):
     return {w["key"] for w in result["warnings"]}
 
@@ -34,9 +37,9 @@ def small(*items, **more):
 # --- formulas: docs/07 ---
 
 def test_demand_and_storage():
-    # PLB-01: 5 x 135 = 675. PLB-02: 675 x (2 + 0.5) = 1687.5, shown as 1,688 in docs/07
-    assert wa.daily_demand(D(5), D(135)) == 675
-    assert wa.storage(D(675), D(2), D("0.5")) == D("1687.5")
+    # PLB-01: 5 x 150 = 750. PLB-02: 750 x (2 + 0.5) = 1875
+    assert wa.daily_demand(D(5), D(150)) == 750
+    assert wa.storage(D(750), D(2), D("0.5")) == D(1875)
     # PLB-03: 675 needs the 700; 5,500 needs two of the largest, 5,000
     assert wa.tank_choice(D(675), [500, 700, 1000]) == (700, 1)
     assert wa.tank_choice(D(700), [500, 700, 1000]) == (700, 1)
@@ -49,6 +52,8 @@ def test_pump():
     flow = wa.pump_flow(D(1000), D(30))
     assert round(flow, 3) == D("0.556")
     assert round(wa.pump_input_watts(flow, D(17), D("0.40"), D("9.81"))) == 232
+    # what to ask for is never less than what is needed: 33.3 becomes 34, 10.71 becomes 10.8
+    assert (wa.round_up(flow * 60, "1"), wa.round_up(D("10.71"), "0.1"), wa.round_up(D("10.7"), "0.1")) == (34, D("10.8"), D("10.7"))
     with pytest.raises(InputError):
         wa.pump_flow(D(1000), D(0))
 
@@ -128,20 +133,23 @@ def test_sample_works(wet_house, plumb):
     r = plumb(wet_house)
     assert {w["key"] for w in r["warnings"] if w["severity"] != "information"} == {"price_missing"}
     assert r["summary"]["fixtures"] == 9 and r["summary"]["critical"] == 0
-    assert (r["demand"]["dailyLitres"], r["demand"]["storageLitres"], r["demand"]["tankLitres"], r["demand"]["tankWaterKg"]) == ("675", "1012.5", "1500", "1500")
+    assert (r["demand"]["dailyLitres"], r["demand"]["storageLitres"], r["demand"]["tankLitres"], r["demand"]["tankWaterKg"]) == ("750", "1125", "1500", "1500")
     assert {f["status"] for f in r["fixtures"] + r["geysers"]} == {"pass"}
     assert [g["serves"] for g in r["geysers"]] == [["basin1", "shower1"], ["basin2", "shower2", "sink"]]
     assert r["pump"] is None and r["totals"]["incomplete"]
 
 
-def test_networks_and_quantities_agree(wet_house, plumb):
+@pytest.mark.parametrize("pump", [False, True])
+def test_networks_and_quantities_agree(wet_house, plumb, pump):
+    if pump:
+        wet_house["plumbing"]["items"].append(PUMP)
     r = plumb(wet_house)
     ids = {i["id"] for i in wet_house["plumbing"]["items"]}
     segments = {s["id"]: s for n in r["networks"].values() for s in n["segments"]}
     assert len(segments) == sum(len(n["segments"]) for n in r["networks"].values())
     for l in r["boq"]:
         assert {s["element"] for s in l["sources"]} <= ids | set(segments), l["specId"]
-    for category, names in (("supply_pipe", ("cold", "hot")), ("drain_pipe", ("drain",))):
+    for category, names in (("supply_pipe", ("cold", "hot", "rise")), ("drain_pipe", ("drain",))):
         bought = [l for l in r["boq"] if l["category"] == category]
         drawn = sum(D(s["lengthMm"]) for n in names for s in r["networks"][n]["segments"]) / 1000
         assert sum(D(l["theoretical"]) for l in bought) == drawn
@@ -170,9 +178,14 @@ def test_properties_hold_for_random_homes(seed, plumb):
     spot = lambda: {"floor": rnd.choice(floors)["id"], "x": rnd.randrange(0, 9001, 300), "y": rnd.randrange(0, 6001, 300)}
     items = [{"id": f"i{k}", "type": rnd.choice(kinds), **spot()} for k in range(rnd.randint(1, 25))]
     items += [{"id": "tank", "type": "tank", **spot(), "floor": floors[-1]["id"]}, {"id": "stack", "type": "stack", **spot()}]
+    items += [{"id": "pump", "type": "sump_pump", **spot(), "floor": floors[0]["id"]}] * (seed % 2)
     r = plumb({"schemaVersion": 1, "floors": floors, "plumbing": {"items": items}})
     kind = {i["id"]: i["type"] for i in items}
     specs = LOADED["water_catalogue"]["specs"]
+    if seed % 2:
+        rise, tank, pump = r["networks"]["rise"]["segments"], items[-3], items[-1]
+        assert len({s["sizeMm"] for s in rise}) == 1 and D(r["pump"]["headM"]) > D(r["pump"]["liftM"])
+        assert sum(D(s["lengthMm"]) for s in rise) / 1000 == D(r["pump"]["liftM"]) + D(abs(tank["x"] - pump["x"]) + abs(tank["y"] - pump["y"])) / 1000
     for name in ("cold", "hot"):
         feeds = {s["to"]: s for s in r["networks"][name]["segments"]}
         for s in feeds.values():
@@ -242,17 +255,52 @@ def test_drain_rules(plumb):
 
 
 def test_tank_and_pump(wet_house, plumb):
+    """The pump stands 4.2 m from the tank along one wall."""
     p = wet_house["plumbing"]
+    without = plumb(wet_house)
     p["daysBetweenSupply"] = 2
-    p["items"].append({"id": "pump", "type": "sump_pump", "floor": "g", "x": 9000, "y": 8400})
+    p["items"].append(PUMP)
     r = plumb(wet_house)
-    # 1687.5 in all; one day (675) in the tank, so the 700; the sump holds 987.5
-    assert (r["demand"]["storageLitres"], r["demand"]["tankLitres"], r["demand"]["sumpLitres"]) == ("1687.5", "700", "987.5")
-    # lift = 3.0 + 0.15 + 1.5 to the outlet, 1.2 to the inlet, 2.0 of sump = 7.85 m; flow = 700 / 1800 s
-    assert r["pump"]["liftM"] == "7.85" and r["pump"]["flowLps"] == "0.388889"
+    # 1875 in all; one day (750) in the tank, so the 1,000; the sump holds 875
+    assert (r["demand"]["storageLitres"], r["demand"]["tankLitres"], r["demand"]["sumpLitres"]) == ("1875", "1000", "875")
+    pump = r["pump"]
+    # lift = 3.0 + 0.15 + 1.5 to the outlet, 1.2 to the inlet, 2.0 of sump = 7.85 m. Pipe = 7.85 + 4.2 = 12.05 m
+    assert (pump["liftM"], pump["pipeM"], r["summary"]["riseMetres"]) == ("7.85", "12.05", "12.05")
+    assert [s["lengthMm"] for s in r["networks"]["rise"]["segments"]] == [2300, 2850, 4200, 2700]
+    # flow = 1000 / 1800 s = 0.5556 L/s. In 17.2 mm that is 2.39 m/s, too fast. In 22.4 mm it is 1.41 m/s
+    assert (pump["flowLps"], pump["pipeSizeMm"]) == ("0.555556", 25) and round(D(pump["velocity"]), 2) == D("1.41")
+    # fittings: 2 elbows on the way, 2 at the pump and tank, ball, non-return and foot valve: 4 x 30 + 8 + 100 + 75 = 303 diameters = 6.787 m
+    # friction = 0.10098 m a metre x (12.05 + 6.787) = 1.902 m. Head = 7.85 + 1.902 + 10 / 9.81 = 10.77 m. Input = 0.5556 x 10.77 x 9.81 / 0.4 = 146.8 W
+    assert round(D(pump["headM"]), 2) == D("10.77") and round(D(pump["inputW"]), 1) == D("146.8")
+    assert pump["ask"] == {"litresPerMinute": "34", "headM": "10.8"} and pump["status"] == "not_evaluated"
+    assert next(w for w in r["warnings"] if w["key"] == "pump_to_choose")["params"] == {"flow": "34", "head": "10.8"}
+    # material: the 4.2 m run needs one joint, the others none; 4 elbows; 5 threaded adapters; the plumber counts one more point
+    more = lambda spec: D(line(r, spec)["theoretical"]) - sum(D(l["theoretical"]) for l in without["boq"] if l["specId"] == spec)
+    assert {s: more(s) for s in ("pump.house", "valve.foot.25", "valve.check.25", "union.cpvc.25", "connection.male.cpvc.25", "coupler.cpvc.25", "elbow.cpvc.25", "valve.ball.cpvc.25", "pipe.cpvc.25")} \
+        == {"pump.house": 1, "valve.foot.25": 1, "valve.check.25": 1, "union.cpvc.25": 2, "connection.male.cpvc.25": 5, "coupler.cpvc.25": 1, "elbow.cpvc.25": 4, "valve.ball.cpvc.25": 1, "pipe.cpvc.25": D("12.05")}
+    assert r["summary"]["points"] == without["summary"]["points"] + 1 == 12
     item(wet_house, "tank")["litres"] = 500
     r = plumb(wet_house)
     assert "tank_small" in keys(r) and not any(l["category"] == "tank" for l in r["boq"])
+
+
+def test_sump_is_never_a_leftover(wet_house, plumb):
+    # water every day: 750 x 1.5 = 1125 in all. The roof holds 1,000, which leaves 125. IS 12183 asks for half the roof tank: 500
+    wet_house["plumbing"]["items"].append(PUMP)
+    assert plumb(wet_house)["demand"]["sumpLitres"] == "500"
+
+
+def test_pump_limits(wet_house, plumb):
+    items = wet_house["plumbing"]["items"]
+    assert plumb(wet_house)["networks"]["rise"] == {"nodes": [], "segments": []}
+    items.append(PUMP)
+    assert {s["sizeMm"] for s in plumb(wet_house, {"parameterOverrides": {"supply.material.cold": "upvc"}})["networks"]["rise"]["segments"]} == {32}  # 25 mm uPVC has an 18.2 mm bore
+    item(wet_house, "tank")["litres"] = 9000  # 5 L/s in 43 mm is 3.4 m/s
+    assert "high_velocity" in keys(plumb(wet_house))
+    wet_house["plumbing"]["items"] = [i for i in items if i["type"] != "tank"]
+    r = plumb(wet_house)
+    assert "pump_no_tank" in keys(r) and r["pump"] is None and not any(l["category"] == "pump" for l in r["boq"])
+    assert "items_not_sized" in plumb(wet_house, prices={l["specId"]: PRICE for l in r["boq"]})["totals"]["incompleteReasons"]
 
 
 def test_parts_that_are_absent(wet_house, plumb):

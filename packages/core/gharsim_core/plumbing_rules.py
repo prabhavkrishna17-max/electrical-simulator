@@ -21,7 +21,8 @@ PLUMBING = {
     "tank_small": ("P-TNK-01", WARNING, "The tank holds {litres} litres. This home needs {needed} litres."),
     "tank_weight": ("P-TNK-02", INFO, "The water in the tank weighs {kg} kg. Ask a structural engineer to check the roof."),
     "drain_not_sized": ("PLAN-DRN-01", WARNING, "No listed drain pipe is large enough for drain {segment}."),
-    "rising_main_not_listed": ("PLAN-PMP-01", INFO, "The pump, and the pipe from the sump to the tank, are not in the list."),
+    "pump_no_tank": ("PLAN-PMP-01", CRITICAL, "There is a pump but no overhead tank for it to fill. Add one."),
+    "pump_to_choose": ("PLAN-PMP-02", INFO, "The pump must give {flow} litres a minute at a height of {head} m. Match both numbers with the maker's chart."),
     "min_pressure_assumed": ("X-STD-01", INFO, "The water pressure each tap needs was assumed for {count} items. Check the maker's paper."),
     **{k: MESSAGES[k] for k in ("rooms_overlap", "outside_its_room", "outside_rooms", "unverified_parameters")},
 }
@@ -32,7 +33,7 @@ def _near(value, limit, places):
     return value.quantize(Decimal(places), rounding=ROUND_CEILING if value > limit else ROUND_FLOOR)
 
 
-def warnings(plan, net, demand, lines, settings, params):
+def warnings(plan, net, demand, pump, lines, settings, params):
     """Every rule runs on the finished results. Returns the list, most serious first."""
     say = lambda key, elements=(), **values: out.append(warn(key, elements, PLUMBING, **values))
     out = []
@@ -49,10 +50,10 @@ def warnings(plan, net, demand, lines, settings, params):
     for f in net["fixtures"] + net["geysers"]:
         if f["status"] == FAIL:
             say("low_pressure", [f["id"]], item=f["id"], kpa=_near(f["kPa"], f["neededKPa"], "0.1"), needed=f["neededKPa"])
-    limit = params.num("supply.max_velocity_ms")
+    fastest = params.num("supply.max_velocity_ms")
     for i, p in net["supply"].items():
-        if p["sizeMm"] and p["velocity"] > limit:
-            say("high_velocity", [i, *p["direct"]], segment=i, speed=_near(p["velocity"], limit, "0.01"), limit=limit)
+        if p["sizeMm"] and p["velocity"] > fastest:
+            say("high_velocity", [i, *p["direct"]], segment=i, speed=_near(p["velocity"], fastest, "0.01"), limit=fastest)
     if net["hotRejected"]:
         say("hot_pipe_not_rated", net["hotRejected"], material=net["hotMaterial"])
     for g in plan["geysers"].values():
@@ -89,8 +90,12 @@ def warnings(plan, net, demand, lines, settings, params):
         say("tank_small", [plan["tank"]["id"]], litres=demand["tankLitres"], needed=demand["tankNeededLitres"])
     if plan["tank"] and demand["tankWaterKg"]:
         say("tank_weight", [plan["tank"]["id"]], kg=demand["tankWaterKg"])
-    if plan["pump"]:
-        say("rising_main_not_listed", [plan["pump"]["id"]])
+    if plan["pump"] and not plan["tank"]:
+        say("pump_no_tank", [plan["pump"]["id"]])
+    if pump:
+        say("pump_to_choose", [pump["id"]], flow=pump["ask"]["litresPerMinute"], head=pump["ask"]["headM"])
+        if pump["velocity"] > fastest:
+            say("high_velocity", [*net["rise"].pipes, pump["id"]], segment=pump["id"], speed=_near(pump["velocity"], fastest, "0.01"), limit=fastest)
     assumed = [i for i, f in items.items() if f.get("minAssumed")]
     if assumed:
         say("min_pressure_assumed", assumed, count=len(assumed))
@@ -99,7 +104,7 @@ def warnings(plan, net, demand, lines, settings, params):
     return sorted(out, key=lambda w: ORDER[w["severity"]])
 
 
-def check_results(plan, net, demand):
+def check_results(plan, net, demand, pump):
     """(check, status) for every check, including those that could not run."""
     drained = [f for f in plan["fixtures"].values() if f["drained"]]
     out = [("pressure", f["status"]) for f in net["fixtures"] + net["geysers"]]
@@ -111,4 +116,6 @@ def check_results(plan, net, demand):
     out += [("trap", PASS if f["trap"] else FAIL) for f in drained]
     out += [("vent", status) for *_, status in net["vents"]]
     out.append(("tank-size", demand["tankCheck"]))
+    if pump:
+        out += [("velocity", PASS if pump["velocity"] <= net["velocityLimit"] else FAIL), ("pump-choice", pump["status"])]
     return out + [(name, NOT_EVALUATED) for name in ("tank-structure", "clearance-from-wiring")]

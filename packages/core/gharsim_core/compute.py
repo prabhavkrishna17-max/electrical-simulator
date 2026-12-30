@@ -31,15 +31,16 @@ def compute_json(request):
     return run_json(compute, request)
 
 
-def run_json(function, request):
+def run_json(function, request, needs=("design", "parameters", "catalogue")):
+    """Calls function with the values named in needs, settings and prices, or with the whole request when needs is empty."""
     try:
         r = json.loads(request, parse_float=Decimal)
         if not isinstance(r, dict):
             raise InputError("The request must be an object")
-        absent = [k for k in ("design", "parameters", "catalogue") if k not in r]
+        absent = [k for k in needs if k not in r]
         if absent:
             raise InputError(f"The request needs: {', '.join(absent)}")
-        result = function(r["design"], r["parameters"], r["catalogue"], r.get("settings"), r.get("prices"))
+        result = function(*(r[k] for k in needs), r.get("settings"), r.get("prices")) if needs else function(r)
     except ValueError as e:
         result = {"error": {"type": "invalid_input", "message": str(e), "elements": getattr(e, "elements", [])}}
     return json.dumps(result, ensure_ascii=False, separators=(",", ":"))

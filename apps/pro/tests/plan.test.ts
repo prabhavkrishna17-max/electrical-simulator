@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import sample from '../../../data/samples/2bhk.json';
-import { addItem, addRoom, bounds, empty, fillRoom, forTrade, item, moveItem, moveRoom, remove, room, rooms, sizeRoom, sizeText, stepSize, type Design } from '../src/plan/doc';
+import { addItem, addPump, addRoom, bounds, empty, fillRoom, forTrade, item, moveItem, moveRoom, remove, room, rooms, sizeRoom, sizeText, stepSize, type Design } from '../src/plan/doc';
 
 const house = sample as unknown as Design;
 const whole = (d: Design) => [...rooms(d).flatMap((r) => [r.x, r.y, r.w, r.d]), ...d.components.flatMap((c) => [c.x, c.y])].every(Number.isInteger);
@@ -37,6 +37,18 @@ describe('drawing the house', () => {
     expect(wiring.components.map((c) => c.type).sort()).toEqual(['exhaust', 'geyser', 'light']); expect('water' in wiring).toBe(false);
     expect(water.plumbing.items.map((c) => c.type).sort()).toEqual(['basin', 'geyser', 'shower', 'stack', 'tank', 'wc']); expect(water.plumbing.people).toBe(4); expect(water.components).toEqual([]);
     expect(water.plumbing.items.find((c) => c.type === 'geyser')!.reliefValve).toBe(false);
+  });
+  it('the pump lands on an outside wall near the roof tank, clear of everything, and belongs to both trades', () => {
+    const tank = addItem(house, 'tank', 9000, 4200)!.d, d = addPump(tank), pump = item(d, 'pump_1')!, b = bounds(d);
+    expect(pump.x === b.x || pump.x === b.x + b.w || pump.y === b.y || pump.y === b.y + b.d).toBe(true); expect(room(d, pump.room)!.use).not.toBe('bath');
+    expect(d.components.every((c) => c === pump || Math.abs(c.x - pump.x) + Math.abs(c.y - pump.y) >= 400)).toBe(true); expect(inside(d) && whole(d)).toBe(true);
+    expect((forTrade(d, 'wiring') as Design).components.filter((c) => c.type === 'pump')).toHaveLength(1);
+    expect((forTrade(d, 'water') as { plumbing: { items: { id: string; type: string }[] } }).plumbing.items.find((c) => c.id === 'pump_1')!.type).toBe('sump_pump');
+    expect(addPump(d).components.filter((c) => c.type === 'pump')).toHaveLength(1); expect(fillRoom(d, pump.room).components.filter((c) => c.type === 'pump')).toHaveLength(1);
+  });
+  it('an older plan with two pumps still works: the water side takes the first', () => {
+    const d = structuredClone(house); d.components.push({ id: 'pump_1', type: 'pump', floor: 'g', room: 'hall', x: 0, y: 0 }, { id: 'pump_2', type: 'pump', floor: 'g', room: 'hall', x: 0, y: 900 });
+    expect((forTrade(d, 'water') as { plumbing: { items: { id: string }[] } }).plumbing.items.filter((c) => /pump/.test(c.id)).map((c) => c.id)).toEqual(['pump_1']);
   });
   it('a house has one roof tank, however often it is placed', () => expect(addItem(addItem(house, 'tank', 5000, 4000)!.d, 'tank', 1000, 1000)!.d.components.filter((c) => c.type === 'tank')).toHaveLength(1));
   it('dragging far outside keeps the item in the nearest room', () => expect(inside(moveItem(house, 'sb_hall', -9000, 90000))).toBe(true));

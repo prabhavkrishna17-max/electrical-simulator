@@ -146,7 +146,7 @@ Service calls (World 5) are built.
 3. Two-way switches and circuits on screen. The engine already handles both.
 4. Sanctioned load, appliance watts and wastage as settings.
 5. PDF and image export for WhatsApp.
-6. Plumbing engine (**first version built**, [D24, D25](decisions.md)). Next: the pump and rising main, a combined bill, and a plumber's review.
+6. Plumbing engine (**first version built**, [D24, D25](decisions.md)). The pump line and one bill for both trades are built ([D29, D30](decisions.md)). Next: a plumber's review.
 
 ## First ten planner tickets (1, 3 to 7 and 10 done; 2, 8 and 9 replaced by D19 and D20)
 

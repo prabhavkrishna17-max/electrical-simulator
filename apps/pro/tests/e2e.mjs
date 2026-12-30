@@ -97,13 +97,13 @@ const tests = {
     await g.shot('wired'); await g.power(); await g.tap('[data-w="s1"]'); assert.match(await p.textContent('.meter'), /0\.00/); await g.tap('[data-w="s2"]'); assert.match(await p.textContent('.meter'), /0\.26/); await g.shot('lit'); await win(g); return g;
   },
   async planHouse() {
-    const g = await open('plan', 'ta', undefined, true), p = g.page, T = { timeout: 60000 };
+    const g = await open('plan', 'ta', undefined, true), p = g.page, T = { timeout: 40000 };
     await g.tap('#plan'); await g.shot('start'); await g.tap('[data-s="sample"]'); await p.waitForSelector('.wires:not(.old) path', { ...T, state: 'attached' }); await g.shot('sheet');
     const wire = async () => { await g.tap('[data-tab="list"]'); await p.waitForSelector('[data-line="wire.cu.fr.1_5.red"]', T); const n = await p.textContent('[data-line="wire.cu.fr.1_5.red"] span'); return n; };
-    assert.match(await wire(), /3/); await g.shot('list');
-    // Prices: typed by the user, GST taken out or added by the engine. 1180 with GST = 1000 + 180, three coils = 3540.
+    assert.match(await wire(), /4/); await g.shot('list');
+    // Prices: typed by the user, GST taken out or added by the engine. 1180 with GST = 1000 + 180, four coils = 4720.
     await g.tap('[data-price="wire.cu.fr.1_5.red"]'); await p.fill('#amount', '1180'); await g.shot('price'); await p.click('.veil button >> nth=0');
-    await p.waitForFunction(() => /3,540/.test(document.querySelector('.sum b').textContent), null, T); assert.match(await p.textContent('.sum em'), /30/);
+    await p.waitForFunction(() => /4,720/.test(document.querySelector('.sum b').textContent), null, T); assert.match(await p.textContent('.sum em'), /32/);
     await g.tap('[data-line="wire.cu.fr.1_5.red"]'); await g.shot('why'); await g.tap('[data-show]'); await p.waitForSelector('.wires .lit', { state: 'attached' }); await g.shot('lit');
     await g.tap('[data-tab="checks"]'); await g.shot('checks'); await g.tap('[data-tab="draw"]');
     // Move the hall light with a finger: the material must change.
@@ -115,27 +115,48 @@ const tests = {
     // A new house from nothing, without typing.
     await g.tap('#back'); await g.tap('[data-s="blank"]'); await g.shot('blank'); await g.tap('[data-add="hall"]'); await g.shot('room'); await g.tap('#fill'); await g.tap('[data-step="w,1"]'); await g.tap('#done');
     await g.tap('[data-put="fan"]'); const [x, y] = await at('.rooms rect'); await p.mouse.click(x - 70, y); await g.tap('[data-put="fan"]');
-    assert.equal(await p.locator('.items .fan').count(), 2); await p.waitForSelector('.wires:not(.old) path', { ...T, state: 'attached' }); await g.shot('mine'); return g;
+    assert.equal(await p.locator('.items .fan').count(), 2); await p.waitForSelector('.wires:not(.old) path', { ...T, state: 'attached' }); await g.shot('mine');
+    // Only wiring is planned: the bill says so and leads to the water plan.
+    await g.tap('[data-trade="house"]'); await g.tap('.row[data-to="water,draw"]'); assert.equal(await p.getAttribute('.plan', 'data-trade'), 'water'); return g;
   },
   async planWater() {
-    const g = await open('water', 'ta', undefined, true), p = g.page, T = { timeout: 60000 }, drawn = () => p.waitForSelector('.wires:not(.old) .cold path', { ...T, state: 'attached' });
+    const g = await open('water', 'ta', undefined, true), p = g.page, T = { timeout: 40000 }, drawn = () => p.waitForSelector('.wires:not(.old) .cold path', { ...T, state: 'attached' });
     await g.tap('#plan'); await g.tap('[data-s="sample"]'); await g.tap('[data-trade="water"]'); await drawn(); await g.shot('sheet');
-    for (const n of ['cold', 'hot', 'drain']) assert.ok(await p.locator(`.wires .${n} path`).count(), n);
-    await g.tap('[data-tab="list"]'); await p.waitForSelector('[data-line]', T); await g.shot('list'); assert.ok(!/undefined|t_|pipe\.|swr/.test(await p.textContent('.panel')), 'every part has a name');
+    for (const n of ['cold', 'hot', 'drain', 'rise']) assert.ok(await p.locator(`.wires .${n} path`).count(), n);
+    await g.tap('[data-tab="list"]'); await p.waitForSelector('[data-line]', T); await g.shot('list'); assert.ok(!/undefined|t_|pipe\.|swr/.test(await p.textContent('.panel')), 'every part has a name'); assert.match(await p.textContent('[data-line="pump.house"] span'), /34 L.*11/);
     await g.tap('[data-line^="pipe.swr.110"]'); await g.tap('[data-show]'); await p.waitForSelector('.wires .drain .lit', { state: 'attached' }); await g.shot('lit');
     await g.tap('[data-tab="checks"]'); await g.shot('checks'); assert.ok(!/undefined|w_/.test(await p.textContent('.panel')));
-    // By hand: 5 people x 135 L = 675 L a day; 8 people = 1,080 L.
-    assert.match(await p.textContent('.tankcard'), /675/); for (let i = 0; i < 3; i++) await g.tap('[data-count="people,1"]'); await p.waitForFunction(() => /1,080/.test(document.querySelector('.tankcard').textContent), null, T);
+    // By hand: 5 people x 150 L = 750 L a day, so 1,000 L on the roof and half of that in the ground. The pump fills it in 30 minutes: 33.3, so 34 L a minute.
+    // 8 people = 1,200 L a day: 1,500 L on the roof, 750 L below, 50 L a minute.
+    assert.match(await p.textContent('.panel'), /750/); assert.match(await p.textContent('.tankcard'), /1,000 L.*34 L.*500 L/s); for (let i = 0; i < 3; i++) await g.tap('[data-count="people,1"]'); await p.waitForFunction(() => /1,500 L.*50 L.*750 L/s.test(document.querySelector('.tankcard').textContent) && /1,200/.test(document.querySelector('.use').textContent), null, T);
     await p.evaluate(() => { document.querySelector('.panel').scrollTop = 420; }); await g.shot('checks2');
     // Wiring is still there, untouched.
     await g.tap('[data-trade="wiring"]'); await g.tap('[data-tab="list"]'); await p.waitForSelector('[data-line="wire.cu.fr.1_5.red"]', T);
     // A new bathroom from nothing: tank and drain come by themselves, and the geyser asks for its valve.
     await g.tap('#back'); await g.tap('#back'); await g.tap('[data-s="blank"]'); await g.tap('[data-trade="water"]'); await g.tap('[data-add="bath"]'); await g.tap('#fill'); await g.tap('#done'); await drawn(); await g.shot('mine');
-    await g.tap('[data-tab="checks"]'); await p.waitForSelector('.say1.critical', T); await g.shot('mine-checks'); assert.ok(!/[a-z]{4,}/.test(await p.textContent('.panel')), 'no English left on a Tamil page'); await g.tap('.say1.critical'); return g;
+    await g.tap('[data-tab="checks"]'); await p.waitForSelector('.say1.critical', T); assert.ok(!await p.locator('.tankcard.tall').count()); await g.shot('mine-nopump');
+    // One tap adds the pump and the ground tank.
+    await g.tap('#addpump'); await p.waitForSelector('.tankcard.tall', T); await g.shot('mine-checks'); assert.ok(!/[a-z]{4,}/.test(await p.textContent('.panel')), 'no English left on a Tamil page'); await g.tap('.say1.critical');
+    // The bill says what to put right first, and leads there.
+    await g.tap('[data-trade="house"]'); await p.waitForSelector('.row.fix[data-to="water,checks"]', T); await g.shot('mine-bill'); await g.tap('.row.fix[data-to="water,checks"]'); await p.waitForSelector('.say1.critical', T); return g;
+  },
+  /** Both trades in one bill. Prices by hand: the red wire is 4 coils at 1180 with GST, the tank 1 at 5900 with GST. */
+  async planBill() {
+    const g = await open('bill', 'ta', undefined, true), p = g.page, T = { timeout: 40000 }, n = async (s) => +(await p.textContent(s)).replace(/[^\d.]/g, '');
+    await g.tap('#plan'); await g.tap('[data-s="sample"]'); await g.tap('[data-trade="house"]'); await p.waitForSelector('.row[data-to="water,list"]', T); await g.shot('empty'); assert.match(await p.textContent('.sum b'), /–/);
+    const price = async (trade, line, rupees) => { await g.tap(`[data-trade="${trade}"]`); if (!await p.locator('.tabs button[data-tab="list"][aria-pressed="true"]').count()) await g.tap('[data-tab="list"]'); await p.waitForSelector(line, T); await g.tap(line); await p.fill('#amount', rupees); await p.click('.veil button >> nth=0'); };
+    await price('wiring', '[data-price="wire.cu.fr.1_5.red"]', '1180'); await price('water', '[data-price="tank.1000"]', '5900'); await g.tap('[data-trade="house"]');
+    await p.waitForFunction(() => /10,620/.test(document.querySelector('.sum b')?.textContent), null, T); // 4720 + 5900
+    const points = []; for (const [t, rate] of [['wiring', '100'], ['water', '200']]) { await p.waitForSelector(`[data-wage="${t}"]`, T); points.push(+(await p.textContent(`[data-wage="${t}"] small`)).match(/\d+/)[0] * +rate); await g.tap(`[data-wage="${t}"]`); await p.fill('#amount', rate); await p.click('.veil button >> nth=0'); await p.waitForSelector(`[data-wage="${t}"] small:has-text("₹")`, T); }
+    assert.equal(points[1], 12 * 200); await p.waitForFunction((x) => +(document.querySelector('.grand strong')?.textContent ?? '').replace(/[^\d.]/g, '') === x, 10620 + points[0] + points[1], T); assert.equal(await n('.sum b'), 10620 + points[0] + points[1]);
+    await g.shot('priced'); await p.evaluate(() => { document.querySelector('.panel').scrollTop = 9999; }); await g.shot('end'); assert.ok(!/undefined|[a-z]{4,}/.test((await p.textContent('.panel')).replace(/WhatsApp/g, '')), 'no English left on a Tamil page');
+    await g.tap('.row[data-to="water,list"]'); await p.waitForSelector('[data-price="tank.1000"]', T); assert.equal(await p.getAttribute('.plan', 'data-trade'), 'water');
+    await g.tap('[data-trade="house"]'); await g.tap('#back'); await p.waitForSelector('.plan[data-tab="draw"]'); return g;
   },
   async planWide() {
     const g = await open('wide', 'en', { width: 1180, height: 700 }, true), p = g.page; await g.tap('#plan'); await g.tap('[data-s="sample"]'); await g.tap('[data-tab="list"]');
-    await p.waitForSelector('[data-line]', { timeout: 60000 }); await g.shot('list'); await g.tap('[data-line="conduit.pvc.20"]'); await g.tap('[data-show]'); await g.shot('lit'); return g;
+    await p.waitForSelector('[data-line]', { timeout: 60000 }); await g.shot('list'); await g.tap('[data-line="conduit.pvc.20"]'); await g.tap('[data-show]'); await g.shot('lit');
+    await g.tap('[data-trade="house"]'); await p.waitForSelector('.row', { timeout: 60000 }); for (const n of ['cold', 'drain', 'rise']) assert.ok(await p.locator(`.wires .${n} path`).count(), n); assert.equal(await p.locator('.items .faint').count(), 0); await g.shot('bill'); return g;
   },
   async serviceCall() {
     const g = await open('call', 'ta'); await g.tap('#call'); await g.shot('ringing'); await g.tap('#answer'); await g.page.waitForSelector('#power');

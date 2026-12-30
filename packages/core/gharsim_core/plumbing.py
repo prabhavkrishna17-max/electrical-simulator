@@ -1,4 +1,4 @@
-"""compute_plumbing(): water, hot water and drains for one home. Same shape and rules as compute()."""
+"""compute_plumbing(): water, hot water, drains and the pump line for one home. Same shape and rules as compute()."""
 from decimal import Decimal, localcontext
 
 from . import drainage as dr, water as wa
@@ -12,8 +12,8 @@ from .routing import suggest
 
 FIXTURES = ("wc", "basin", "shower", "kitchen_sink", "washing_machine", "tap")
 TYPES = FIXTURES + ("geyser", "tank", "stack", "sump_pump")
-NOT_COVERED = ("fixtures_and_taps", "pipe_clamps_and_fixings", "solvent_cement", "underground_drain_to_chamber", "rising_main_and_pump",
-               "sump_construction", "tank_overflow_and_inlet_fittings", "rainwater", "floor_drains_without_a_shower", "geyser_internal_pressure_loss",
+NOT_COVERED = ("fixtures_and_taps", "pipe_clamps_and_fixings", "solvent_cement", "underground_drain_to_chamber", "pipe_from_the_street",
+               "sump_construction", "pump_base_and_water_level_switch", "tank_overflow_and_cleaning_pipes", "rainwater", "floor_drains_without_a_shower", "geyser_internal_pressure_loss",
                "avoiding_doors_and_columns", "wall_chasing", "water_hammer", "water_quality")
 
 
@@ -36,16 +36,21 @@ def _compute(design, parameters, catalogue, settings, prices):
     plan = _read(design, params, catalogue["accessories"])
     demand = _demand(plan, params, specs)
     net = _networks(plan, specs, settings, params)
-    lines = _boq(plan, net, demand, specs, catalogue["accessories"], settings, params)
-    totals = cost_totals(lines, len(plan["fixtures"]) + len(plan["geysers"]), settings, prices, net["notSized"] + demand["notSized"])
-    found = warnings(plan, net, demand, lines, settings, params)
+    net["rise"], pump = _rising(plan, demand, specs, catalogue["accessories"], params)
+    net["networks"]["rise"] = {"nodes": node_kinds(net["rise"].details, net["rise"].graph), "segments": net["rise"].rows}
+    if plan["pump"] and not pump:
+        net["notSized"].append("rise")
+    lines = _boq(plan, net, demand, pump, specs, catalogue["accessories"], settings, params)
+    points = len(plan["fixtures"]) + len(plan["geysers"]) + bool(plan["pump"])
+    totals = cost_totals(lines, points, settings, prices, net["notSized"] + demand["notSized"])
+    found = warnings(plan, net, demand, pump, lines, settings, params)
     metres_of = lambda name: metres(sum(s["lengthMm"] for s in net["networks"][name]["segments"]))
     return {
         "engineVersion": ENGINE_VERSION, "parameterSet": parameters.get("version"), "catalogueVersion": catalogue.get("version"),
-        "summary": {"fixtures": len(plan["fixtures"]), "coldMetres": metres_of("cold"), "hotMetres": metres_of("hot"), "drainMetres": metres_of("drain"),
+        "summary": {"fixtures": len(plan["fixtures"]), "points": points, "coldMetres": metres_of("cold"), "hotMetres": metres_of("hot"), "drainMetres": metres_of("drain"), "riseMetres": metres_of("rise"),
                     "critical": sum(w["severity"] == "critical" for w in found), "warnings": sum(w["severity"] == "warning" for w in found)},
-        "demand": demand, "networks": net["networks"], "fixtures": net["fixtures"], "geysers": net["geysers"], "pump": _pump(plan, demand, specs, params),
-        "boq": lines, "totals": totals, "warnings": found, "checksSummary": count_checks(check_results(plan, net, demand)),
+        "demand": demand, "networks": net["networks"], "fixtures": net["fixtures"], "geysers": net["geysers"], "pump": pump,
+        "boq": lines, "totals": totals, "warnings": found, "checksSummary": count_checks(check_results(plan, net, demand, pump)),
         "notCovered": list(NOT_COVERED), "parametersUsed": params.report(),
     }
 
@@ -122,13 +127,16 @@ def _item(c, types, seen, floors, rooms, params, accessories, notes):
             raise InputError(f"The tank '{cid}' must not be below the slab", [cid])
         item["z"] = floor["ceilingZ"] + floor["slabMm"] + height
         item["litres"] = non_negative(c["litres"], f"litres of '{cid}'") if c.get("litres") is not None else None
+    elif kind == "sump_pump":
+        item["z"] = height_z(c, item, floor, params)
     return item
 
 
 # --- demand, storage and pump ---
 
 def _demand(plan, params, specs):
-    """PLB-01 to PLB-03. Without a sump and pump, the overhead tank holds everything."""
+    """PLB-01 to PLB-03. Without a sump and pump, the overhead tank holds everything. With them, the sump holds the
+    rest, and never less than its share of the overhead tank."""
     d, tank = plan["demand"], plan["tank"]
     daily = wa.daily_demand(d["people"], d["litresPerPerson"])
     total = wa.storage(daily, d["daysBetweenSupply"], d["reserveDays"])
@@ -137,43 +145,19 @@ def _demand(plan, params, specs):
     own = tank["litres"] if tank else None
     size, count = wa.tank_choice(needed, [s["litres"] for s in specs.values() if s["category"] == "tank"])
     litres = own if own is not None else Decimal(size * count) if size else None
-    sump = max(total - (litres or 0), Decimal(0)) if split else Decimal(0)
+    share = params.num("storage.sump_share_of_tank")
+    sump = max(total - (litres or 0), share * (litres or 0)) if split else Decimal(0)
     kg = litres * params.num("water.kg_per_litre") if litres is not None else None
     days = [("daily", daily), ("daysBetweenSupply", d["daysBetweenSupply"]), ("reserveDays", d["reserveDays"])]
     return {
-        "dailyLitres": daily, "storageLitres": total, "tankNeededLitres": needed, "tankLitres": litres, "tankCount": 1 if own is not None else count, "sumpLitres": sump,
+        "litresPerPerson": d["litresPerPerson"], "dailyLitres": daily, "storageLitres": total, "tankNeededLitres": needed, "tankLitres": litres, "tankCount": 1 if own is not None else count, "sumpLitres": sump,
         "tankWaterKg": kg, "tankCheck": NOT_EVALUATED if not tank or litres is None else PASS if litres >= needed else FAIL,
         "tankSize": None if own is not None else size, "notSized": ["tank"] if tank and litres is None and needed else [],
         "trace": [trace("water:daily", daily, "L", "PLB-01", [("people", d["people"]), ("litresPerPerson", d["litresPerPerson"])]),
                   trace("water:storage", total, "L", "PLB-02", days),
                   trace("water:tank", litres, "L", "PLB-03", [("needed", needed), ("tankDays", d["tankDays"] if split else "all storage in the tank")]),
-                  trace("water:sump", sump, "L", "PLB-03", [("storage", total), ("tank", litres)]),
+                  trace("water:sump", sump, "L", "PLB-03", [("storage", total), ("tank", litres)], [("storage.sump_share_of_tank", share)]),
                   trace("water:weight", kg, "kg", "PLB-03", [("tank", litres)], [("water.kg_per_litre", params.num("water.kg_per_litre"))])]}
-
-
-def _pump(plan, demand, specs, params):
-    """PLB-10 to PLB-12, for a pump beside the sump and a right-angled rising pipe."""
-    pump, tank = plan["pump"], plan["tank"]
-    if not pump or not tank or not demand["tankLitres"]:
-        return None
-    n = params.num
-    flow = wa.pump_flow(demand["tankLitres"], n("pump.fill_minutes"))
-    ground = min(f["baseZ"] for f in plan["floors"].values())
-    across = [abs(tank[k] - pump[k]) for k in "xy"]
-    lift = metres(tank["z"] + int(n("pump.tank_inlet_above_outlet_mm")) - ground + int(n("pump.sump_depth_mm")))
-    bores = _bores(specs, "supply_pipe", params.value("supply.material.cold"))
-    limit, c = n("supply.max_velocity_ms"), n("supply.hazen_williams_c")
-    size = next((s for s in sorted(bores) if wa.velocity(flow, bores[s]["bore"]) <= limit), max(bores))
-    bore = bores[size]["bore"]
-    turns = 1 + sum(a > 0 for a in across)
-    length = lift + metres(sum(across)) + turns * dec(params.table("supply.fitting_diameters")["elbow"]) * bore / 1000
-    loss, kpa = wa.friction(length, flow, bore, c), n("water.kpa_per_metre")
-    head = lift + loss + n("pump.outlet_kpa") / kpa
-    watts = wa.pump_input_watts(flow, head, n("pump.efficiency"), kpa)
-    return {"id": pump["id"], "flowLps": flow, "liftM": lift, "headM": head, "inputW": watts, "pipeSizeMm": size, "status": NOT_EVALUATED, "reason": "choose_from_the_makers_curve",
-            "trace": [trace("pump:flow", flow, "L/s", "PLB-10", [("litres", demand["tankLitres"])], [("pump.fill_minutes", n("pump.fill_minutes"))]),
-                      trace("pump:head", head, "m", "PLB-11", [("liftM", lift), ("frictionM (PLB-31)", loss)], [("pump.outlet_kpa", n("pump.outlet_kpa"))]),
-                      trace("pump:input", watts, "W", "PLB-12", [("flowLps", flow), ("headM", head)], [("pump.efficiency", n("pump.efficiency"))])]}
 
 
 # --- networks ---
@@ -184,6 +168,7 @@ class Network:
 
     def __init__(self, name):
         self.name, self.nodes, self.segments, self.details, self.at, self.pipes, self.roots = name, {}, {}, {}, {}, {}, {}
+        self.rows, self.breaks = [], set()  # breaks: nodes where a machine sits in the line, with its own parts list
 
     def add(self, root, route):
         """route: what routing.suggest returns. Its IDs restart at 1 for each tree, so they are renamed."""
@@ -398,7 +383,6 @@ def _drains(plan, specs, params):
         column = a[:2] == b[:2] == (stack["x"], stack["y"])
         p["kind"] = ("stack" if column else "branch") if p["served"] else "vent"
     dr.size_drains(net.pipes, sizes, data)
-    net.rows = []
     for i, p in net.pipes.items():
         k = sizes.get(p["sizeMm"])
         p["specId"] = k and k["spec"]
@@ -425,9 +409,63 @@ def _vents(plan, net, params):
     return out
 
 
+def _rising(plan, demand, specs, accessories, params):
+    """PLB-10 to PLB-12, for a pump beside the sump and a right-angled pipe from the lowest water to the tank's inlet.
+    Returns (Network, the pump's result or None). The pipe is the cold water product."""
+    net, pump, tank = Network("rise"), plan["pump"], plan["tank"]
+    if not pump or not tank or not demand["tankLitres"]:
+        net.finish()
+        return net, None
+    n, deck = params.num, plan["floors"][tank["floor"]]
+    flow, material = wa.pump_flow(demand["tankLitres"], n("pump.fill_minutes")), params.value("supply.material.cold")
+    water = min(f["baseZ"] for f in plan["floors"].values()) - whole_mm(params.value("pump.sump_depth_mm"), "pump.sump_depth_mm")
+    inlet = tank["z"] + whole_mm(params.value("pump.tank_inlet_above_outlet_mm"), "pump.tank_inlet_above_outlet_mm")
+    roof, foot = deck["ceilingZ"] + deck["slabMm"], f"{pump['id']}:foot"
+    (px, py), (tx, ty) = (pump["x"], pump["y"]), (tank["x"], tank["y"])
+    corners = list(dict.fromkeys([(px, py, water), (px, py, pump["z"]), (px, py, roof), (tx, py, roof), (tx, ty, roof), (tx, ty, inlet)]))
+    ids = {p: f"n{k}" for k, p in enumerate(corners, 1)}
+    at = {foot: ids[corners[0]], pump["id"]: ids[px, py, pump["z"]], tank["id"]: ids[corners[-1]]}
+    details = {i: {"id": i, "x": p[0], "y": p[1], "z": p[2], "floor": pump["floor"] if p[2] < roof else tank["floor"],
+                   "components": [c for c, m in at.items() if m == i and c != foot]} for p, i in ids.items()}
+    links = {f"s{k}": (ids[a], ids[b]) for k, (a, b) in enumerate(zip(corners, corners[1:]), 1)}
+    net.add(foot, (Graph({i: p for p, i in ids.items()}, links), at, details))
+    net.breaks.add(net.at[pump["id"]])
+    net.finish()
+
+    bores, limit, c, kpa = _bores(specs, "supply_pipe", material), n("supply.max_velocity_ms"), n("supply.hazen_williams_c"), n("water.kpa_per_metre")
+    if not bores:
+        raise InputError(f"The catalogue has no {material!r} supply pipe")
+    enough = lambda b: b >= n("pump.min_bore_mm") and wa.velocity(flow, b) <= limit
+    size = next((s for s in sorted(bores) if enough(bores[s]["bore"])), max(bores))
+    bore, spec = bores[size]["bore"], bores[size]["spec"]
+    speed, slope = wa.velocity(flow, bore), wa.friction_gradient(flow, bore, c)
+    parts = [p.format(material=material, size=size) for p in accessories["sump_pump"]["line"]]
+    fit, turns = params.table("supply.fitting_diameters"), sum(net.turns(i) for i in net.nodes)
+    kinds = [("elbow", "elbow."), ("valve", "valve.ball."), ("check_valve", "valve.check."), ("foot_valve", "valve.foot.")]
+    diameters = turns * dec(fit["elbow"]) + sum(dec(fit[k]) for k, start in kinds for p in parts if p.startswith(start))
+    pipe = metres(sum(p["lengthMm"] for p in net.pipes.values()))
+    loss = (pipe + diameters * bore / 1000) * slope
+    lift = metres(inlet - water)
+    head = lift + loss + n("pump.outlet_kpa") / kpa
+    watts = wa.pump_input_watts(flow, head, n("pump.efficiency"), kpa)
+    ask = {"litresPerMinute": wa.round_up(flow * 60, "1"), "headM": wa.round_up(head, "0.1")}
+    for i, p in net.pipes.items():
+        p.update(sizeMm=size, specId=spec, level=False)
+        net.rows.append({"id": i, "from": p["up"], "to": p["down"], "lengthMm": p["lengthMm"], "specId": spec, "sizeMm": size, "flowLps": flow, "velocity": speed,
+                         "headLossM": metres(p["lengthMm"]) * slope, "fixtures": p["direct"],
+                         "trace": [trace(f"velocity:{i}", speed, "m/s", "PLB-30", [("flowLps", flow), ("boreMm", bore)], [("supply.max_velocity_ms", limit)])]})
+    return net, {
+        "id": pump["id"], "flowLps": flow, "liftM": lift, "headM": head, "inputW": watts, "pipeSizeMm": size, "pipeM": pipe, "velocity": speed, "ask": ask, "parts": parts,
+        "status": NOT_EVALUATED, "reason": "choose_from_the_makers_curve",
+        "trace": [trace("pump:flow", flow, "L/s", "PLB-10", [("litres", demand["tankLitres"])], [("pump.fill_minutes", n("pump.fill_minutes"))]),
+                  trace("pump:friction", loss, "m", "PLB-31", [("pipeM", pipe), ("fittings, pipe diameters (PLB-32)", diameters), ("boreMm", bore), ("flowLps", flow)], [("supply.hazen_williams_c", c)]),
+                  trace("pump:head", head, "m", "PLB-11", [("liftM", lift), ("frictionM", loss)], [("pump.outlet_kpa", n("pump.outlet_kpa")), ("water.kpa_per_metre", kpa)]),
+                  trace("pump:input", watts, "W", "PLB-12", [("flowLps", flow), ("headM", head)], [("pump.efficiency", n("pump.efficiency"))])]}
+
+
 # --- material ---
 
-def _boq(plan, net, demand, specs, accessories, settings, params):
+def _boq(plan, net, demand, pump, specs, accessories, settings, params):
     """One line per product for the whole project, so wastage and packs are applied once."""
     spares = settings.get("spares") or {}
     if not isinstance(spares, dict):
@@ -440,7 +478,7 @@ def _boq(plan, net, demand, specs, accessories, settings, params):
         found.setdefault(spec, []).append((element, Decimal(quantity)))
 
     drain = net["drain"]
-    for n, material in ((net["cold"], net["materials"]["cold"]), (net["hot"], net["materials"]["hot"]), (drain, "swr")):
+    for n, material in ((net["cold"], net["materials"]["cold"]), (net["hot"], net["materials"]["hot"]), (drain, "swr"), (net["rise"], net["materials"]["cold"])):
         pipes = {i: p for i, p in n.pipes.items() if p["specId"]}
         for i, p in pipes.items():
             add(p["specId"], i, metres(p["lengthMm"]))
@@ -485,6 +523,9 @@ def _boq(plan, net, demand, specs, accessories, settings, params):
             add(f"vent.cowl.{max(sizes)}", s)
     if plan["tank"] and demand["tankSize"]:
         add(next(i for i, s in specs.items() if s["category"] == "tank" and s["litres"] == demand["tankSize"]), plan["tank"]["id"], demand["tankCount"])
+    if pump:
+        for spec in pump["parts"]:
+            add(spec, pump["id"])
     waste = {c: (k, params.num(k)) for c, k in (("supply_pipe", "quantity.supply_pipe_wastage"), ("drain_pipe", "quantity.drain_pipe_wastage"))}
     order = {spec: k for k, spec in enumerate(specs)}
     return [boq_line(spec, specs[spec], found[spec], spares=non_negative(spares.get(spec, 0), f"settings.spares of {spec}"),
@@ -504,7 +545,7 @@ def _fittings(n, pipes, material, add):
     """docs/05 5.5: elbows, tees and reducers from how the pipes meet. A tee has one size; smaller arms get a reducer."""
     for node in n.nodes:
         here = [s for _, s in n.graph.near[node] if s in pipes]
-        if not here:
+        if not here or node in n.breaks:
             continue
         sizes = {s: pipes[s]["sizeMm"] for s in here}
         big, arms = max(sizes.values()), n.arms(node)

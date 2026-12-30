@@ -31,6 +31,9 @@ The screen shows which level was used, the source and its age. Prices older than
 | COST-05 | `material total = Σ taxable + Σ GST + transport and delivery` |
 | COST-06 | `contingency = rate × chosen base` |
 | COST-07 | `project total = materials + labour + equipment + transport + taxes + contingency` |
+| COST-08 | `house total = Σ project total of each trade` |
+
+**One bill for two trades (COST-08):** the house bill adds the figures each trade's bill already shows, so the parts always add up to the total. It never rounds packs or works out tax again, which is why a product may belong to only one trade's catalogue. An unknown amount stays unknown, and the total is marked incomplete with every missing price named.
 
 Round money to the paisa per line and to the rupee only for display. Transport appears once: in COST-05 for the material-only view, and as its own line in COST-07.
 
