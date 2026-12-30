@@ -6,11 +6,14 @@ The founder found the realistic practice too complicated and asked for a game th
 
 - **Story:** the power is cut in a village at night. Each level brings one place back.
 - **One action:** drag a wire to its terminal. Then press the one big yellow button, or the breaker's own lever.
-- **Nothing else to learn:** no menus, stars, coins, timers, tools or levels to choose. A hand shows the first moves, and shows them again after a mistake.
+- **Nothing else to learn:** no coins, timers or tools, and one big button on every screen. A hand shows the first moves, and shows them again after a mistake.
 - **One new idea at a time:** red and black, a switch, the green earth wire, joining two lamps, thick wire for big machines.
 - **Mistakes are part of the fun:** boom, zap, trip, too hot, stuck on, wrong way, nothing. The circuit solver decides which. Then the power goes off and only the wrong wires come out.
-- **Reward:** the machine runs, with its own sound. On the first screen, one more bulb burns in front of the house. After ten levels a new night starts, with the terminals in another order.
-- **Look:** every place is a picture that looks like a photograph, first in the dusk of the power cut and then lit up. The wires, lever, switch, sparks and smoke move in front of it. Nobody is seen: the hands are the player's. Wires carry a white sleeve with L, N or E, so colour is never the only sign.
+- **Reward:** the machine runs, with its own sound. On the first screen, one more bulb burns in front of the house. One short sentence says what the job showed, such as "The green wire protects you from a shock."
+- **Then repair jobs:** after the first ten levels the boards arrive already wired, with one line from the customer: "It gives a shock. Find the mistake." The player finds the wrong wire and moves it. The solver tries every possible wiring and names what each one does, so the complaint is always true. There is a new night after every ten jobs, without end.
+- **See the current:** when the power is on, light runs along the wires that really carry current, and only those. In a fault it runs where the fault current goes.
+- **For those who want more:** three stars for a clean job, one less for each mistake. A small button beside Play opens the ten places; a finished one can be played again for better stars. Settings has sound, voice, language and starting from the beginning. A player who never opens either misses nothing.
+- **Look:** every place is a picture that looks like a photograph, first in the dusk of the power cut and then lit up. The wires, lever, switch, sparks and smoke move in front of it. Wires lie on top of each other where they cross and never pass through each other. Nobody is seen: the hands are the player's. Wires carry a white sleeve with L, N or E, so colour is never the only sign.
 - **Lettering:** big, slanted, heavy. This is the only playful part. Many people set their phone to large text, so words are measured and must fit in all three languages with text 30% larger than normal.
 
 Everything below describes the **realistic practice** in the work app.

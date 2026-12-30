@@ -218,3 +218,15 @@ All entries are **proposed** until the founder accepts them. Do not rewrite an a
 **Cost:** the game is one file of several megabytes. A new place needs a new scene and about half an hour of computer time.
 **Not changed:** the levels, the rules and the circuit solver.
 **Look out for:** no real brand names or certification marks in a picture. Nothing may stand inside something else: the founder spotted a chair with a pillar through it on the first screen, so `render/overlap.py` now checks every place. Pictures must not show wiring that a professional would call wrong; no electrician has checked them yet.
+
+## D33. The simple game becomes a complete product
+
+**Asked:** the founder wants a finished, professional game with no glitches such as wires passing through each other, but still very simple.
+**Wires:** they were drawn on one level, so crossing wires melted together. `src/lay.ts` now lays them down one after another, and each rests on the ones below it. A test checks all 2,188 wirings of every board.
+**Repair jobs:** from the second night, a board arrives with a mistake inside. We chose this over new parts because it needs nothing new to learn, and finding faults is a large part of the real work. The faults are not written by hand: the solver tries every wiring and names the result.
+**A result that surprised us:** a washing machine without its green wire still works, so the solver gives no complaint for it and the game never offers it as a repair job. The lesson about the green wire is told in words instead.
+**Stars and places:** this changes part of D27, which had none. Both can be ignored.
+**Works without network:** the letters are now inside the file, cut down to the characters the game uses. After new words, run `tools/fonts.py`; a test fails if a letter is missing.
+**Kind to the phone:** nothing is drawn while nothing moves, the sound stops in the background, and the game recovers when the phone takes the graphics away.
+**Not included:** accounts, advertisements, statistics about players, and store packaging.
+**Still open:** play tests on real low-cost phones, a check by an electrician, and a check of the Tamil and Hindi by people who speak them.

@@ -1,26 +1,32 @@
 # Current!
 
-A very simple wiring game that looks like real life. Drag a wire to its terminal, switch the power on, and one more place in the village gets its power back. Design: [docs/18-game-design.md](../../docs/18-game-design.md).
+A very simple wiring game that looks like real life. Drag a wire to its terminal, switch the power on, and one more place in the village gets its power back. From the second night, boards arrive with a mistake to find. Design: [docs/18-game-design.md](../../docs/18-game-design.md).
 
 ```bash
 npm install
 npm run dev      # play while editing
-npm test         # every possible wiring of every level, checked against the circuit
-npm run build    # dist/index.html, one self-contained file
-npm run e2e      # plays the built game with real drags; needs Playwright with Chromium
+npm test         # every possible wiring of every level: the circuit, the mistakes, and wires that touch
+npm run build    # dist/index.html, one self-contained file that needs no network
+npm run e2e      # plays the built game with real drags; needs Playwright with Chromium. One test: npm run e2e -- repairs
+npm run check    # all three
+npm run format   # Prettier
 ```
 
 | File | Holds |
 |---|---|
-| `src/circuit.ts` | The ten levels, the positions on the board, and the judge that runs the shared solver in `packages/circuit` |
+| `src/main.ts` | The flow of the game: screens, fingers, keyboard, back button |
+| `src/screens.ts`, `src/style.css` | What each screen looks like |
+| `src/progress.ts` | What the phone remembers: jobs done, stars, language, sound |
+| `src/circuit.ts` | The ten levels, the positions on the board, the judge that runs the shared solver in `packages/circuit`, and the choice of repair jobs |
+| `src/lay.ts` | How loose wires lie on the board and over each other. Pure geometry |
 | `src/machines.json` | Wattages, chosen for the game |
 | `src/photos/` | The pictures, and `info.json` with their measurements. Made by `render/`; do not edit by hand |
 | `src/photo.ts` | Shows the pictures and moves what runs: fan, television, drum, water, giant wheel |
-| `src/wires.ts`, `src/sparks.ts` | Live wires with copper ends; sparks and smoke |
+| `src/wires.ts`, `src/sparks.ts` | Live wires with copper ends, and the light that runs along them; sparks and smoke |
 | `src/stage.ts` | Joins all of it: camera, light, lever, switch, accidents |
 | `src/sound.ts` | Every sound, made in the browser |
 | `src/words.ts` | Every word in Tamil, Hindi and English (first drafts) |
-| `src/main.ts` | Screens, fingers, keyboard |
+| `src/fonts/` | The letters the game uses, cut out of Baloo by `tools/fonts.py`; run it again after new words |
 
 ## Making the pictures
 

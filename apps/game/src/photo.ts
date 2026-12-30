@@ -6,7 +6,8 @@ import info from './photos/info.json';
 export type Shot = Place | 'home';
 const FILES = import.meta.glob<string>('./photos/*.webp', { eager: true, query: '?inline', import: 'default' });
 /** Half the width of the tall and the wide picture, when half the height is 1. */
-export const TALL = 1000 / 1728; const WIDE = 1600 / 720;
+export const TALL = 1000 / 1728;
+const WIDE = 1600 / 720;
 type Move = { box: number[]; n: number; cols: number; rows: number };
 const MOVES = info.moves as unknown as Record<string, Move>;
 /** How much light each place adds to the board when its power comes on. */
@@ -14,7 +15,12 @@ export const FILL = info.fill as unknown as Partial<Record<Shot, number[]>>;
 export const WHEEL = info.wheel as { hub: number[]; r: number; spokes: number; span: number };
 
 /** The part of the picture on the screen: `e` is half the height, `x` and `y` the middle, `asp` width over height. */
-export interface View { e: number; x: number; y: number; asp: number }
+export interface View {
+  e: number;
+  x: number;
+  y: number;
+  asp: number;
+}
 
 const FRAGMENT = `varying vec2 p;uniform sampler2D offC,onC,offW,onW,rowOff,rowOn,moveA,moveB;uniform float lit,night,home,grain,flash,partA,partB,sides;uniform vec4 row,box,gridA,gridB;uniform vec2 flashAt;uniform vec3 cone[12];uniform float beat;uniform vec2 bulb[10];uniform float glow[10];
 const float TW=${TALL.toFixed(5)},WW=${WIDE.toFixed(5)};
@@ -40,78 +46,247 @@ export class Photo {
   private box = new Map<string, Promise<T.Texture>>();
   private u: Record<string, T.IUniform>;
   private shot: Shot = 'home';
-  private angle = 0; private speed = 0; private spin: { m: T.ShaderMaterial; hang: boolean; i: number }[] = [];
+  private angle = 0;
+  private speed = 0;
+  private spin: { m: T.ShaderMaterial; hang: boolean; i: number }[] = [];
   env: { off: T.DataTexture | null; on: T.DataTexture | null } = { off: null, on: null };
 
   constructor(private dark: T.Texture) {
-    const tex = () => ({ value: dark as T.Texture }), v4 = (a: number[]) => ({ value: new T.Vector4(...a as [number, number, number, number]) });
-    this.u = { offC: tex(), onC: tex(), offW: tex(), onW: tex(), rowOff: tex(), rowOn: tex(), moveA: tex(), moveB: tex(), lit: { value: 0 }, night: { value: 0 }, home: { value: 1 }, grain: { value: 0 }, flash: { value: 0 }, flashAt: { value: new T.Vector2() }, partA: { value: 0 }, partB: { value: 0 }, sides: { value: 0 }, beat: { value: 0 },
-      row: v4(info.row), box: v4([0, 0, 1, 1]), gridA: v4([1, 1, 0, 0]), gridB: v4([1, 1, 0, 0]), view: { value: new T.Vector4(1, 0, 1, 0) }, bulb: { value: info.bulbs.map(([x, y]) => new T.Vector2(x, y)) }, glow: { value: new Array(10).fill(0) },
-      cone: { value: info.cones.map(([x, y, r]) => new T.Vector3(x, y, r)) } };
-    this.mesh = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: this.u, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 p;uniform vec4 view;void main(){p=vec2(position.x*view.x*view.z+view.w,position.y*view.x+view.y);gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: FRAGMENT }));
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = -10;
+    const tex = () => ({ value: dark as T.Texture }),
+      v4 = (a: number[]) => ({ value: new T.Vector4(...(a as [number, number, number, number])) });
+    this.u = {
+      offC: tex(),
+      onC: tex(),
+      offW: tex(),
+      onW: tex(),
+      rowOff: tex(),
+      rowOn: tex(),
+      moveA: tex(),
+      moveB: tex(),
+      lit: { value: 0 },
+      night: { value: 0 },
+      home: { value: 1 },
+      grain: { value: 0 },
+      flash: { value: 0 },
+      flashAt: { value: new T.Vector2() },
+      partA: { value: 0 },
+      partB: { value: 0 },
+      sides: { value: 0 },
+      beat: { value: 0 },
+      row: v4(info.row),
+      box: v4([0, 0, 1, 1]),
+      gridA: v4([1, 1, 0, 0]),
+      gridB: v4([1, 1, 0, 0]),
+      view: { value: new T.Vector4(1, 0, 1, 0) },
+      bulb: { value: info.bulbs.map(([x, y]) => new T.Vector2(x, y)) },
+      glow: { value: new Array(10).fill(0) },
+      cone: { value: info.cones.map(([x, y, r]) => new T.Vector3(x, y, r)) },
+    };
+    this.mesh = new T.Mesh(
+      new T.PlaneGeometry(2, 2),
+      new T.ShaderMaterial({
+        uniforms: this.u,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+        vertexShader:
+          'varying vec2 p;uniform vec4 view;void main(){p=vec2(position.x*view.x*view.z+view.w,position.y*view.x+view.y);gl_Position=vec4(position.xy,0.,1.);}',
+        fragmentShader: FRAGMENT,
+      }),
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = -10;
   }
   private get(name: string) {
-    const src = FILES[`./photos/${name}.webp`]; if (!src) return Promise.resolve(this.dark);
+    const src = FILES[`./photos/${name}.webp`];
+    if (!src) return Promise.resolve(this.dark);
     let t = this.box.get(name);
-    if (!t) { t = new T.TextureLoader().loadAsync(src).then((x) => { x.colorSpace = T.SRGBColorSpace; const atlas = !/center|wide|row|wheel$/.test(name); x.generateMipmaps = !atlas; x.minFilter = atlas ? T.LinearFilter : T.LinearMipmapLinearFilter; x.anisotropy = 1; return x; }).catch(() => this.dark); this.box.set(name, t); }
+    if (!t) {
+      t = new T.TextureLoader()
+        .loadAsync(src)
+        .then((x) => {
+          x.colorSpace = T.SRGBColorSpace;
+          const atlas = !/center|wide|row|wheel$/.test(name);
+          x.generateMipmaps = !atlas;
+          x.minFilter = atlas ? T.LinearFilter : T.LinearMipmapLinearFilter;
+          x.anisotropy = 1;
+          return x;
+        })
+        .catch(() => this.dark);
+      this.box.set(name, t);
+    }
     return t;
   }
   private names(shot: Shot, night: number, wide: boolean) {
-    const parts = ({ fan: ['fan', 'blur'], tv: ['tv'], wash: ['wash'], pump: ['pump'], cooler: ['cooler'] } as Partial<Record<Shot, string[]>>)[shot] ?? [];
-    return { all: ['off-center', 'on-center', ...wide ? ['off-wide', 'on-wide'] : [], ...night ? ['off-row', 'on-row'] : [], ...parts, ...shot === 'wheel' ? ['off-wheel', 'on-wheel', 'off-cars', 'on-cars', 'off-front', 'on-front'] : []].map((n) => `${shot}-${n}`), parts };
+    const parts =
+      (
+        { fan: ['fan', 'blur'], tv: ['tv'], wash: ['wash'], pump: ['pump'], cooler: ['cooler'] } as Partial<
+          Record<Shot, string[]>
+        >
+      )[shot] ?? [];
+    return {
+      all: [
+        'off-center',
+        'on-center',
+        ...(wide ? ['off-wide', 'on-wide'] : []),
+        ...(night ? ['off-row', 'on-row'] : []),
+        ...parts,
+        ...(shot === 'wheel' ? ['off-wheel', 'on-wheel', 'off-cars', 'on-cars', 'off-front', 'on-front'] : []),
+      ].map((n) => `${shot}-${n}`),
+      parts,
+    };
   }
   /** Get the pictures of a place ready before they are needed. */
-  ready(shot: Shot, night: number, wide: boolean) { return Promise.all(this.names(shot, night, wide).all.map((n) => this.get(n))); }
+  ready(shot: Shot, night: number, wide: boolean) {
+    return Promise.all(this.names(shot, night, wide).all.map((n) => this.get(n)));
+  }
   async show(shot: Shot, night: number, wide: boolean) {
-    const { all, parts } = this.names(shot, night, wide); await this.ready(shot, night, wide);
-    const [ea, eb] = shot === 'home' ? [null, null] : await Promise.all(['off', 'on'].map((s) => this.surround(`${shot}-${s}-env`)));
-    const at = async (n: string) => (await this.get(`${shot}-${n}`)), u = this.u;
+    const { all, parts } = this.names(shot, night, wide);
+    await this.ready(shot, night, wide);
+    const [ea, eb] =
+      shot === 'home' ? [null, null] : await Promise.all(['off', 'on'].map((s) => this.surround(`${shot}-${s}-env`)));
+    const at = async (n: string) => await this.get(`${shot}-${n}`),
+      u = this.u;
     [u.offC.value, u.onC.value] = [await at('off-center'), await at('on-center')];
-    if (wide) [u.offW.value, u.onW.value] = [await at('off-wide'), await at('on-wide')]; u.sides.value = +wide;
-    if (night) [u.rowOff.value, u.rowOn.value] = [await at('off-row'), await at('on-row')]; u.night.value = +!!night; u.home.value = +(shot === 'home');
-    u.moveA.value = parts[0] ? await at(parts[0]) : this.dark; u.moveB.value = parts[1] ? await at(parts[1]) : this.dark;
-    const m = MOVES[parts[0]]; if (m) { u.box.value.set(...m.box); u.gridA.value.set(m.cols, m.rows, 0, 0); } if (MOVES[parts[1]]) u.gridB.value.set(MOVES[parts[1]].cols, MOVES[parts[1]].rows, 0, 0);
-    this.shot = shot; this.angle = this.speed = 0; this.env = { off: ea, on: eb };
-    this.wheel.clear(); this.spin = []; if (shot === 'wheel') this.build(await Promise.all(['off-wheel', 'on-wheel', 'off-cars', 'on-cars', 'off-front', 'on-front'].map(at)));
-    for (const [k, t] of this.box) if (!all.includes(k) && this.box.size > 26) { this.box.delete(k); void t.then((x) => x !== this.dark && x.dispose()); }
+    if (wide) [u.offW.value, u.onW.value] = [await at('off-wide'), await at('on-wide')];
+    u.sides.value = +wide;
+    if (night) [u.rowOff.value, u.rowOn.value] = [await at('off-row'), await at('on-row')];
+    u.night.value = +!!night;
+    u.home.value = +(shot === 'home');
+    u.moveA.value = parts[0] ? await at(parts[0]) : this.dark;
+    u.moveB.value = parts[1] ? await at(parts[1]) : this.dark;
+    const m = MOVES[parts[0]];
+    if (m) {
+      u.box.value.set(...m.box);
+      u.gridA.value.set(m.cols, m.rows, 0, 0);
+    }
+    if (MOVES[parts[1]]) u.gridB.value.set(MOVES[parts[1]].cols, MOVES[parts[1]].rows, 0, 0);
+    this.shot = shot;
+    this.angle = this.speed = 0;
+    this.env = { off: ea, on: eb };
+    this.wheel.clear();
+    this.spin = [];
+    if (shot === 'wheel')
+      this.build(await Promise.all(['off-wheel', 'on-wheel', 'off-cars', 'on-cars', 'off-front', 'on-front'].map(at)));
+    for (const [k, t] of this.box)
+      if (!all.includes(k) && this.box.size > 26) {
+        this.box.delete(k);
+        void t.then((x) => x !== this.dark && x.dispose());
+      }
   }
   /** What the board sees round it, for the shine on wires and copper. */
   private async surround(name: string) {
-    const pic = await this.get(name), img = pic.image as HTMLImageElement; if (pic === this.dark || !img?.width) return null;
-    const c = document.createElement('canvas'), w = c.width = img.width, h = c.height = img.height, g = c.getContext('2d')!; g.drawImage(img, 0, 0);
-    const px = g.getImageData(0, 0, w, h).data, out = new Float32Array(w * h * 4);
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let k = 0; k < 4; k++) out[((h - 1 - y) * w + x) * 4 + k] = k === 3 ? 1 : (px[(y * w + x) * 4 + k] / 255) ** 2 * info.envTop;
-    const t = new T.DataTexture(out, w, h, T.RGBAFormat, T.FloatType); t.mapping = T.EquirectangularReflectionMapping; t.magFilter = t.minFilter = T.LinearFilter; t.needsUpdate = true; return t;
+    const pic = await this.get(name),
+      img = pic.image as HTMLImageElement;
+    if (pic === this.dark || !img?.width) return null;
+    const c = document.createElement('canvas'),
+      w = (c.width = img.width),
+      h = (c.height = img.height),
+      g = c.getContext('2d')!;
+    g.drawImage(img, 0, 0);
+    const px = g.getImageData(0, 0, w, h).data,
+      out = new Float32Array(w * h * 4);
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++)
+        for (let k = 0; k < 4; k++)
+          out[((h - 1 - y) * w + x) * 4 + k] = k === 3 ? 1 : (px[(y * w + x) * 4 + k] / 255) ** 2 * info.envTop;
+    const t = new T.DataTexture(out, w, h, T.RGBAFormat, T.FloatType);
+    t.mapping = T.EquirectangularReflectionMapping;
+    t.magFilter = t.minFilter = T.LinearFilter;
+    t.needsUpdate = true;
+    return t;
   }
   private build([w0, w1, c0, c1, f0, f1]: T.Texture[]) {
-    const { hub, spokes, span } = WHEEL, k = hub[2], tilt = 1.03;
+    const { hub, spokes, span } = WHEEL,
+      k = hub[2],
+      tilt = 1.03;
     const piece = (a: T.Texture, b: T.Texture, w: number, h: number, cut: number[], order: number, hang = false, i = 0) => {
-      const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { a: { value: a }, b: { value: b }, lit: this.u.lit, view: this.u.view, at: { value: new T.Vector2(hub[0], hub[1]) }, turn: { value: 0 }, size: { value: new T.Vector2(w, h) }, cut: { value: new T.Vector4(...cut as [number, number, number, number]) } },
+      const m = new T.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
+        toneMapped: false,
+        blending: T.CustomBlending,
+        blendSrc: T.OneFactor,
+        blendDst: T.OneMinusSrcAlphaFactor,
+        uniforms: {
+          a: { value: a },
+          b: { value: b },
+          lit: this.u.lit,
+          view: this.u.view,
+          at: { value: new T.Vector2(hub[0], hub[1]) },
+          turn: { value: 0 },
+          size: { value: new T.Vector2(w, h) },
+          cut: { value: new T.Vector4(...(cut as [number, number, number, number])) },
+        },
         vertexShader: `varying vec2 t;uniform vec4 view;uniform vec2 at,size;uniform float turn;uniform vec4 cut;void main(){t=mix(cut.xy,cut.zw,uv);vec2 q=position.xy*size*2.;float c=cos(turn),s=sin(turn);q=vec2(c*q.x-s*q.y,(s*q.x+c*q.y)*${tilt})+at;gl_Position=vec4((q.x-view.w)/(view.x*view.z),(q.y-view.y)/view.x,.9999,1.);}`,
-        fragmentShader: 'varying vec2 t;uniform sampler2D a,b;uniform float lit;vec4 get(sampler2D s){vec2 q=clamp(t,.003,.997);return vec4(texture2D(s,vec2(q.x,.5+.5*q.y)).rgb,texture2D(s,vec2(q.x,.5*q.y)).g);}void main(){gl_FragColor=mix(get(a),get(b),clamp(lit,0.,1.));\n#include <colorspace_fragment>\n}' });
-      const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), m); mesh.frustumCulled = false; mesh.renderOrder = order; this.wheel.add(mesh); this.spin.push({ m, hang, i }); return m;
+        fragmentShader:
+          'varying vec2 t;uniform sampler2D a,b;uniform float lit;vec4 get(sampler2D s){vec2 q=clamp(t,.003,.997);return vec4(texture2D(s,vec2(q.x,.5+.5*q.y)).rgb,texture2D(s,vec2(q.x,.5*q.y)).g);}void main(){gl_FragColor=mix(get(a),get(b),clamp(lit,0.,1.));\n#include <colorspace_fragment>\n}',
+      });
+      const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), m);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = order;
+      this.wheel.add(mesh);
+      this.spin.push({ m, hang, i });
+      return m;
     };
     piece(w0, w1, span * k, span * k, [0, 0, 1, 1], 1);
-    for (let i = 0; i < spokes; i++) { const c = i % 5; piece(c0, c1, 0.9 * k, 0.9 * k, [c / 5, 0, (c + 1) / 5, 1], 2, true, i); }
-    const [x0, y0, x1, y1] = MOVES.front.box, legs = piece(f0, f1, (x1 - x0) * TALL, (y1 - y0) / tilt, [0, 0, 1, 1], 3); legs.uniforms.at.value.set((x0 + x1 - 1) * TALL, 1 - y0 - y1); this.spin.pop();
+    for (let i = 0; i < spokes; i++) {
+      const c = i % 5;
+      piece(c0, c1, 0.9 * k, 0.9 * k, [c / 5, 0, (c + 1) / 5, 1], 2, true, i);
+    }
+    const [x0, y0, x1, y1] = MOVES.front.box,
+      legs = piece(f0, f1, (x1 - x0) * TALL, (y1 - y0) / tilt, [0, 0, 1, 1], 3);
+    legs.uniforms.at.value.set((x0 + x1 - 1) * TALL, 1 - y0 - y1);
+    this.spin.pop();
   }
-  view(v: View) { this.u.view.value.set(v.e, v.y, v.asp, v.x); }
-  bulbs(k: number[]) { this.u.glow.value = k; }
-  blast(amount: number, x: number, y: number) { this.u.flash.value = amount; this.u.flashAt.value.set(x, y); }
+  view(v: View) {
+    this.u.view.value.set(v.e, v.y, v.asp, v.x);
+  }
+  bulbs(k: number[]) {
+    this.u.glow.value = k;
+  }
+  blast(amount: number, x: number, y: number) {
+    this.u.flash.value = amount;
+    this.u.flashAt.value.set(x, y);
+  }
   /** `on`: seconds since the power came, or -1. */
   tick(t: number, dt: number, lit: number, on: number, beat: number, calm: boolean) {
-    const u = this.u, has = on >= 0; u.lit.value = lit; u.grain.value = calm ? 0 : (t * 60 | 0) % 97; u.beat.value = beat;
-    const m = MOVES[this.shot]; u.partA.value = +(!!m && has); u.partB.value = 0;
+    const u = this.u,
+      has = on >= 0;
+    u.lit.value = lit;
+    u.grain.value = calm ? 0 : ((t * 60) | 0) % 97;
+    u.beat.value = beat;
+    const m = MOVES[this.shot];
+    u.partA.value = +(!!m && has);
+    u.partB.value = 0;
     if (m && has) {
       const n = u.gridA.value as T.Vector4;
       if (calm) n.z = 0;
-      else if (this.shot === 'fan') { this.speed = Math.min(1, this.speed + dt * 0.55); this.angle += dt * 60 * this.speed ** 2; n.z = Math.floor(this.angle) % 8; u.partB.value = T.MathUtils.smoothstep(this.speed, 0.5, 0.75); (u.gridB.value as T.Vector4).z = Math.floor(t * 26) % 4; }
-      else n.z = this.shot === 'tv' ? Math.min(7, Math.floor((on % 2.4) * 6)) : Math.floor(on * (this.shot === 'pump' ? 13 : this.shot === 'wash' ? 11 : 9)) % m.n;
+      else if (this.shot === 'fan') {
+        this.speed = Math.min(1, this.speed + dt * 0.55);
+        this.angle += dt * 60 * this.speed ** 2;
+        n.z = Math.floor(this.angle) % 8;
+        u.partB.value = T.MathUtils.smoothstep(this.speed, 0.5, 0.75);
+        (u.gridB.value as T.Vector4).z = Math.floor(t * 26) % 4;
+      } else
+        n.z =
+          this.shot === 'tv'
+            ? Math.min(7, Math.floor((on % 2.4) * 6))
+            : Math.floor(on * (this.shot === 'pump' ? 13 : this.shot === 'wash' ? 11 : 9)) % m.n;
     }
     if (this.shot === 'wheel') {
-      this.speed = calm ? 0 : T.MathUtils.lerp(this.speed, has ? 0.22 : 0, Math.min(1, dt * 0.8)); this.angle += this.speed * dt; const { hub, r, spokes } = WHEEL;
-      for (const s of this.spin) { if (!s.hang) { s.m.uniforms.turn.value = -this.angle; continue; } const a = s.i / spokes * Math.PI * 2 - this.angle; s.m.uniforms.at.value.set(hub[0] + r * Math.cos(a) * hub[2], hub[1] + (r * Math.sin(a) * 1.03 - 0.7) * hub[2]); s.m.uniforms.turn.value = Math.sin(t * 1.3 + s.i) * 0.05 * this.speed * 4; }
+      this.speed = calm ? 0 : T.MathUtils.lerp(this.speed, has ? 0.22 : 0, Math.min(1, dt * 0.8));
+      this.angle += this.speed * dt;
+      const { hub, r, spokes } = WHEEL;
+      for (const s of this.spin) {
+        if (!s.hang) {
+          s.m.uniforms.turn.value = -this.angle;
+          continue;
+        }
+        const a = (s.i / spokes) * Math.PI * 2 - this.angle;
+        s.m.uniforms.at.value.set(hub[0] + r * Math.cos(a) * hub[2], hub[1] + (r * Math.sin(a) * 1.03 - 0.7) * hub[2]);
+        s.m.uniforms.turn.value = Math.sin(t * 1.3 + s.i) * 0.05 * this.speed * 4;
+      }
     }
   }
 }
