@@ -1,6 +1,6 @@
 # GharSim: rules for contributors and coding agents
 
-GharSim has two halves: Play, a wiring game that teaches anyone, and Plan, which designs and estimates residential electrical and plumbing work in India for homeowners and trade professionals. Factory wiring appears only in the game until Phase 9. Play lives in `apps/play` (run `npm test`, `npm run build`, `npm run e2e` there). Plan's screens are in `apps/play/src/plan`, and its calculations are in `packages/core` (run `python -m pytest` there), with data in `data/`. Start with `README.md`, then `docs/12-roadmap.md`.
+There are two apps. `apps/game` is Current!, a very simple cartoon wiring game for anyone. `apps/pro` is GharSim, the work app: Plan, which designs and estimates residential electrical and plumbing work in India for homeowners and trade professionals. It also holds the realistic wiring practice (called Play in older documents). Factory wiring appears only in practice until Phase 9. In both app folders run `npm test`, `npm run build`, `npm run e2e`. They share the circuit solver in `packages/circuit`. Plan's screens are in `apps/pro/src/plan`, and its calculations are in `packages/core` (run `python -m pytest` there), with data in `data/`. Start with `README.md`, then `docs/12-roadmap.md`.
 
 ## Rules that must not be broken
 

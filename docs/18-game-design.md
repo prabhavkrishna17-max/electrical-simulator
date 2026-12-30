@@ -1,4 +1,19 @@
-# 18. Game design: Play mode
+# 18. Game design
+
+## The simple game: Current!
+
+The founder found the realistic game too complicated and asked for a Fortnite-like look and a game that is "so so so so simple" ([D26, D27](decisions.md)). It is a separate app in [`apps/game`](../apps/game/README.md).
+
+- **Story:** the power is cut on a street. Each level brings one place back.
+- **One action:** drag a plug to a hole. Then press the one big yellow button.
+- **Nothing else to learn:** no menus, stars, coins, timers, tools or levels to choose. A hand shows the first moves, and shows them again after a mistake.
+- **One new idea at a time:** red and black, a switch, the green earth wire, joining two lamps, thick wire for big machines.
+- **Mistakes are the fun part:** boom, zap, trip, too hot, stuck on, wrong way, nothing. The circuit solver decides which. Then the power goes off and only the wrong plugs come out.
+- **Reward:** the machine runs, the sky lights up, the electrician dances. Every second win gives him a new lungi and helmet. After ten levels a new night starts with the holes moved.
+- **Look:** thick ink lines, slanted letters, blue for no power and orange for power. A white edge means "you can touch this". Characters, names and drawings are our own; nothing is copied from another game.
+
+Everything below describes the **realistic practice** in the work app.
+
 
 ## The idea
 
@@ -80,7 +95,7 @@ Real mains wiring can kill, and a game can create false confidence.
 
 ## Technology
 
-The game runs entirely in the browser so it reacts instantly and works on a weak connection. It uses a realistic 3D room and a small circuit solver in TypeScript. See decisions D11 and D13, and the [code](../apps/play/README.md).
+The game runs entirely in the browser so it reacts instantly and works on a weak connection. It uses a realistic 3D room and a small circuit solver in TypeScript. See decisions D11 and D13, and the [code](../apps/pro/README.md).
 
 It is designed for phones first. Wires are connected by tapping one screw and then another; dragging is hard on small screens, so it is not needed anywhere.
 

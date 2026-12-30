@@ -1,9 +1,9 @@
 import { makeCall, solvable, symptomOf } from '../src/game/calls';
 import { describe, expect, it } from 'vitest';
-import params from '../src/sim/parameters.json';
-import { P } from '../src/sim/parameters';
-import { heat, overloadSeconds, warm } from '../src/sim/protection';
-import { EARTH, solve } from '../src/sim/solver';
+import params from '../../../packages/circuit/parameters.json';
+import { P } from '../../../packages/circuit/parameters';
+import { heat, overloadSeconds, warm } from '../../../packages/circuit/protection';
+import { EARTH, solve } from '../../../packages/circuit/solver';
 import { diagnose, jointWatts, level, nextHint, problems, run, volts } from '../src/game/engine';
 import { LEVELS } from '../src/game/levels';
 import { wireMm } from '../src/game/routing';

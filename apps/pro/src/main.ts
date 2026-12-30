@@ -5,8 +5,8 @@ import { LEVELS } from './game/levels';
 import { deviceOf, dialsOf, STEPS, switchesOf, terminalsOf, type ApplianceId, type Colour, type Device, type Level, type Setup } from './game/types';
 import { World } from './scene/world';
 import { openPlan } from './plan/plan';
-import { P } from './sim/parameters';
-import { heat, overloadSeconds, warm } from './sim/protection';
+import { P } from '../../../packages/circuit/parameters';
+import { heat, overloadSeconds, warm } from '../../../packages/circuit/protection';
 import { hush, play, setHum, setWind, sound, speak, unlock } from './ui/sound';
 import { NAMES, WORDS, type Key, type Lang } from './ui/text';
 
@@ -359,8 +359,8 @@ function language() {
 const PLAN = `<svg viewBox="0 0 390 420" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><g stroke="#15201f" stroke-width="7" stroke-linecap="butt" stroke-linejoin="miter"><path d="M-10 26H60M106 26H262M312 26H400M196 26V96M196 138V224M-10 168H88M130 168H282M326 168H400M196 224H400M72 168V268"/></g><g stroke="#15201f" stroke-width="1.300"><path d="M60 26a46 46 0 0046 46V26M196 96a42 42 0 0142 42h-42M88 168a42 42 0 0142 42v-42M282 168a44 44 0 0044 44v-44M262 22h50M262 30h50"/></g><g stroke="#cc1d25" stroke-width="2.400"><path d="M20 60v36h76M96 96h200M296 96v90H246"/></g><g fill="#fff" stroke="#cc1d25" stroke-width="2.400"><circle cx="96" cy="96" r="11"/><path d="M88 88l16 16M104 88l-16 16"/><circle cx="296" cy="96" r="11"/><path d="M288 88l16 16M304 88l-16 16"/><rect x="8" y="42" width="24" height="18"/><circle cx="246" cy="186" r="8"/></g></svg>`;
 function home() {
   leave(); backdrop(true);
-  ui.innerHTML = `<div class="page home"><button class="toplay" id="play"><div><h1>${t('playName')}</h1>${t('playSub')}</div></button>
-    <button class="toplan" id="plan">${PLAN}<div><h1>${t('planName')}</h1>${t('planSub')}</div></button></div>
+  ui.innerHTML = `<div class="page home"><button class="toplan" id="plan">${PLAN}<div><h1>${t('planName')}</h1>${t('planSub')}</div></button>
+    <button class="toplay" id="play"><div><h1>${t('playName')}</h1>${t('playSub')}</div></button></div>
     <div class="corner"><button class="icon" id="mute" aria-label="${t('mute')}" aria-pressed="${!sound.on}">${icon(sound.on ? 'speak' : 'mute')}</button><button class="icon" id="lang" aria-label="${Object.values(NAMES).join(', ')}">${icon('world')}</button></div>`;
   on('#play', () => { unlock(); play('tap'); jobs(); });
   on('#plan', () => { unlock(); play('tap'); leave(); openPlan({ ui, lang, store, speak: (x) => speak(x, WORDS[lang].voice), back: home }); });

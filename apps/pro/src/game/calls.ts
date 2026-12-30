@@ -1,4 +1,4 @@
-import { P } from '../sim/parameters';
+import { P } from '../../../../packages/circuit/parameters';
 import { level, looseScrews, nextHint, problems, run, volts } from './engine';
 import { LEVELS } from './levels';
 import { STEPS, switchesOf, type Level, type Setup } from './types';

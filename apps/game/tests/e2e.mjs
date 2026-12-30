@@ -1,0 +1,66 @@
+// Plays the built game with real drags and taps. Run: npm run build && npm run e2e [test]
+// Needs Playwright with Chromium. Screenshots go to $SHOTS if set.
+import { createRequire } from 'node:module';
+import assert from 'node:assert/strict';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const shots = process.env.SHOTS, only = process.argv[2];
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'], ...(process.env.HTTPS_PROXY ? { proxy: { server: process.env.HTTPS_PROXY } } : {}) });
+const url = new URL('../dist/index.html', import.meta.url).href;
+/** The right hole for each plug, level by level. */
+const RIGHT = [{ red: 'a.L' }, { red: 'a.L', black: 'a.N' }, { red: 'a.L', black: 'a.N' }, { red: 's.in', loop: 'a.L', black: 'a.N' }, { red: 'a.L', black: 'a.N', green: 'a.E' }, { red: 'a.L', black: 'a.N', red2: 'a.L2', black2: 'a.N2' },
+  { red: 'a.L', black: 'a.N' }, { red: 's.in', loop: 'a.L', black: 'a.N', green: 'a.E' }, { red: 'a.L', black: 'a.N', green: 'a.E' }, { red: 's.in', loop: 'a.L', black: 'a.N', green: 'a.E' }];
+
+async function open(name, { lang = 'en', done = 0, view = { width: 390, height: 844 }, scale = 1 } = {}) {
+  const ctx = await browser.newContext({ viewport: view, deviceScaleFactor: scale, ignoreHTTPSErrors: true, reducedMotion: process.env.MOTION ? 'no-preference' : 'reduce' });
+  await ctx.addInitScript(([l, d]) => { if (!localStorage.getItem('current.lang')) { localStorage.setItem('current.lang', l); localStorage.setItem('current.done', d); } }, [lang, String(done)]);
+  const page = await ctx.newPage(), errors = [];
+  page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && !/ERR_|net::/.test(m.text()) && errors.push(m.text()));
+  await page.goto(url, { waitUntil: 'commit' }); await page.waitForSelector('#play'); await page.evaluate(() => document.fonts.ready);
+  const mid = async (sel) => { const b = await page.locator(sel).boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const g = {
+    page, errors, name,
+    shot: async (n, ms = 350) => { if (shots) { await page.waitForTimeout(ms); await page.screenshot({ path: `${shots}/${name}-${n}.png` }); } },
+    play: async () => { await page.click('#play'); await page.waitForSelector('#points button'); await page.waitForTimeout(process.env.MOTION ? 1500 : 120); },
+    drag: async (plug, hole) => { const a = await mid(`[data-p="${plug}"]`), b = await mid(`[data-h="${hole}"]`); await page.mouse.move(...a); await page.mouse.down(); await page.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); await page.mouse.move(...b); await page.mouse.up(); },
+    fill: async (map) => { for (const [p, h] of Object.entries(map)) await g.drag(p, h); },
+    power: () => page.click('#power', { timeout: 8000 }),
+    press: () => page.click('#press', { timeout: 8000 }),
+    ends: async (r) => { await page.waitForSelector(r === 'win' ? '.won #next' : `.lost.${r} #retry`, { timeout: 10000 }); },
+  };
+  return g;
+}
+const tests = {
+  async wholeStreet() { // all ten levels in one go, in Tamil
+    const g = await open('street', { lang: 'ta' }); await g.shot('lobby');
+    await g.play();
+    for (const [i, map] of RIGHT.entries()) {
+      await g.fill(map); await g.power(); if ([3, 7, 9].includes(i)) await g.press(); await g.ends('win'); await g.page.click('#next'); if (i < 9) await g.page.waitForSelector('#points button'); await g.page.waitForTimeout(100);
+    }
+    assert.equal(await g.page.locator('.pips .on').count(), 10); await g.shot('party');
+    await g.play(); assert.ok(await g.page.locator('[data-p="red"]').count()); return g; // a new night begins
+  },
+  async mistakes() { // each mistake shows its own ending, and only wrong plugs come out
+    const g = await open('oops', { done: 1 }); await g.play();
+    await g.fill({ red: 'a.N', black: 'a.L' }); await g.power(); await g.ends('swap'); await g.page.click('#retry'); assert.equal(await g.page.locator('#power').count(), 0);
+    await g.fill({ red: 'a.L', black: 'a.N' }); await g.power(); await g.ends('win'); return g;
+  },
+  async dangers() {
+    for (const [done, map, r] of [[5, { red: 'a.L', black: 'a.L2', red2: 'a.N', black2: 'a.N2' }, 'boom'], [4, { red: 'a.E', black: 'a.L', green: 'a.N' }, 'zap'], [6, { thin: 'a.L', black: 'a.N' }, 'burn'], [3, { red: 'a.L', loop: 's.in', black: 'a.N' }, 'stuck'], [4, { red: 'a.L', green: 'a.N', black: 'a.E' }, 'trip']]) {
+      const g = await open(r, { done }); await g.play(); await g.fill(map); await g.shot('wired'); await g.power(); await g.ends(r); await g.shot('end', 700); assert.deepEqual(g.errors, []); await g.page.context().close();
+    }
+    return open('dangers');
+  },
+  async tapsAndKeys() { // no dragging: tap a plug, tap a hole; or use only the keyboard
+    const g = await open('taps', { lang: 'hi', done: 1 }); await g.play();
+    const at = async (s) => { const b = await g.page.locator(s).boundingBox(); await g.page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
+    await at('[data-p="red"]'); await g.page.waitForTimeout(80); await at('[data-h="a.L"]');
+    await g.page.focus('[data-p="black"]'); await g.page.keyboard.press('Enter'); await g.page.focus('[data-h="a.N"]'); await g.page.keyboard.press('Enter');
+    await g.power(); await g.ends('win'); return g;
+  },
+};
+let failed = 0;
+for (const [name, run] of Object.entries(tests)) if (!only || only === name) {
+  try { const g = await run(); assert.deepEqual(g.errors, []); await g.page.context().close(); console.log('ok  ', name); } catch (e) { failed++; console.log('FAIL', name, e.message.slice(0, 400)); }
+}
+await browser.close(); process.exit(failed ? 1 : 0);
+export { };

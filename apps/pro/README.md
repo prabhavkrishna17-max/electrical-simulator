@@ -1,6 +1,6 @@
-# GharSim app
+# GharSim: the work app
 
-Both halves of GharSim in one page: the wiring game, and the planner in `src/plan`. In the game, you connect wires in a 3D room, turn on the power and see what happens. Game design: [docs/18-game-design.md](../../docs/18-game-design.md).
+For homeowners and people in the trade: the house planner (`src/plan`), and realistic wiring practice. The simple game for everyone is a separate app, [apps/game](../game/README.md) ([D26](../../docs/decisions.md)). In the practice part, you connect wires in a 3D room, turn on the power and see what happens. Game design: [docs/18-game-design.md](../../docs/18-game-design.md).
 
 ```bash
 npm install

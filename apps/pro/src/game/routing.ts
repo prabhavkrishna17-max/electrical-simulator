@@ -1,4 +1,4 @@
-import { P } from '../sim/parameters';
+import { P } from '../../../../packages/circuit/parameters';
 import { deviceOf, type Device } from './types';
 
 /** Height of the wall chase that all wires run along, in mm. */

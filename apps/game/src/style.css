@@ -1,0 +1,57 @@
+/* Loud, slanted, thumb-sized. Blue is dark, orange is power, yellow is the one thing to press. */
+:root { --ink: #0a1452; --yellow: #ffe31a; --lip: #e08a00; --pink: #ff2d6b; color-scheme: only light; }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; overflow: hidden; background: #1a4fe0; font: 700 18px/1.2 'Baloo 2', 'Baloo Thambi 2', sans-serif; color: #fff; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
+#app, #world, #ui, #points { position: absolute; inset: 0; width: 100%; height: 100%; } #world { touch-action: none; display: block; }
+#ui, #points { pointer-events: none; } #ui button { pointer-events: auto; }
+button { font: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+svg { width: 26px; height: 26px; fill: currentColor; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; display: block; }
+
+.corner { position: absolute; inset: calc(12px + env(safe-area-inset-top)) 14px auto; display: flex; justify-content: space-between; }
+.chip { height: 50px; display: flex; align-items: center; gap: 2px; padding: 0 5px; background: var(--ink); transform: skewX(-8deg); border-radius: 9px; }
+.chip > * { transform: skewX(8deg); } .chip.round { width: 54px; justify-content: center; padding: 0; } .chip:active { transform: skewX(-8deg) translateY(3px); }
+.chip b { min-width: 38px; height: 40px; line-height: 42px; font-size: 21px; padding: 0 6px; } .chip b.on { background: #fff; color: var(--ink); border-radius: 6px; }
+
+.msg { position: absolute; inset: 43% 14px auto; display: grid; justify-items: center; gap: 9px; }
+.logo { position: absolute; left: 0; right: 0; } .logo, .slam { text-align: center; font-weight: 800; line-height: 1; letter-spacing: -0.02em; text-transform: uppercase; transform: rotate(-5deg) skewX(-10deg); color: #fff; -webkit-text-stroke: 14px var(--ink); paint-order: stroke fill; filter: drop-shadow(0 7px 0 var(--ink)); }
+.logo { top: 19.5%; font-size: clamp(62px, 20.5vw, 124px); } :lang(ta) .logo, :lang(ta) .slam { letter-spacing: 0; }
+/* --n: number of letters */
+.slam { font-size: min(20vw, 150vw / var(--n), 128px); white-space: nowrap; } .won .slam { color: var(--yellow); } .lost .slam { color: #ff4d3d; -webkit-text-stroke-color: #fff; }
+:lang(ta) .logo { font-size: clamp(60px, 18.5vw, 116px); }
+
+.foot { position: absolute; inset: auto 16px calc(18px + env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 10px; }
+/* The one button. It is always in the same place and always yellow. */
+.go { position: relative; width: min(100%, 440px); height: 92px; background: var(--yellow); color: var(--ink); transform: skewX(-8deg); border-radius: 12px; border: 5px solid var(--ink); box-shadow: inset 0 -11px 0 var(--lip), inset 0 5px 0 #fff9c4; }
+.go span { display: flex; align-items: center; justify-content: center; gap: 6px; height: 100%; padding-bottom: 5px; font-size: 46px; font-weight: 800; line-height: 1; text-transform: uppercase; transform: none; }
+:lang(ta) .go span, :lang(hi) .go span { font-size: 38px; } .go svg { width: 42px; height: 42px; stroke-width: 1; }
+.go:active { transform: skewX(-8deg) translateY(6px); box-shadow: inset 0 -4px 0 var(--lip), inset 0 5px 0 #fff9c4; }
+.safe { font-size: 15px; font-weight: 600; text-align: center; background: var(--ink); padding: 3px 12px; border-radius: 6px; }
+.shout { font-size: 26px; font-weight: 800; text-align: center; background: var(--pink); padding: 5px 18px 3px; transform: skewX(-8deg); border-radius: 6px; }
+.won .shout { transform: rotate(-5deg) skewX(-8deg); }
+.pips { display: flex; gap: 1px; background: var(--ink); padding: 6px 9px; border-radius: 9px; transform: skewX(-8deg); } .pips i { color: #3f57c4; } .pips svg { width: 27px; height: 27px; stroke-width: 1; } .pips .on { color: var(--yellow); } .pips .now { color: #fff; }
+#hero { position: absolute; left: -80px; top: -120px; width: 160px; height: 240px; }
+
+.job { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 76px; right: 76px; text-align: center; }
+.job h2 { font-size: 29px; font-weight: 800; line-height: 50px; text-transform: uppercase; transform: skewX(-8deg); -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; white-space: nowrap; } :lang(ta) .job h2 { font-size: 24px; } :lang(ta) .job p { font-size: 18px; }
+.job p { margin: 8px -58px 0; display: inline-block; background: #fff; color: var(--ink); font-size: 20px; padding: 7px 14px 4px; border-radius: 8px; }
+.why { text-align: center; text-wrap: balance; background: #fff; color: var(--ink); font-size: 21px; padding: 8px 16px 5px; border-radius: 10px; }
+#points button { position: absolute; left: -29px; top: -29px; width: 58px; height: 58px; border-radius: 50%; }
+#press { position: absolute; left: -40px; top: -44px; width: 80px; height: 88px; } #press i { position: absolute; inset: -4px; border: 7px solid var(--yellow); border-radius: 18px; animation: pulse .8s infinite alternate ease-in-out; }
+#hand { position: absolute; left: -26px; top: 2px; pointer-events: none; transition: opacity .15s; } #hand svg { width: 62px; height: 70px; stroke: none; }
+@keyframes pulse { to { transform: scale(1.16); opacity: .55; } }
+@keyframes slam { 0% { scale: 3.2; opacity: 0; } 60% { scale: .92; opacity: 1; } 100% { scale: 1; } }
+@keyframes rise { from { translate: 0 150px; } }
+@media (prefers-reduced-motion: no-preference) { .slam { animation: slam .32s cubic-bezier(.2, .9, .3, 1) both; } .level .foot .go { animation: rise .32s cubic-bezier(.2, 1.5, .4, 1) both; } .won .foot .go { animation-delay: .7s; } }
+@media (prefers-reduced-motion: reduce) { #press i { animation: none; } }
+@media (min-aspect-ratio: 1/1) {
+  .logo, :lang(ta) .logo { left: 5vw; right: auto; top: 26%; font-size: min(11vw, 22vh); }
+  .msg { inset: 40% 1vw auto 58%; } .slam { font-size: min(9vw, 60vw / var(--n), 20vh); }
+  .foot { left: 50%; right: auto; width: 380px; margin-left: -190px; } .go { height: 82px; }
+  .lobby .foot { left: 7vw; margin: 0; } .lobby .shout { white-space: nowrap; }
+}
+@media (min-aspect-ratio: 1/1) and (max-height: 520px) {
+  .go { height: 64px; } .go span, :lang(ta) .go span, :lang(hi) .go span { font-size: 30px; } .foot { bottom: 12px; gap: 5px; width: 250px; } .level .foot { left: auto; right: 16px; margin: 0; }
+  .job { top: 66px; left: 16px; right: auto; width: 27vw; text-align: start; } .job h2 { white-space: normal; line-height: 1.1; } .job p { margin: 8px 0 0; }
+  .msg { inset: 22% 1vw auto 63%; } .why { font-size: 17px; }
+}

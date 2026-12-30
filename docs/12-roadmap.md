@@ -14,6 +14,8 @@ Sizes below are relative (S, M, L, XL). No dates are given because team size and
 
 ## Two tracks
 
+> **Update:** these are now two apps ([D26](decisions.md)). The simple game, `apps/game`, has its first ten levels **built; needs play tests** on real phones. The G steps below are the realistic practice inside the work app, `apps/pro`.
+
 The app has a game (**Play**) and a design tool (**Plan**). Each is useful alone, so they are separate tracks that share component names, checks and sourced engineering data.
 
 **Recommendation: build the first playable game before the planner.** It is much smaller, and needs no prices, accounts or floor plans. It also gives people something to try while the planner is reviewed.

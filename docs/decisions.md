@@ -163,3 +163,19 @@ All entries are **proposed** until the founder accepts them. Do not rewrite an a
 **The only questions asked:** how many people, and how often water comes. The tank size follows from them.
 **Geyser:** a missing pressure-relief valve is a critical problem with a one-tap answer.
 **Not covered:** pressure pumps, the pump and pipe up to the tank, underground drains, upper floors.
+
+## D26. Two apps: a simple game, and a work app
+
+**Choice:** `apps/game` is Current!, a small cartoon game for anyone. `apps/pro` is GharSim for homeowners and the trade: the planner first, then the realistic wiring practice.
+**Why:** the founder said the game had become too complicated and proposed two apps. A child and a contractor want different things from the first screen.
+**Shared:** both use the same circuit solver, `packages/circuit`. Calculations stay in `packages/core`.
+**Changes:** replaces "one app" in D9 and D12. The reason given there, a duplicated engine, does not apply because the engines are shared.
+**Cost:** two builds and two links to keep up to date.
+
+## D27. The simple game keeps the real circuit and hides everything else
+
+**Choice:** wires are already fixed at one end; the player only places the loose plugs. The power button appears when every hole is filled.
+**Kept from the realistic game:** the solver decides every outcome, and the power is off whenever a wire can be moved.
+**Left out:** screws, testers, wire routes, slow breaker trips and prices.
+**Simplified, and worth knowing:** wattages are typical sizes chosen for the game. Thin wire "burns" above 6 A, a game assumption and not a rating. Large machines are assumed to have a breaker big enough for them.
+**Status:** set by the founder. Needs play tests, and a native check of the Tamil and Hindi.

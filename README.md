@@ -1,11 +1,11 @@
 # GharSim
 
-One app with two halves, built for India:
+Two apps, built for India:
 
-- **Play:** a wiring game. Connect the wires, turn on the power, see what happens, and learn why.
-- **Plan:** for homeowners, electrical engineers and workers. Draw a home's wiring and plumbing, then see the material it needs and what it will cost.
+- **Current!** ([apps/game](apps/game/README.md)): a very simple cartoon game. Drag a plug, hit the big button, bring the street back to life. For anyone.
+- **GharSim** ([apps/pro](apps/pro/README.md)): for homeowners, electrical engineers and workers. Draw a home's wiring and plumbing, then see the material it needs and what it will cost. It also has realistic wiring practice.
 
-**Status:** the game has nine jobs and endless service calls. The first planner works for wiring and water: draw a home once, get both material lists, add your own prices. See [apps/play](apps/play/README.md) and [packages/core](packages/core/README.md). Upper floors, export and real prices are designed but not built, and no engineer has checked the values.
+**Status:** the simple game has ten levels. The work app has nine practice jobs and endless service calls. The first planner works for wiring and water: draw a home once, get both material lists, add your own prices. Both apps share one circuit solver, [packages/circuit](packages/circuit). See also [packages/core](packages/core/README.md). Upper floors, export and real prices are designed but not built, and no engineer has checked the values.
 
 > GharSim produces preliminary planning estimates. It does not certify an installation. A licensed professional must verify every design.
 

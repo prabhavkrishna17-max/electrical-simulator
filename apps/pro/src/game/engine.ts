@@ -1,6 +1,6 @@
-import { isLeak, isShortCircuit } from '../sim/protection';
-import { P } from '../sim/parameters';
-import { EARTH, solve, type Branch, type Solution } from '../sim/solver';
+import { isLeak, isShortCircuit } from '../../../../packages/circuit/protection';
+import { P } from '../../../../packages/circuit/parameters';
+import { EARTH, solve, type Branch, type Solution } from '../../../../packages/circuit/solver';
 import APPLIANCES from './appliances.json';
 import { wireMm } from './routing';
 import { boardOf, STEPS, switchesOf, type Device, type Goal, type Level, type Setup } from './types';

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { P } from '../sim/parameters';
+import { P } from '../../../../packages/circuit/parameters';
 import { STEPS, type ApplianceId, type Device } from '../game/types';
 
 const M = 1 / 1000;

@@ -1,0 +1,4 @@
+{
+  "note": "Typical sizes chosen for the game, in watts. Not from any maker's paper.",
+  "watts": { "bulb": 60, "fan": 75, "tv": 120, "street": 150, "wash": 500, "lights": 100, "sound": 2000, "pump": 750, "cooler": 1800, "wheel": 2200 }
+}
