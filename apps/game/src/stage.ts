@@ -1,7 +1,7 @@
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { BOARD, type Level, type Placed, type Place, type Result } from './circuit';
-import { FILL, Photo, type View } from './photo';
+import { FILL, Photo, TALL, type View } from './photo';
 import { pvc, PVC, Rope, sleeve, strands } from './wires';
 import { DRUM, STEP } from './sound';
 import { Sparks } from './sparks';
@@ -48,7 +48,7 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
 
   let cables: Cable[] = [], fixed: T.Object3D[] = [], lv: Level, home = true, placed: Placed = {}, held = '', over = '', power = false, pressed = false, live = -1, lit = 0, wantLit = false, dead = 0, shake = 0, flash = 0, burning = -1, arcing = 0, poke = 0, bulbs: number[] = new Array(10).fill(0), bulbGoal = 0;
   let size = { w: 1, h: 1 }, night = 0, zoom = 0, wantZoom = 0, turn = 0, envs: { off: T.Texture | null; on: T.Texture | null } = { off: null, on: null };
-  const view: View = { e: 1, y: 0, asp: 1 }, V = new T.Vector3(), Q = new T.Vector3(), wide = () => size.w / size.h > 0.56;
+  const view: View = { e: 1, x: 0, y: 0, asp: 1 }, V = new T.Vector3(), Q = new T.Vector3(), wide = () => size.w / size.h > 0.56;
 
   function setWires() {
     cables.forEach((c) => { c.rope.mesh.geometry.dispose(); scene.remove(c.rope.mesh, c.tip, c.mark); }); fixed.forEach((o) => scene.remove(o)); board.clear(); cables = []; fixed = [];
@@ -84,12 +84,12 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
   function look() {
     const asp = size.w / size.h, low = asp > 1.2 && size.h < 560; view.asp = asp;
     view.e = Math.min(home ? asp > 1 ? 0.86 : 1 : low ? 0.8 : 1, 2.2 / asp); view.y = home ? asp > 1 ? 0.08 : 0 : low ? 0.09 : 0;
-    const z = smoothstep(zoom, 0, 1), e = view.e * (1 - 0.2 * z), y = Math.min(1 - e, view.y + 0.2 * z); view.e = e; view.y = y; photo.view(view);
-    const q = NEAR * HALF; cam.projectionMatrix.makePerspective(-q * e * asp, q * e * asp, q * (y + e), q * (y - e), NEAR, END); if (shake > 0 && !calm) { cam.projectionMatrix.elements[8] += (Math.random() - 0.5) * 0.02 * shake; cam.projectionMatrix.elements[9] += (Math.random() - 0.5) * 0.02 * shake; } cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    const z = smoothstep(zoom, 0, 1), e = view.e * (1 - 0.2 * z), y = Math.min(1 - e, view.y + 0.2 * z); view.e = e; view.y = y; view.x = !home && lv?.id === 'pump' ? z * clamp(TALL - e * asp, 0, 0.16) : 0; photo.view(view); // the water falls at the right edge of the picture
+    const q = NEAR * HALF; cam.projectionMatrix.makePerspective(q * (view.x - e * asp), q * (view.x + e * asp), q * (y + e), q * (y - e), NEAR, END); if (shake > 0 && !calm) { cam.projectionMatrix.elements[8] += (Math.random() - 0.5) * 0.02 * shake; cam.projectionMatrix.elements[9] += (Math.random() - 0.5) * 0.02 * shake; } cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
   }
   const where = (x: number, y: number, z: number) => { V.set(x, y, z).project(cam); return { x: (V.x + 1) / 2 * size.w, y: (1 - V.y) / 2 * size.h }; };
   const deep = (id: string) => id === 's.in' ? 0.37 : 0.44, holeAt = (id: string) => lv.holes.find((h) => h.id === id)!;
-  function blast(x: number, y: number, z: number, k: number) { V.set(x, y, z).project(cam); flash = k; photo.blast(k, V.x * view.e * view.asp, V.y * view.e + view.y); spark.position.set(x, y, z + 1); }
+  function blast(x: number, y: number, z: number, k: number) { V.set(x, y, z).project(cam); flash = k; photo.blast(k, V.x * view.e * view.asp + view.x, V.y * view.e + view.y); spark.position.set(x, y, z + 1); }
   async function pictures(shot: Place | 'home') {
     const my = ++turn; canvas.style.transition = 'none'; canvas.style.opacity = '0'; try { await photo.show(shot, night, wide()); } catch (e) { console.error(e); } if (my !== turn) return; // even without a picture the wires must be seen
     for (const k of ['off', 'on'] as const) { envs[k]?.dispose(); envs[k] = photo.env[k] ? pm.fromEquirectangular(photo.env[k]!).texture : null; } scene.environment = envs.off;

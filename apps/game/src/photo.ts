@@ -6,15 +6,15 @@ import info from './photos/info.json';
 export type Shot = Place | 'home';
 const FILES = import.meta.glob<string>('./photos/*.webp', { eager: true, query: '?inline', import: 'default' });
 /** Half the width of the tall and the wide picture, when half the height is 1. */
-const TALL = 1000 / 1728, WIDE = 1600 / 720;
+export const TALL = 1000 / 1728; const WIDE = 1600 / 720;
 type Move = { box: number[]; n: number; cols: number; rows: number };
 const MOVES = info.moves as unknown as Record<string, Move>;
 /** How much light each place adds to the board when its power comes on. */
 export const FILL = info.fill as unknown as Partial<Record<Shot, number[]>>;
 export const WHEEL = info.wheel as { hub: number[]; r: number; spokes: number; span: number };
 
-/** The part of the picture on the screen: `e` is half the height, `y` the middle, `asp` width over height. */
-export interface View { e: number; y: number; asp: number }
+/** The part of the picture on the screen: `e` is half the height, `x` and `y` the middle, `asp` width over height. */
+export interface View { e: number; x: number; y: number; asp: number }
 
 const FRAGMENT = `varying vec2 p;uniform sampler2D offC,onC,offW,onW,rowOff,rowOn,moveA,moveB;uniform float lit,night,home,grain,flash,partA,partB,sides;uniform vec4 row,box,gridA,gridB;uniform vec2 flashAt;uniform vec3 cone[12];uniform float beat;uniform vec2 bulb[10];uniform float glow[10];
 const float TW=${TALL.toFixed(5)},WW=${WIDE.toFixed(5)};
@@ -46,9 +46,9 @@ export class Photo {
   constructor(private dark: T.Texture) {
     const tex = () => ({ value: dark as T.Texture }), v4 = (a: number[]) => ({ value: new T.Vector4(...a as [number, number, number, number]) });
     this.u = { offC: tex(), onC: tex(), offW: tex(), onW: tex(), rowOff: tex(), rowOn: tex(), moveA: tex(), moveB: tex(), lit: { value: 0 }, night: { value: 0 }, home: { value: 1 }, grain: { value: 0 }, flash: { value: 0 }, flashAt: { value: new T.Vector2() }, partA: { value: 0 }, partB: { value: 0 }, sides: { value: 0 }, beat: { value: 0 },
-      row: v4(info.row), box: v4([0, 0, 1, 1]), gridA: v4([1, 1, 0, 0]), gridB: v4([1, 1, 0, 0]), view: { value: new T.Vector3(1, 0, 1) }, bulb: { value: info.bulbs.map(([x, y]) => new T.Vector2(x, y)) }, glow: { value: new Array(10).fill(0) },
+      row: v4(info.row), box: v4([0, 0, 1, 1]), gridA: v4([1, 1, 0, 0]), gridB: v4([1, 1, 0, 0]), view: { value: new T.Vector4(1, 0, 1, 0) }, bulb: { value: info.bulbs.map(([x, y]) => new T.Vector2(x, y)) }, glow: { value: new Array(10).fill(0) },
       cone: { value: info.cones.map(([x, y, r]) => new T.Vector3(x, y, r)) } };
-    this.mesh = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: this.u, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 p;uniform vec3 view;void main(){p=vec2(position.x*view.x*view.z,position.y*view.x+view.y);gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: FRAGMENT }));
+    this.mesh = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ uniforms: this.u, depthTest: false, depthWrite: false, toneMapped: false, vertexShader: 'varying vec2 p;uniform vec4 view;void main(){p=vec2(position.x*view.x*view.z+view.w,position.y*view.x+view.y);gl_Position=vec4(position.xy,0.,1.);}', fragmentShader: FRAGMENT }));
     this.mesh.frustumCulled = false; this.mesh.renderOrder = -10;
   }
   private get(name: string) {
@@ -88,7 +88,7 @@ export class Photo {
     const { hub, spokes, span } = WHEEL, k = hub[2], tilt = 1.03;
     const piece = (a: T.Texture, b: T.Texture, w: number, h: number, cut: number[], order: number, hang = false, i = 0) => {
       const m = new T.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: { a: { value: a }, b: { value: b }, lit: this.u.lit, view: this.u.view, at: { value: new T.Vector2(hub[0], hub[1]) }, turn: { value: 0 }, size: { value: new T.Vector2(w, h) }, cut: { value: new T.Vector4(...cut as [number, number, number, number]) } },
-        vertexShader: `varying vec2 t;uniform vec3 view;uniform vec2 at,size;uniform float turn;uniform vec4 cut;void main(){t=mix(cut.xy,cut.zw,uv);vec2 q=position.xy*size*2.;float c=cos(turn),s=sin(turn);q=vec2(c*q.x-s*q.y,(s*q.x+c*q.y)*${tilt})+at;gl_Position=vec4(q.x/(view.x*view.z),(q.y-view.y)/view.x,.9999,1.);}`,
+        vertexShader: `varying vec2 t;uniform vec4 view;uniform vec2 at,size;uniform float turn;uniform vec4 cut;void main(){t=mix(cut.xy,cut.zw,uv);vec2 q=position.xy*size*2.;float c=cos(turn),s=sin(turn);q=vec2(c*q.x-s*q.y,(s*q.x+c*q.y)*${tilt})+at;gl_Position=vec4((q.x-view.w)/(view.x*view.z),(q.y-view.y)/view.x,.9999,1.);}`,
         fragmentShader: 'varying vec2 t;uniform sampler2D a,b;uniform float lit;vec4 get(sampler2D s){vec2 q=clamp(t,.003,.997);return vec4(texture2D(s,vec2(q.x,.5+.5*q.y)).rgb,texture2D(s,vec2(q.x,.5*q.y)).g);}void main(){gl_FragColor=mix(get(a),get(b),clamp(lit,0.,1.));\n#include <colorspace_fragment>\n}' });
       const mesh = new T.Mesh(new T.PlaneGeometry(1, 1), m); mesh.frustumCulled = false; mesh.renderOrder = order; this.wheel.add(mesh); this.spin.push({ m, hang, i }); return m;
     };
@@ -96,7 +96,7 @@ export class Photo {
     for (let i = 0; i < spokes; i++) { const c = i % 5; piece(c0, c1, 0.9 * k, 0.9 * k, [c / 5, 0, (c + 1) / 5, 1], 2, true, i); }
     const [x0, y0, x1, y1] = MOVES.front.box, legs = piece(f0, f1, (x1 - x0) * TALL, (y1 - y0) / tilt, [0, 0, 1, 1], 3); legs.uniforms.at.value.set((x0 + x1 - 1) * TALL, 1 - y0 - y1); this.spin.pop();
   }
-  view(v: View) { this.u.view.value.set(v.e, v.y, v.asp); }
+  view(v: View) { this.u.view.value.set(v.e, v.y, v.asp, v.x); }
   bulbs(k: number[]) { this.u.glow.value = k; }
   blast(amount: number, x: number, y: number) { this.u.flash.value = amount; this.u.flashAt.value.set(x, y); }
   /** `on`: seconds since the power came, or -1. */

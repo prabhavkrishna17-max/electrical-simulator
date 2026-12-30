@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
 import board
 import places
@@ -17,6 +17,18 @@ out.mkdir(parents=True, exist_ok=True)
 QUALITY = {"center": 78, "wide": 66, "row": 78}
 info = {"moves": {}, "row": [round(v, 4) for v in shoot.row_box()], "fill": {}, "envTop": shoot.ENV_TOP}
 light = lambda p: (np.asarray(p.convert("RGB"), float) / 255) ** 2.2
+
+
+def no_name(p):
+    """The free television carries a maker's name, invented or not. The plain end of its dark strip covers it."""
+    p = p.convert("RGB")
+    a = np.asarray(p).copy()
+    a[285:309, 641:730] = a[285:309, 730:746].mean(1, keepdims=True)
+    q = Image.fromarray(a)
+    m = Image.new("L", p.size, 0)
+    m.paste(255, (643, 287, 728, 307))
+    p.paste(q, mask=m.filter(ImageFilter.GaussianBlur(1.2)))
+    return p
 
 
 def save(p, name, quality):
@@ -37,6 +49,8 @@ for place in PLACES:
                 (x0, y0), (x1, y1) = board.spot(1.9, 3.6), board.spot(2.8, 2.6)  # bare wood: how much light the room adds
                 h, w = a.shape[:2]
                 seen.append(a[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)].mean((0, 1)))
+            if (place, part) == ("tv", "center"):
+                p = no_name(p)
             save(p, f"{place}-{state}-{part}", QUALITY.get(part, 84))
     if len(seen) == 2 and place != "home":
         info["fill"][place] = [round(float(max(0, v)), 3) for v in seen[1] / seen[0] - 1]
