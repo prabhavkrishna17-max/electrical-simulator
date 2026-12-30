@@ -21,7 +21,9 @@ const later = (ms: number, f: () => void) => { clearTimeout(timer); timer = wind
 const ICON = { say: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.500 8.500a5 5 0 010 7M19 6a8.500 8.500 0 010 12" fill="none"/>', mute: '<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9.500l5 5M22 9.500l-5 5" fill="none"/>', back: '<path d="M15 5l-7 7 7 7" fill="none"/>', bolt: '<path d="M14 2L4 14h6l-1.500 8L19 9.500h-6z"/>' };
 const icon = (k: keyof typeof ICON) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
 /** Big words, sized by how many letters they have, so they always fit on one line. */
-const slam = (x: string) => `<h1 class="slam" style="--n:${[...new Intl.Segmenter(lang, { granularity: 'grapheme' }).segment(x)].length}">${x}</h1>`;
+const slam = (x: string) => `<h1 class="slam">${x}</h1>`;
+/** Big words shrink until they fit: Tamil letters are much wider than Latin ones. */
+const shrink = () => ui.querySelectorAll<HTMLElement>('.slam, .logo span').forEach((h) => { h.style.fontSize = ''; const room = h.parentElement!.clientWidth, need = h.offsetWidth + h.offsetHeight * 0.25; if (need > room) h.style.fontSize = `${parseFloat(getComputedStyle(h).fontSize) * room / need}px`; });
 const on = (s: string, f: () => void) => ui.querySelector(s)?.addEventListener('click', () => { unlock(); f(); });
 
 // ---------- lobby ----------
@@ -30,10 +32,10 @@ function lobby() {
   const all = done > 0 && done % LEVELS.length === 0 && store.get('party') === String(done), i = all ? LEVELS.length - 1 : done % LEVELS.length, lit = all ? LEVELS.length : i;
   stage.lobby(lit, fresh); fresh = false; stage.soon(LEVELS[all ? 0 : i].id, night(done) % 2);
   ui.className = 'lobby'; ui.innerHTML = `<div class="corner"><button class="chip" id="lang" aria-label="தமிழ், हिन्दी, English">${LANGS.map((l) => `<b lang="${l}" class="${l === lang ? 'on' : ''}">${WORDS[l].name}</b>`).join('')}</button><button class="chip round" id="mute" aria-label="${w().mute}" aria-pressed="${sound.on}">${icon(sound.on ? 'say' : 'mute')}</button></div>
-    <h1 class="logo">${w().title}</h1>
+    <h1 class="logo"><span>${w().title}</span></h1>
     <div class="foot">${all ? `<p class="shout">${w().all}</p>` : ''}<p id="lamps" class="unseen" role="img" data-lit="${lit}" aria-label="${lit} / ${LEVELS.length}"></p>
     <button class="go" id="play"><span>${all ? w().again : w().play}</span></button><p class="safe">${w().safety}</p></div>`;
-  on('#play', () => { play('tap'); store.set('party', ''); start(); });
+  shrink(); on('#play', () => { play('tap'); store.set('party', ''); start(); });
   on('#lang', () => { lang = LANGS[(LANGS.indexOf(lang) + 1) % 3]; store.set('lang', lang); play('tap'); lobby(); say(w().title); });
   on('#mute', () => { sound.on = !sound.on; store.set('mute', sound.on ? 0 : 1); lobby(); play('tap'); });
 }
@@ -70,11 +72,11 @@ function end(r: Result) {
   if (r === 'win') {
     done++; fresh = true; store.set('done', done); if (done % LEVELS.length === 0) store.set('party', done);
     play('win'); later(300, () => run(lv.id)); say(w().title);
-    ui.className = 'level won'; ui.innerHTML = `<div class="msg">${slam(w().title)}</div><div class="foot"><button class="go" id="next"><span>${w().next}</span></button></div>`;
+    ui.className = 'level won'; ui.innerHTML = `<div class="msg">${slam(w().title)}</div><div class="foot"><button class="go" id="next"><span>${w().next}</span></button></div>`; shrink();
     on('#next', () => { clearTimeout(timer); quiet(); play('tap'); if (done % LEVELS.length === 0) lobby(); else start(); });
   } else {
     const [a, b] = w().bad[r]; bad(r); if (r === 'swap' || r === 'stuck') run(lv.id); later(calm ? 0 : 500, () => say(`${a} ${b}`));
-    ui.className = `level lost ${r}`; ui.innerHTML = `<div class="msg">${slam(a)}<p class="why">${b}</p></div><div class="foot"><button class="go" id="retry"><span>${w().retry}</span></button></div>`;
+    ui.className = `level lost ${r}`; ui.innerHTML = `<div class="msg">${slam(a)}<p class="why">${b}</p></div><div class="foot"><button class="go" id="retry"><span>${w().retry}</span></button></div>`; shrink();
     // The power goes off first. Then only the plugs that were wrong come out.
     on('#retry', () => { clearTimeout(timer); quiet(); play('tap'); const out = wrong(lv, placed); stage.calmDown(); out.forEach((id) => delete placed[id]); stage.place(placed); state = 'wire'; help = true; idle = 0; hud(); });
   }
@@ -114,5 +116,5 @@ function overlay(t: number) {
 }
 let was = 0;
 function loop(ms: number) { const t = ms / 1000, dt = Math.min(0.05, t - was); was = t; idle += dt; stage.tick(t, dt); overlay(t); requestAnimationFrame(loop); }
-const fit = () => stage.resize(innerWidth, innerHeight);
-lobby(); fit(); addEventListener('resize', fit); requestAnimationFrame(loop);
+const fit = () => { stage.resize(innerWidth, innerHeight); shrink(); };
+lobby(); fit(); addEventListener('resize', fit); requestAnimationFrame(loop); void document.fonts.ready.then(shrink);

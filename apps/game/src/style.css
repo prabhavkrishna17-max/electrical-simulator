@@ -17,9 +17,8 @@ svg { width: 26px; height: 26px; fill: currentColor; stroke: currentColor; strok
 
 .logo, .slam { text-align: center; font-weight: 800; line-height: 1; letter-spacing: -0.02em; text-transform: uppercase; transform: rotate(-4deg) skewX(-11deg); color: #fff; text-shadow: 0 2px 3px rgb(0 0 0 / .55), 0 10px 34px rgb(0 0 0 / .6); } :lang(ta) .logo, :lang(ta) .slam { letter-spacing: 0; }
 .logo { position: absolute; left: 0; right: 0; top: 14%; font-size: clamp(62px, 20.5vw, 124px); } :lang(ta) .logo { font-size: clamp(58px, 18vw, 114px); }
-.msg { position: absolute; inset: 59% 14px auto; display: grid; justify-items: center; gap: 12px; }
-/* --n: number of letters */
-.slam { font-size: min(20vw, 150vw / var(--n), 128px); white-space: nowrap; } .won .slam { color: var(--yellow); } .won .msg { inset: 66% 14px auto; }
+.msg { position: absolute; inset: 59% 14px auto; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 12px; }
+.slam { font-size: min(20vw, 128px); white-space: nowrap; } .logo span { display: inline-block; white-space: nowrap; } .won .slam { color: var(--yellow); } .won .msg { inset: 66% 14px auto; }
 .why, .shout { text-align: center; text-wrap: balance; font-size: 21px; padding: 9px 18px 6px; border-radius: 6px; background: rgb(14 13 12 / .8); } .shout { font-size: 23px; }
 
 .foot { position: absolute; inset: auto 16px calc(18px + env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 10px; }
@@ -43,7 +42,7 @@ svg { width: 26px; height: 26px; fill: currentColor; stroke: currentColor; strok
 @media (max-height: 700px) and (max-aspect-ratio: 1/1) { .go { height: 68px; } .go span { font-size: 36px; } .foot { bottom: 10px; } .level .foot .go { width: 70%; } }
 @media (min-aspect-ratio: 1/1) {
   .logo, :lang(ta) .logo { top: 5%; font-size: min(10vw, 19vh); }
-  .msg, .won .msg { inset: 34% 1vw auto 60%; } .slam { font-size: min(9vw, 60vw / var(--n), 18vh); }
+  .msg, .won .msg { inset: 34% 1vw auto 60%; } .slam { font-size: min(9vw, 18vh); }
   .foot { left: 50%; right: auto; width: 360px; margin-left: -180px; } .go { height: 74px; } .shout { white-space: nowrap; }
   .won .foot, .lost .foot { left: 60%; margin-left: 0; width: 38vw; bottom: 26%; }
 }

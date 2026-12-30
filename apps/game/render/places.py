@@ -787,12 +787,12 @@ def cooler(on):
     k.box(w - 0.11, 0.075, 0.006, white, (0, -0.196, -0.128) if on else (0, -0.183, -0.1255), (-0.25, 0, 0) if on else (0.62, 0, 0), r=0.0028, up=g)
     k.box(w * 0.9, 0.001, 0.012, k.plain(0xB9BEC4, 0.2, 0.9), (0, -0.2195, -0.036), r=0, up=g)
     if on:
-        k.box(0.085, 0.002, 0.052, k.plain(0x0B0D10, 0.1, coat=0.6, wear=0.02), (0.3, -0.2198, 0.03), r=0.0008, up=g)
-        k.words("24", 0.05, k.glow((0.5, 0.95, 1.0), 4), (0.3, -0.2215, 0.03), (pi / 2, 0, 0), up=g)
-        k.rod(0.004, 0.002, k.glow((0.2, 1.0, 0.35), 14), (0.385, -0.2205, 0.03), (pi / 2, 0, 0), up=g, n=12)
+        k.box(0.085, 0.002, 0.052, k.plain(0x0B0D10, 0.1, coat=0.6, wear=0.02), (0.3, -0.2215, 0.03), r=0.0008, up=g)
+        k.words("24", 0.05, k.glow((0.5, 0.95, 1.0), 4), (0.3, -0.2232, 0.03), (pi / 2, 0, 0), up=g)
+        k.rod(0.004, 0.002, k.glow((0.2, 1.0, 0.35), 14), (0.385, -0.2212, 0.03), (pi / 2, 0, 0), up=g, n=12)
     # the pipes in their white trunking, up to the wall
     k.box(0.07, 0.05, 0.62, white, (w / 2 + 0.09, -0.025, 0.28), r=0.006, up=g)
-    k.box(0.12, 0.05, 0.07, white, (w / 2 + 0.05, -0.025, 0.0), r=0.006, up=g)
+    k.box(0.12, 0.044, 0.064, white, (w / 2 + 0.05, -0.022, 0.006), r=0.006, up=g)
     ribbons = [0xE23B3B, 0xF1C21D, 0x2D8BD6]
     for i, c in enumerate(ribbons):  # the shop's ribbons show the air moving
         x, q = -0.27 + i * 0.075, 1.0 if on else 0.0

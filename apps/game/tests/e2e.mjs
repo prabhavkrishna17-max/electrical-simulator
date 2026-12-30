@@ -29,6 +29,17 @@ async function open(name, { lang = 'en', done = 0, view = { width: 390, height: 
   };
   return g;
 }
+/** Every ending of one language stays on the screen, on the smallest phone and on a phone held sideways. */
+async function bigWords(lang) {
+  const ends = [[6, { red: 'a.N', thin: 'a.L' }, 'dark'], [5, { red: 'a.L', black: 'a.L2', red2: 'a.N', black2: 'a.N2' }, 'boom'], [4, { red: 'a.L', green: 'a.N', black: 'a.E' }, 'trip'], [4, { red: 'a.E', black: 'a.L', green: 'a.N' }, 'zap'], [6, { thin: 'a.L', black: 'a.N' }, 'burn'], [1, { red: 'a.N', black: 'a.L' }, 'swap'], [3, { red: 'a.L', loop: 's.in', black: 'a.N' }, 'stuck'], [1, { red: 'a.L', black: 'a.N' }, 'win']];
+  const bad = [], small = { width: 320, height: 568 }, flat = { width: 844, height: 390 };
+  const check = async (g, sel) => { for (const v of [small, flat]) { await g.page.setViewportSize(v); await g.page.waitForTimeout(50); await g.shot(v.width, 50); bad.push(...await g.page.evaluate((sel) => [...document.querySelectorAll(sel)].flatMap((e) => { const r = e.getBoundingClientRect(); return r.left < -1 || r.right > innerWidth + 1 || r.top < -1 || r.bottom > innerHeight + 1 ? [`${innerWidth}: ${e.textContent} ${Math.round(r.left)} to ${Math.round(r.right)}`] : []; }), sel)); } };
+  for (const [done, map, r] of ends) {
+    const g = await open(`${lang}-${r}`, { lang, done, view: small }); if (r === 'win') { await check(g, '.logo span, .go, .safe'); await g.page.setViewportSize(small); }
+    await g.play(); await g.fill(map); await g.power(); await g.ends(r); await check(g, '.slam, .why, .go'); assert.deepEqual(g.errors, []); await g.page.context().close();
+  }
+  assert.deepEqual(bad, []); return open('words');
+}
 const tests = {
   async wholeVillage() { // all ten levels in one go, in Tamil
     const g = await open('village', { lang: 'ta' }); await g.shot('lobby');
@@ -62,6 +73,7 @@ const tests = {
     await box(); await g.page.waitForTimeout(150); assert.equal(await g.page.locator('.lost, .won').count(), 0);
     await g.fill({ red: 'a.L', black: 'a.N' }); await box(); await g.ends('win'); return g;
   },
+  wordsTa: () => bigWords('ta'), wordsHi: () => bigWords('hi'), wordsEn: () => bigWords('en'),
   async tapsAndKeys() { // no dragging: tap a wire, tap a terminal; or use only the keyboard
     const g = await open('taps', { lang: 'hi', done: 1 }); await g.play();
     const at = async (s) => { const b = await g.page.locator(s).boundingBox(); await g.page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); };
