@@ -1,6 +1,9 @@
 import './style.css';
-import { atPowerOn, BOARD, currents, job, judge, ready, wrong, type Job, type Placed, type Result } from './circuit';
-import { LANGS, progress, starsFor } from './progress';
+import { nearest as rightOne, play as watch, ready, wrong, type Moment } from './circuit';
+import { KEY, pressAt } from './gear';
+import { call, job, type Job } from './jobs';
+import { BOARD, LEVELS, type Placed, type Result } from './levels';
+import { lamps, LANGS, progress, starsFor } from './progress';
 import * as screens from './screens';
 import { bad, hush, play, quiet, rest, run, sound, speak, unlock, wake } from './sound';
 import { makeStage, type Stage } from './stage';
@@ -25,6 +28,9 @@ let listed = false,
   fresh = false,
   warned = false,
   asking = false;
+/** What the circuit does with this wiring, and how far we have seen it. */
+let film: Moment[] = [],
+  at = 0;
 let held = '',
   drag: (Point & { id: string; moved: boolean }) | null = null,
   idle = 0,
@@ -89,8 +95,8 @@ function lobby() {
   points.innerHTML = '';
   document.documentElement.lang = progress.lang;
   sound.on = progress.sound;
-  const lit = screens.lamps(),
-    next = job(progress.done);
+  const lit = lamps(),
+    next = nextJob(...screens.upNext());
   stage.lobby(lit, fresh);
   fresh = false;
   stage.soon(next.level.id, next.order);
@@ -99,12 +105,13 @@ function lobby() {
     play('tap');
     progress.party = false;
     progress.save();
-    begin(job(progress.done));
+    begin(next);
   });
   on('#map', () => {
     play('tap');
     levels();
   });
+  on('#calls', callIn);
   on('#settings', () => {
     play('tap');
     settings();
@@ -121,6 +128,11 @@ function lobby() {
     play('tap');
   });
 }
+const nextJob = (kind: Job['kind'], n: number) => (kind === 'wire' ? job(n) : call(n, progress.done));
+function callIn() {
+  play('tap');
+  begin(nextJob('repair', progress.calls));
+}
 function nextLanguage() {
   progress.lang = LANGS[(LANGS.indexOf(progress.lang) + 1) % LANGS.length];
   progress.save();
@@ -133,17 +145,22 @@ function levels() {
   enter();
   points.innerHTML = '';
   if (state !== 'lobby') {
-    const lit = screens.lamps();
-    stage.lobby(lit, false);
+    stage.lobby(lamps(), false);
   }
   state = 'levels';
   show('sheet levels', screens.levels());
-  // the night's own title first, then as far as needed to see the level
-  const tile = ui.querySelector(`[data-level="${listed ? now.n : progress.done}"]`);
+  // the title of its part first, then as far as needed to see the level
+  const tile = ui.querySelector(
+    `[data-level="${listed && now.kind === 'wire' ? now.n : Math.min(progress.done, LEVELS.length - 1)}"]`,
+  );
   tile?.closest('section')?.scrollIntoView();
   tile?.scrollIntoView({ block: 'nearest' });
   listed = false;
   on('#back', lobby);
+  on('#calls', () => {
+    listed = false;
+    callIn();
+  });
   ui.querySelectorAll<HTMLElement>('[data-level]').forEach((tile) =>
     tile.addEventListener('click', () => {
       unlock();
@@ -212,14 +229,19 @@ function begin(next: Job, fromList = false) {
   placed = { ...now.start };
   held = '';
   drag = null;
+  running = false;
   idle = 0;
   slips = 0;
   touched = false;
-  help = now.n < 2 && now.n === progress.done;
+  film = [];
+  help = now.kind === 'wire' && now.n < 2 && now.n === progress.done;
   stage.load(now.level, now.order);
   stage.settled(placed);
   state = 'wire';
-  const after = job(now.n + 1);
+  const after =
+    now.kind === 'wire' && now.n + 1 < LEVELS.length
+      ? job(now.n + 1)
+      : call(progress.calls + +(now.kind === 'repair'), progress.done);
   stage.soon(after.level.id, after.order);
   points.innerHTML = screens.targets(now);
   points.querySelectorAll<HTMLElement>('button').forEach((b) =>
@@ -232,18 +254,20 @@ function begin(next: Job, fromList = false) {
   );
   board();
   const w = screens.words();
-  say(`${warned ? '' : `${w.safety} `}${w.places[now.level.id]}. ${screens.task(now, false)}`);
+  say(`${warned ? '' : `${w.safety} `}${w.places[now.level.id]}. ${screens.task(now)}`);
   warned = true;
 }
 /** Power is offered when every terminal has a wire. On a repair job something must have been changed first. */
 const canPower = () => state === 'wire' && ready(now.level, placed) && (now.kind === 'wire' || touched);
+/** The button the player has to press now. */
+const waiting = () => (state === 'switch' ? film[at].press : undefined);
 function board() {
-  show(`level ${state}`, screens.board(now, state, canPower()));
+  show(`level ${state}`, screens.board(now, canPower(), waiting()));
   on('#back', () => {
     if (listed) levels();
     else lobby();
   });
-  on('#say', () => say(screens.task(now, state === 'switch')));
+  on('#say', () => say(screens.task(now, waiting())));
   on('#power', power);
   on('#press', press);
 }
@@ -286,50 +310,79 @@ function drop() {
 function power() {
   if (!canPower()) return;
   if (held) drop();
-  const { level } = now;
-  state = 'live';
+  film = watch(now.level, placed);
+  at = 0;
   stage.power(true);
-  stage.current(currents(level, placed, !level.switched));
   play('power');
+  roll(620);
+}
+/** Show what the circuit does now, and after a moment what comes of it. */
+function roll(wait: number) {
+  const m = film[at];
+  state = 'live';
   board();
-  later(calm ? 100 : 620, () => {
-    const early = level.switched ? atPowerOn(level, placed) : judge(level, placed);
-    if (early) end(early);
+  stage.now(m.state, m.amps);
+  if (!m.runs && at) machine(false);
+  later(calm ? Math.min(wait, 100) : wait, () => {
+    if (m.result === 'over') {
+      // everything runs for a moment, then the breaker has had enough
+      machine(true);
+      later(calm ? 300 : 1500, () => end('over'));
+    } else if (m.result) end(m.result);
     else {
-      state = 'switch';
-      board();
-      say(screens.words().press);
+      machine(m.runs);
+      later(m.runs ? (calm ? 500 : 1500) : at ? 800 : 0, next);
     }
   });
+}
+let running = false;
+function machine(on: boolean) {
+  stage.machine(on);
+  if (on && !running) run(now.level.id);
+  if (!on && running) quiet();
+  running = on;
+}
+/** The next thing happens by itself, or the player presses for it. */
+function next() {
+  at++;
+  if (film[at].press) {
+    state = 'switch';
+    board();
+    say(screens.task(now, waiting()));
+    return;
+  }
+  play(film[at].state.cut ? 'dead' : 'switch');
+  roll(film[at].state.cut ? 60 : 250);
 }
 function press() {
   if (state !== 'switch') return;
   play('switch');
-  stage.press(true);
-  stage.current(currents(now.level, placed, true));
-  state = 'live';
-  board();
-  later(calm ? 50 : 160, () => end(judge(now.level, placed)));
+  roll(160);
 }
 function end(result: Result) {
-  const { level } = now,
-    w = screens.words();
+  const { level, kind, n } = now,
+    w = screens.words(),
+    m = film[at],
+    runs = m.runs && result !== 'over' && result !== 'pop';
   state = 'end';
-  stage.outcome(result);
+  stage.outcome(result, runs, m.over);
   hush();
+  if (!runs && running) machine(false);
   if (result === 'win') {
     const stars = starsFor(slips);
-    progress.earn(now.n, stars);
-    fresh = progress.finish(now.n);
+    if (kind === 'wire') fresh = progress.finish(n, stars);
+    else progress.repaired(n, stars);
     play('win');
     for (let i = 0; i < stars; i++) play('star', 0.55 + i * 0.22);
-    later(300, () => run(level.id));
-    say(`${w.title} ${w.learnt[level.id]}`);
-    show('level won', screens.won(now, stars));
+    later(300, () => machine(true));
+    say(`${w.title} ${w.topics[level.id]}. ${w.learnt[level.id]}`);
+    // after a level comes the next level; after the last one, and after a repair, the next call
+    const then: [Job['kind'], number] = kind === 'wire' && n + 1 < LEVELS.length ? ['wire', n + 1] : ['repair', progress.calls];
+    show('level won', screens.won(now, stars, then));
     on('#next', () => {
       play('tap');
       if (fresh && progress.party) lobby();
-      else begin(job(now.n + 1), listed);
+      else begin(nextJob(...then), listed);
     });
     on('#map', () => {
       play('tap');
@@ -337,10 +390,10 @@ function end(result: Result) {
       levels();
     });
   } else {
-    const [title, why] = w.bad[result];
+    const [title, why] = screens.reason(now, result);
     slips++;
     bad(result);
-    if (result === 'swap' || result === 'stuck') run(level.id);
+    if (runs) machine(true);
     later(calm ? 0 : 500, () => say(`${title} ${why}`));
     show(`level lost ${result}`, screens.lost(title, why));
     on('#retry', retry);
@@ -354,6 +407,7 @@ function retry() {
   hush();
   play('tap');
   const out = wrong(now.level, placed);
+  running = false;
   stage.calmDown();
   out.forEach((id) => delete placed[id]);
   stage.place(placed);
@@ -376,7 +430,8 @@ canvas.addEventListener('pointerdown', (e) => {
   unlock();
   const p = stage.point(e.clientX, e.clientY),
     [bx, by] = BOARD.box.at;
-  if (!held && Math.abs(p.x - bx) < BOARD.box.w / 2 && Math.abs(p.y - by) < BOARD.box.h / 2) {
+  const key = now.level.box === 'battery' && Math.hypot(p.x - KEY[0], p.y - KEY[1]) < 0.6;
+  if (!held && (key || (Math.abs(p.x - bx) < BOARD.box.w / 2 && Math.abs(p.y - by) < BOARD.box.h / 2))) {
     power();
     return;
   } // the real lever works too
@@ -428,15 +483,13 @@ const move = (el: HTMLElement, p: Point) => {
 };
 /** The plug to move next, and where to: a loose one first, then one that sits in a wrong terminal. */
 function advice() {
-  const rest = free().filter((p) => p.goal),
-    at = (id: string) => now.level.holes.find((h) => h.id === placed[id]);
-  const right = (id: string, goal?: string) => at(id)?.node === goal,
-    taken = rest.filter((p) => right(p.id, p.goal)).map((p) => placed[p.id]);
-  const plug = rest.find((p) => !placed[p.id]) ?? rest.find((p) => !right(p.id, p.goal));
-  if (!plug) return null;
-  const goal = now.level.holes.find((h) => h.node === plug.goal && !taken.includes(h.id));
-  return goal ? { plug, goal } : null;
+  const goal = rightOne(now.level, placed),
+    out = free().filter((p) => goal[p.id] && goal[p.id] !== placed[p.id]),
+    plug = out.find((p) => !placed[p.id]) ?? out[0];
+  return plug ? { plug, goal: now.level.holes.find((h) => h.id === goal[plug.id])! } : null;
 }
+/** Seconds until the hand shows the way. The later levels leave more time to think. */
+const patience = () => (now.kind === 'repair' ? 14 : now.n < 10 ? 7 : 11);
 function overlay(t: number) {
   points.querySelectorAll<HTMLElement>('button').forEach((b) => {
     const h = b.dataset.h && now.level.holes.find((x) => x.id === b.dataset.h),
@@ -444,10 +497,14 @@ function overlay(t: number) {
     move(b, stage.screen(a.x, a.y));
   });
   const button = ui.querySelector<HTMLElement>('#press');
-  if (button) move(button, stage.screen(...BOARD.switch.at, 0.6));
+  if (button) {
+    const id = waiting(),
+      plate = now.level.plates.find((p) => p.id === id) ?? now.level.plates[0];
+    move(button, stage.screen(...pressAt(plate)));
+  }
   const hand = ui.querySelector<HTMLElement>('#hand');
   if (!hand) return;
-  const show = state === 'wire' && !drag && !held && (help || idle > (now.kind === 'repair' ? 14 : 7)) && idle > 0.9,
+  const show = state === 'wire' && !drag && !held && (help || idle > patience()) && idle > 0.9,
     tip = show ? advice() : null;
   hand.hidden = !tip;
   if (!tip) return;

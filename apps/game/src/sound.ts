@@ -1,4 +1,4 @@
-import type { Place } from './circuit';
+import type { Place } from './levels';
 
 /** When the festival drum is hit, in steps of `STEP` seconds, sixteen to a round. */
 export const DRUM = [0, 3, 6, 8, 11, 12, 14],
@@ -232,6 +232,79 @@ const RUN: Record<Place, () => void> = {
     air({ freq: 1000, vol: 0.1, up: 1.5 });
     hum(60, 0.08, { up: 1.5, cut: 200 });
   },
+  temple: () => {
+    // two bronze bells, one after the other
+    for (let i = 0; i < 6; i++)
+      for (const [k, v] of [
+        [1, 0.16],
+        [2.01, 0.09],
+        [2.74, 0.06],
+        [4.1, 0.03],
+      ])
+        note(i * 1.1, (i % 2 ? 520 : 440) * k, (i % 2 ? 520 : 440) * k, 2.4 / k ** 0.4, v, 'sine', bed!);
+    crickets(0.02);
+  },
+  farm: () => {
+    air({ freq: 700, vol: 0.6, up: 0.9, wave: 6, depth: 0.25 });
+    air({ freq: 2100, vol: 0.22, up: 0.9 });
+    hum(97, 0.1, { cut: 400, up: 0.6 });
+    crickets(0.04);
+  },
+  stairs: () => {
+    crickets(0.02);
+    [659, 880].forEach((f, i) => note(i * 0.12, f, f, 0.45, 0.1, 'triangle', bed!));
+  },
+  tea: () => {
+    air({ freq: 3000, vol: 0.12, up: 1.2 }); // the boiler sings
+    air({ freq: 420, vol: 0.3, up: 0.3, long: 2.6, wave: 31, depth: 0.5 }); // the mixer
+    [0.5, 1.3, 1.45, 3.1, 3.9].forEach((t) => note(t, 3100, 3000, 0.16, 0.06, 'sine', bed!)); // glasses
+    hum(50, 0.04, { up: 0.5 });
+  },
+  lorry: () => {
+    // a horn that knows a tune
+    [
+      [0, 392, 0.22],
+      [0.24, 494, 0.22],
+      [0.48, 587, 0.22],
+      [0.72, 784, 0.5],
+      [1.3, 587, 0.22],
+      [1.54, 784, 0.7],
+    ].forEach(([t, f, d]) => {
+      note(t, f, f, d, 0.12, 'sawtooth', bed!);
+      note(t, f * 1.26, f * 1.26, d, 0.07, 'sawtooth', bed!);
+    });
+    hum(41, 0.25, { cut: 150, up: 0.6 });
+  },
+  bath: () => {
+    air({ freq: 5200, vol: 0.28, up: 0.6 });
+    air({ freq: 1700, vol: 0.3, up: 0.6, wave: 3, depth: 0.15 });
+    hum(50, 0.03, { up: 0.6 });
+  },
+  clinic: () => {
+    hum(50, 0.1, { cut: 220, up: 0.6 });
+    air({ freq: 240, vol: 0.18, up: 0.8 });
+    [0.2, 0.42].forEach((t) => note(t, 1760, 1760, 0.12, 0.1, 'sine', bed!));
+  },
+  factory: () => {
+    hum(74, 0.14, { cut: 420, up: 1.2 });
+    air({ freq: 600, vol: 0.2, up: 1.2 });
+    for (let i = 0; i < 20; i++) {
+      hiss(0.7 + i * 0.42, 0.05, 1900, 0.32, 'bandpass', bed!);
+      note(0.72 + i * 0.42, 130, 90, 0.09, 0.22, 'sine', bed!);
+    }
+  },
+  mill: () => {
+    hum(98, 0.18, { cut: 460, up: 1.4 });
+    air({ freq: 900, vol: 0.4, up: 1.6, wave: 4, depth: 0.5 });
+    for (let i = 0; i < 24; i++) note(1 + i * 0.33, 95, 60, 0.12, 0.3, 'sine', bed!);
+  },
+  stadium: () => {
+    // the crowd sees the pitch again
+    air({ freq: 850, vol: 0.9, up: 1.4, long: 8, wave: 0.35, depth: 0.25 });
+    air({ freq: 1500, q: 1.3, vol: 0.5, up: 1.8, long: 7 });
+    for (const t of [0.4, 0.75]) for (const f of [2750, 2900]) note(t, f, f, 0.26, 0.06, 'sine', bed!);
+    hum(100, 0.05, { cut: 700, up: 0.2 });
+  },
 };
 export function run(p: Place) {
   if (!sound.on || !ctx) return;
@@ -248,7 +321,22 @@ export function quiet() {
   setTimeout(() => b.disconnect(), 600);
 }
 const FX: Record<
-  'tap' | 'pick' | 'drop' | 'snap' | 'power' | 'switch' | 'win' | 'star' | 'boom' | 'zap' | 'burn' | 'trip' | 'dark',
+  | 'tap'
+  | 'pick'
+  | 'drop'
+  | 'snap'
+  | 'power'
+  | 'switch'
+  | 'win'
+  | 'star'
+  | 'boom'
+  | 'zap'
+  | 'burn'
+  | 'trip'
+  | 'dark'
+  | 'dead'
+  | 'pop'
+  | 'weak',
   (at: number) => void
 > = {
   star: (at) => {
@@ -297,16 +385,36 @@ const FX: Record<
     hiss(0, 0.06, 900, 1.2);
     note(0.03, 300, 80, 0.3, 0.5, 'square');
   },
+  /** The street has no power any more: everything runs down. */
+  dead: () => {
+    note(0, 240, 45, 0.7, 0.35, 'sine');
+    hiss(0, 0.05, 700, 0.5);
+  },
+  pop: () => {
+    for (let i = 0; i < 7; i++) {
+      const f = 2400 + Math.random() * 2600;
+      note(0.03 + i * 0.05 * Math.random() * 2, f, f * 0.96, 0.14, 0.1, 'sine');
+    }
+    hiss(0, 0.12, 4200, 1.1, 'highpass');
+    note(0, 220, 60, 0.12, 0.7, 'sine');
+    navigator.vibrate?.(70);
+  },
+  /** The motor hums but cannot turn. */
+  weak: () => {
+    note(0, 98, 96, 2.4, 0.3, 'sawtooth');
+    note(0, 49, 48, 2.4, 0.4, 'sine');
+  },
   dark: () => {
     hiss(0, 0.03, 1900, 0.6);
     hiss(0.4, 0.03, 1900, 0.4);
     note(0.75, 196, 160, 0.5, 0.18);
   },
 };
+const LIKE: Record<string, keyof typeof FX> = { over: 'trip' };
 export function play(name: keyof typeof FX, at = 0) {
   if (sound.on && ctx) FX[name](at);
 }
-export const bad = (r: string) => play((r in FX ? r : 'dark') as keyof typeof FX);
+export const bad = (r: string) => play(LIKE[r] ?? ((r in FX ? r : 'dark') as keyof typeof FX));
 /** The phone's own voice. If the phone has voices but none for this language, it stays silent: a wrong voice reads nonsense. */
 export function speak(text: string, lang: string) {
   const s = globalThis.speechSynthesis;

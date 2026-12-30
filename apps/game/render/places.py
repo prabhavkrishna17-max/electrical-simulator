@@ -1018,3 +1018,8 @@ def home(on):
 
 
 PLACES = {"bulb": bulb, "fan": fan, "tv": tv, "street": street, "wash": wash, "lights": lights, "sound": sound, "pump": pump, "cooler": cooler, "wheel": wheel, "home": home}
+
+
+import more  # noqa: E402  levels 11 to 20 use the helpers above
+
+PLACES.update(more.MORE)

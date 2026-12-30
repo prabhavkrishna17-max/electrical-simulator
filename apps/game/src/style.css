@@ -222,6 +222,32 @@ svg {
 .shout {
   font-size: 23px;
 }
+.why strong {
+  display: block;
+  font-size: 1.15em;
+  font-weight: 800;
+  color: var(--yellow);
+}
+/* volts times amperes is watts */
+.sum {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 0 7px;
+  margin-top: 5px;
+  padding-top: 7px;
+  border-top: 1px solid rgb(255 255 255 / 0.25);
+  font-size: 0.86em;
+  white-space: nowrap;
+}
+.sum b {
+  font-size: 1.25em;
+  font-weight: 800;
+}
+.sum i {
+  font-style: normal;
+}
 
 .foot {
   position: absolute;
@@ -548,14 +574,9 @@ svg {
   font-size: 23px;
   line-height: 1.1;
 }
-.nights h3 span {
-  flex: 1;
-  font-size: 17px;
-  font-weight: 600;
-  color: rgb(255 255 255 / 0.78);
-}
 .nights h3 em {
   font-style: normal;
+  margin-left: auto;
   font-size: 19px;
 }
 .bar {
@@ -586,13 +607,23 @@ svg {
   display: block;
   aspect-ratio: 8 / 5;
   border-radius: 6px;
-  background-size: 500% 200%;
+  background-size: 500% 400%;
 }
 .tile strong {
   display: block;
   font-size: 19px;
   line-height: 1.15;
   padding: 7px 2px 0;
+}
+/* what the level teaches, by its real name */
+.tile em {
+  display: block;
+  font-style: normal;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.2;
+  padding: 1px 2px 0;
+  color: rgb(255 255 255 / 0.78);
 }
 .tile:active .pic {
   filter: brightness(1.2);
@@ -658,6 +689,78 @@ svg {
 .tile.now b {
   background: var(--yellow);
   color: var(--ink);
+}
+/* The repair calls stay in sight under the list. */
+.below {
+  padding: 10px 14px calc(12px + env(safe-area-inset-bottom));
+  width: 100%;
+  max-width: 920px;
+  margin: 0 auto;
+  background: #0b0c10;
+}
+.calls {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 76px;
+  text-align: start;
+  border-radius: 7px;
+  background: rgb(255 255 255 / 0.12);
+  overflow: hidden;
+}
+.calls:active {
+  background: rgb(255 255 255 / 0.2);
+}
+.calls .pic {
+  align-self: stretch;
+  flex: none;
+  width: 122px;
+  background-size: 500% 400%;
+  filter: brightness(0.62);
+}
+.calls .lock {
+  position: absolute;
+  left: 0;
+  width: 122px;
+  display: grid;
+  place-items: center;
+}
+.calls .lock svg {
+  width: 42px;
+  height: 42px;
+  stroke-width: 1;
+}
+.calls:enabled .lock {
+  color: var(--yellow);
+}
+.calls > span:not(.pic) {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0 4px;
+}
+.calls strong,
+.calls small {
+  display: block;
+  line-height: 1.15;
+}
+.calls strong {
+  font-size: 23px;
+  overflow-wrap: anywhere;
+}
+.calls small {
+  font-size: 17px;
+  font-weight: 600;
+  color: rgb(255 255 255 / 0.82);
+}
+.calls b {
+  font-size: 23px;
+  padding: 5px 16px 0 0;
+}
+.calls:disabled {
+  color: rgb(255 255 255 / 0.62);
+  cursor: default;
 }
 .rows {
   display: grid;

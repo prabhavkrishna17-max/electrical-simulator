@@ -1,9 +1,9 @@
 import * as T from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { Colour } from './circuit';
+import type { Colour } from './levels';
 
 /** PVC insulation, as in render/board.py. */
-export const PVC: Record<Colour, number> = { L: 0xb51219, N: 0x151518, E: 0x0b7236 };
+export const PVC: Record<Colour, number> = { L: 0xb51219, N: 0x151518, E: 0x0b7236, R: 0xb51219, Y: 0xe0a80c, B: 0x1450b4 };
 export const pvc = (c: number) =>
   new T.MeshPhysicalMaterial({ color: c, roughness: 0.38, clearcoat: 0.35, clearcoatRoughness: 0.18 });
 
@@ -105,8 +105,8 @@ export function strands(r: number, from: number, to: number, mat: T.Material = c
   return m;
 }
 const letters = new Map<string, T.Texture>();
-/** The white marker sleeve near the end of a wire, printed with L, N or E: colour is never the only sign. */
-export function sleeve(c: Colour, r: number) {
+/** The white marker sleeve near the end of a wire, printed with a letter: colour is never the only sign. */
+export function sleeve(c: string, r: number) {
   let t = letters.get(c);
   if (!t) {
     const e = document.createElement('canvas'),

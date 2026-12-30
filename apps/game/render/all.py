@@ -7,7 +7,8 @@ from pathlib import Path
 
 here = Path(__file__).parent
 PLACES = ["bulb", "fan", "tv", "street", "wash", "lights", "sound", "pump", "cooler", "wheel", "home"]
-STEPS = {"fan": {"fan": 8, "blur": 4}, "tv": {"tv": 8}, "wash": {"wash": 12}, "pump": {"pump": 8}, "cooler": {"cooler": 8}}
+NEW = ["temple", "farm", "stairs", "tea", "lorry", "bath", "clinic", "factory", "mill", "stadium"]  # levels 11 to 20 have one order of terminals
+STEPS = {"fan": {"fan": 8, "blur": 4}, "tv": {"tv": 8}, "wash": {"wash": 12}, "pump": {"pump": 8}, "cooler": {"cooler": 8}, "farm": {"farm": 8, "weak": 1}, "bath": {"bath": 4}, "factory": {"factory": 10}, "mill": {"mill": 8}}
 
 
 def jobs(place):
@@ -16,7 +17,8 @@ def jobs(place):
         yield place, state, "wide", 0, 0, 18
         if place != "home":
             yield place, state, "env", 0, 0, 64
-            yield place, state, "row", 1, 0, 30
+            if place not in NEW:
+                yield place, state, "row", 1, 0, 30
         if place == "wheel":
             for part in ("wheel", "cars", "front"):
                 yield place, state, part, 0, 0, 48
@@ -40,6 +42,6 @@ def take(job, out):
 if __name__ == "__main__":
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
-    todo = [j for p in (sys.argv[2:] or PLACES) for j in jobs(p)]
+    todo = [j for p in (sys.argv[2:] or PLACES + NEW) for j in jobs(p)]
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda j: take(j, out), todo))

@@ -13,23 +13,37 @@ beforeEach(() => {
   });
 });
 
-it('remembers finished jobs and keeps the better stars', async () => {
+it('remembers finished levels and keeps the better stars', async () => {
   const { progress, starsFor } = await load();
   expect(progress.done).toBe(0);
-  progress.earn(0, starsFor(1));
-  progress.earn(0, starsFor(4));
-  progress.finish(0);
-  progress.finish(0);
+  expect(progress.finish(0, starsFor(1))).toBe(true);
+  expect(progress.finish(0, starsFor(4))).toBe(false);
   const again = (await load()).progress;
-  expect(again.done).toBe(1);
-  expect(again.stars).toEqual({ 0: 2 }); // finishing the same job twice counts once
+  expect(again.done).toBe(1); // finishing the same level twice counts once
+  expect(again.stars).toEqual({ 0: 2 });
 });
-it('a night of ten jobs ends with a party, and starting again forgets everything', async () => {
-  const { progress } = await load();
-  for (let n = 0; n < 10; n++) progress.finish(n);
+it('ten levels end with a party, and starting again forgets everything', async () => {
+  const { progress, lamps } = await load();
+  for (let n = 0; n < 10; n++) progress.finish(n, 3);
   expect(progress.party).toBe(true);
+  expect(lamps()).toBe(10);
+  progress.party = false;
+  progress.finish(10, 3);
+  expect(lamps()).toBe(1);
   progress.restart();
-  expect((await load()).progress).toMatchObject({ done: 0, party: false, stars: {} });
+  expect((await load()).progress).toMatchObject({ done: 0, calls: 0, extra: 0, party: false, stars: {} });
+});
+it('repair calls open after three levels, count once each, and add their stars', async () => {
+  const { progress } = await load();
+  expect(progress.callsOpen).toBe(false);
+  for (let n = 0; n < 3; n++) progress.finish(n, 3);
+  expect(progress.callsOpen).toBe(true);
+  progress.repaired(0, 2);
+  progress.repaired(0, 3); // the same call again
+  progress.repaired(1, 1);
+  const again = (await load()).progress;
+  expect(again).toMatchObject({ done: 3, calls: 2, extra: 3 });
+  expect(again.total()).toBe(12);
 });
 it('broken or missing memory never stops the game', async () => {
   for (const [k, v] of [
@@ -50,14 +64,21 @@ it('broken or missing memory never stops the game', async () => {
     },
   });
   const other = (await load()).progress;
-  other.finish(0);
+  other.finish(0, 3);
   expect(other.done).toBe(1);
 });
-it('stars from the first version move to their level', async () => {
-  // before, stars were kept under the name of the place, and under fix.<place> for repairs
+it('later nights of the older game become repair calls, and no star is lost', async () => {
+  memory.set('current.done', '23');
+  memory.set('current.stars', JSON.stringify({ 0: 3, 9: 2, 10: 3, 22: 1 }));
+  const { progress } = await load();
+  expect(progress).toMatchObject({ done: 10, calls: 13, stars: { 0: 3, 9: 2 }, extra: 4 });
+  expect(progress.total()).toBe(9);
+  progress.finish(10, 3);
+  expect((await load()).progress).toMatchObject({ done: 11, calls: 13, extra: 4 }); // converted once, not again
+});
+it('stars from the very first version, kept under the name of the place', async () => {
   memory.set('current.done', '23');
   memory.set('current.stars', JSON.stringify({ bulb: 3, fan: 1, 'fix.bulb': 2, 'fix.wheel': 3, nonsense: 3 }));
   const { progress } = await load();
-  expect(progress.stars).toEqual({ 0: 3, 1: 1, 20: 2, 19: 3 });
-  expect(progress.total()).toBe(9);
+  expect(progress).toMatchObject({ done: 10, calls: 13, stars: { 0: 3, 1: 1 }, extra: 5 });
 });

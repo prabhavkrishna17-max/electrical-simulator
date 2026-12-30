@@ -356,13 +356,6 @@ def parts(holder):
     return [bpy.data.objects[n] for n in holder["parts"]]
 
 
-def repaint(holder, mat):
-    for o in parts(holder):
-        o.data = o.data.copy()
-        o.data.materials.clear()
-        o.data.materials.append(mat)
-    return holder
-
 
 # ---------- light ----------
 def lamp(kind, at, power, color=(1, 1, 1), size=0.1, look=None, up=None, spread=None, cone=None):
@@ -412,7 +405,3 @@ def sky(name=None, power=1.0, turn=0.0, color=(0.05, 0.07, 0.12), seen=True, tin
         t.links.new(out, b.inputs["Color"])
     t.links.new(b.outputs[0], o.inputs[0])
     bpy.context.scene.world.cycles_visibility.camera = seen
-
-
-def turned(at, rot):
-    return Matrix.Translation(at) @ Euler(rot).to_matrix().to_4x4()

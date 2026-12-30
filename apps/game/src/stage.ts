@@ -1,7 +1,7 @@
 import * as T from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
-import { BOARD, type Level, type Placed, type Place, type Result } from './circuit';
-import { blocks, DEEP, ground, makeLying, N, settle, TIP, type Block, type Lying } from './lay';
+import { forget, makeGear, type Gear } from './gear';
+import { BOARD, type Level, type Placed, type Place, type Result, type State } from './levels';
+import { blocks, ground, makeLying, mouth, mouths, N, seat, settle, TIP, type Block, type Lying } from './lay';
 import { FILL, Photo, TALL, type View } from './photo';
 import { flowing, pvc, PVC, Rope, sleeve, strands } from './wires';
 import { DRUM, STEP } from './sound';
@@ -14,7 +14,7 @@ const AIM = 4.83,
   HALF = Math.tan((28 * Math.PI) / 180),
   NEAR = 1,
   END = 80;
-const { box: BOX, switch: SW, row: ROW } = BOARD,
+const { box: BOX, row: ROW, side: SIDE } = BOARD,
   { clamp, lerp, smoothstep } = T.MathUtils;
 /** How each machine wakes up: 0 is dark, 1 is full light, by seconds since the power came. */
 const tube = (t: number) =>
@@ -31,6 +31,17 @@ const WAKE: Record<Place, (t: number) => number> = {
   pump: soft(0.09),
   cooler: tube,
   wheel: (t) => Math.min(1, Math.floor(t * 9) / 7),
+  temple: soft(0.1),
+  farm: soft(0.25),
+  stairs: soft(0.07),
+  tea: tube,
+  lorry: soft(0.09),
+  bath: tube,
+  clinic: tube,
+  factory: soft(0.3),
+  mill: soft(0.1),
+  // the big lamps need a moment
+  stadium: (t) => 0.25 * soft(0.1)(t) + 0.75 * soft(0.55)(Math.max(0, t - 0.25)),
 };
 /** The speakers shake with the drum that sound.ts plays. */
 const thump = (t: number) => {
@@ -111,33 +122,6 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
   catcher.receiveShadow = true;
   catcher.renderOrder = 5;
   scene.add(catcher);
-  const plastic = new T.MeshPhysicalMaterial({ color: 0xdde0e4, roughness: 0.4, clearcoat: 0.2, clearcoatRoughness: 0.2 });
-  // the breaker's lever, the neon lamp and the rocker of the wall switch
-  const lever = new T.Group(),
-    grip = new T.MeshPhysicalMaterial({ color: 0x33363c, roughness: 0.38, clearcoat: 0.4, clearcoatRoughness: 0.3 }),
-    knob = new T.Mesh(new RoundedBoxGeometry(0.52, 0.2, 0.42, 4, 0.06), grip),
-    mark = new T.Mesh(new T.BoxGeometry(0.34, 0.03, 0.01), new T.MeshStandardMaterial({ color: 0xf2f0ea, roughness: 0.6 }));
-  knob.position.z = 0.17;
-  mark.position.set(0, 0, 0.381);
-  knob.castShadow = knob.receiveShadow = true;
-  lever.add(knob, mark);
-  for (const y of [-1, 0, 1])
-    for (const side of [-1, 1]) {
-      const rib = new T.Mesh(new RoundedBoxGeometry(0.4, 0.03, 0.03, 2, 0.012), grip);
-      rib.position.set(0, side * 0.1, 0.24 + y * 0.055);
-      lever.add(rib);
-    }
-  lever.position.set(BOX.at[0], BOX.at[1] - 0.02, 0.86);
-  const neonMat = new T.MeshPhysicalMaterial({
-      color: 0x5a1410,
-      roughness: 0.2,
-      clearcoat: 1,
-      emissive: 0xff3a10,
-      emissiveIntensity: 0,
-    }),
-    neon = new T.Mesh(new T.SphereGeometry(0.1, 20, 12), neonMat);
-  neon.scale.z = 0.6;
-  neon.position.set(BOX.at[0] + 1.06, BOX.at[1] + 0.12, 1.02);
   const haze = (c: number, size: number) => {
     const s = new T.Sprite(
       new T.SpriteMaterial({
@@ -155,21 +139,13 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
     s.renderOrder = 15;
     return s;
   };
-  const neonGlow = haze(0xff4a18, 1.1);
-  neonGlow.position.copy(neon.position).setZ(1.1);
-  const rocker = new T.Mesh(rockerShape(), plastic),
-    red = new T.Mesh(new T.PlaneGeometry(0.42, 0.05), new T.MeshStandardMaterial({ color: 0xb8261c, roughness: 0.5 }));
-  red.position.set(0, 0.42, 0.176);
-  rocker.add(red);
-  rocker.position.set(SW.at[0], SW.at[1], 0.3);
-  rocker.castShadow = rocker.receiveShadow = true;
   const soot = new T.Mesh(
     new T.PlaneGeometry(1, 1),
     new T.MeshBasicMaterial({ map: sootTexture(), transparent: true, depthWrite: false, opacity: 0, toneMapped: false }),
   );
   soot.position.z = 0.02;
   soot.renderOrder = 6;
-  scene.add(lever, neon, neonGlow, rocker, soot);
+  scene.add(soot);
   const halo = haze(0xffe2a8, 2.3),
     open = [0, 1, 2, 3, 4].map(() => haze(0xffe2a8, 1.7));
   scene.add(halo, ...open);
@@ -204,8 +180,11 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
     placed: Placed = {},
     held = '',
     over = '',
+    gear: Gear | null = null,
     power = false,
-    pressed = false,
+    /** How the switches and buttons stand. */ state: State = {},
+    /** The breaker that fell because too much hangs on it. */ fell = -1,
+    /** Light when the voltage is too low. */ faint = 1,
     live = -1,
     lit = 0,
     wantLit = false,
@@ -241,24 +220,37 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
     still = false;
     const lying = makeLying(lv);
     solid(6.16, 7.35, 0.02, 0, 3.325, -0.02);
-    solid(BOX.w - 0.06, BOX.h, 0.97, BOX.at[0], BOX.at[1]);
-    if (lv.switched) solid(1.6, 1.48, 0.4, SW.at[0], SW.at[1]);
-    const mouth = (x: number, y: number, small: boolean) => {
-      const [w, h, d, up] = small ? [0.66, 0.62, 0.5, 0.21] : [0.95, 1.36, 0.62, 0.35];
-      solid(w, h - up, d, x, y + up + (h - up) / 2);
-    };
-    for (const h of lv.holes) mouth(h.at[0], h.at[1], h.id === 's.in');
-    if (lv.switched) mouth(SW.out[0], SW.out[1], true);
-    const row = lv.holes.filter((h) => h.id !== 's.in'),
-      first = row.length > 3 ? [...row].sort((a, b) => a.at[0] - b.at[0]).slice(0, 2) : row;
-    solid(0.44, 0.5, 0.5, first.reduce((s, h) => s + h.at[0], 0) / first.length, 6.88);
+    if (lv.box === 'battery') {
+      for (const x of [-0.775, 0.775]) solid(1.44, 1.24, 1.02, x, 0.62);
+      solid(0.98, 1.12, 0.4, -2.35, 0.7);
+    } else solid(BOX.w - 0.06, BOX.h, 0.97, BOX.at[0], BOX.at[1]);
+    if (lv.side) solid(SIDE.w, SIDE.h, 0.79, lv.side[0], lv.side[1]);
+    for (const p of lv.plates) solid(1.6, 1.48, 0.4, p.at[0], p.at[1]);
+    for (const m of mouths(lv)) {
+      const [w, h, d, up] = mouth(m.small);
+      solid(w, h - up, d, m.at[0], m.at[1] + up + (h - up) / 2);
+    }
+    // the machine's cable goes over the top of the board
+    const row = lv.holes.filter((h) => !h.small).map((h) => h.at[0]),
+      over_ = (xs: number[]) => solid(0.44, 0.5, 0.5, xs.reduce((a, b) => a + b, 0) / xs.length, 6.88);
+    if (lv.id === 'temple') {
+      over_([-2.1, -0.7]);
+      over_([0.7, 2.1]);
+    } else if (lv.id === 'farm') over_([...row, 1.4]);
+    else if (lv.id !== 'tea') over_(lv.id === 'lights' ? [...row].sort((a, b) => a - b).slice(0, 2) : row);
+    if (gear) {
+      scene.remove(gear.group);
+      forget(gear);
+    }
+    gear = makeGear(lv, haze);
+    scene.add(gear.group);
     lv.plugs.forEach((p, i) => {
       const lie = lying[i],
         r = lie.r,
         z = lie.base.z,
         mat = pvc(PVC[p.colour]);
       const cu = strands(r * 0.62, -0.12, 0.44),
-        mk = sleeve(p.colour, r),
+        mk = sleeve(p.mark ?? p.colour, r),
         end = new T.Mesh(new T.CylinderGeometry(r * 0.97, r, 0.05, 14), mat);
       end.position.y = -0.1;
       end.castShadow = true;
@@ -291,12 +283,12 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
         lift: new Float64Array(N + 1 + TIP).fill(-1),
         amps: 0,
       };
-      if (p.from === 's.out') {
+      if (p.exit === 'small' || p.exit === 'row') {
         const s = strands(r * 0.62, -0.06, 0.24);
         s.position.set(p.base[0], p.base[1], z);
         fixed.push(s);
       }
-      if (p.from.startsWith('b.')) {
+      if (p.exit === 'above') {
         const [x, y] = p.base,
           s = new Rope(mat, 18).along(
             new T.CatmullRomCurve3(
@@ -317,7 +309,6 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
     });
     pile = [...cables];
     if (fixed.length) scene.add(...fixed);
-    rocker.visible = lv.switched;
   }
   /** All wires together: each one rests on the wires under it. */
   function drape(dt: number) {
@@ -403,7 +394,7 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
       y = Math.min(1 - e, view.y + 0.2 * z);
     view.e = e;
     view.y = y;
-    view.x = !home && lv?.id === 'pump' ? z * clamp(TALL - e * asp, 0, 0.16) : 0;
+    view.x = !home && (lv?.id === 'pump' || lv?.id === 'bath') ? z * clamp(TALL - e * asp, 0, 0.16) : 0;
     photo.view(view); // the water falls at the right edge of the picture
     const q = NEAR * HALF;
     cam.projectionMatrix.makePerspective(q * (view.x - e * asp), q * (view.x + e * asp), q * (y + e), q * (y - e), NEAR, END);
@@ -417,8 +408,7 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
     V.set(x, y, z).project(cam);
     return { x: ((V.x + 1) / 2) * size.w, y: ((1 - V.y) / 2) * size.h };
   };
-  const deep = (id: string) => (id === 's.in' ? DEEP.small : DEEP.row),
-    holeAt = (id: string) => lv.holes.find((h) => h.id === id)!;
+  const holeAt = (id: string) => lv.holes.find((h) => h.id === id)!;
   function blast(x: number, y: number, z: number, k: number) {
     V.set(x, y, z).project(cam);
     flash = k;
@@ -493,8 +483,10 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
       night = order;
       placed = {};
       held = over = '';
-      power = pressed = wantLit = false;
-      live = burning = -1;
+      power = wantLit = false;
+      state = {};
+      faint = 1;
+      live = burning = fell = -1;
       lit = flash = arcing = zoom = wantZoom = 0;
       sparks.clear();
       (soot.material as T.MeshBasicMaterial).opacity = 0;
@@ -517,17 +509,25 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
       still = false;
       wake();
       for (const c of cables) {
-        const h = p[c.id] && holeAt(p[c.id]);
-        c.pos.set(h ? h.at[0] : c.rest.x, h ? h.at[1] : c.rest.y, h ? deep(h.id) : c.rest.z);
+        c.pos.copy(p[c.id] ? seat(holeAt(p[c.id])) : c.rest);
         c.vel.set(0, 0, 0);
         c.lift.fill(-1);
       }
     },
-    /** Current in each wire: light runs along the ones that carry it. */
-    current(amps: Record<string, number>) {
+    /** How the switches stand now, and the current in each wire: light runs along the ones that carry it. */
+    now(to: State, amps: Record<string, number>) {
+      state = to;
       for (const c of cables) c.amps = amps[c.id] ?? 0;
       wantFlow = 1;
+      fade = to.open ? 0.35 : 0;
       run = 0;
+      wake();
+    },
+    /** The machine starts, or stops. */
+    machine(on: boolean) {
+      if (on && !wantLit) live = 0;
+      if (!on) live = -1;
+      wantLit = on;
       wake();
     },
     hold(id: string, x?: number, y?: number) {
@@ -561,19 +561,23 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
       power = on;
       wake();
     },
-    press(on: boolean) {
-      pressed = on;
-      wake();
-    },
     /** Draw again even if nothing seems to move. */
     wake,
-    outcome(r: Result) {
-      const runs = r === 'win' || r === 'swap' || r === 'stuck',
-        top = Q.set(lv.holes[0].at[0] * 0.5, ROW + 0.1, 0.7);
-      if (runs) {
+    /** What the player sees at the end. `runs`: the machine is running now. `breaker`: the one that carries too much. */
+    outcome(r: Result, runs: boolean, breaker = -1) {
+      const cell = lv.box === 'battery',
+        top = Q.set(cell ? 0 : lv.holes[0].at[0] * 0.5, cell ? 1.5 : ROW + 0.1, cell ? 0.9 : 0.7),
+        guard = lv.plates.find((p) => p.kind === 'guard');
+      photo.back = r === 'back';
+      photo.weak = r === 'weak';
+      faint = r === 'weak' ? 0.5 : 1;
+      if (runs || r === 'weak') {
+        if (!wantLit) live = 0;
         wantLit = true;
-        live = 0;
         wantZoom = r === 'win' && !calm ? 1 : 0;
+      } else if (r !== 'pop') {
+        wantLit = false;
+        live = -1;
       }
       if (r === 'boom') {
         shake = 1;
@@ -586,8 +590,9 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
       }
       if (r === 'trip') {
         shake = 0.25;
-        blast(BOX.at[0], BOX.at[1], 1.1, 0.35);
-        sparks.spray(Q.set(BOX.at[0], BOX.at[1], 1.2), 16, { speed: 5, life: 0.4, size: 0.8 });
+        const [x, y, z] = guard ? [guard.at[0] - 0.4, guard.at[1], 0.6] : [BOX.at[0], BOX.at[1], 1.1];
+        blast(x, y, z, 0.35);
+        sparks.spray(Q.set(x, y, z + 0.1), 16, { speed: 5, life: 0.4, size: 0.8 });
       }
       if (r === 'zap') {
         shake = 0.8;
@@ -598,24 +603,39 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
         burning = 0;
         shake = 0.15;
       }
-      power = runs;
+      if (r === 'pop') {
+        // one bright moment, then the lamps are gone
+        wantLit = false;
+        lit = 1.35;
+        live = -1;
+        shake = 0.3;
+        flash = 0.7;
+        photo.blast(flash, 0, 0.6);
+      }
+      if (r === 'over') {
+        fell = breaker;
+        shake = 0.12;
+      }
+      power = runs || r === 'weak' || r === 'over' || r === 'pop' || r === 'cut' || !!(guard && r === 'trip');
       dead = 0;
       still = false;
       wake();
-      if (!runs) fade = 1.5;
+      if (!runs && r !== 'weak') fade = r === 'over' || r === 'pop' ? 0.3 : 1.5;
     },
     calmDown() {
       wantFlow = 0;
       still = false;
       wake();
-      wantLit = power = pressed = false;
-      live = burning = -1;
+      wantLit = power = false;
+      state = {};
+      faint = 1;
+      live = burning = fell = -1;
       arcing = 0;
       wantZoom = 0;
       (soot.material as T.MeshBasicMaterial).opacity *= 0.55;
       for (const c of cables) {
         c.mat.emissiveIntensity = 0;
-        c.mat.color.set(PVC[c.id === 'thin' ? 'L' : lv.plugs.find((p) => p.id === c.id)!.colour]);
+        c.mat.color.set(PVC[lv.plugs.find((p) => p.id === c.id)!.colour]);
       }
     },
     /** One picture. */
@@ -637,7 +657,7 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
       zoom = clamp(zoom + (wantZoom - zoom) * Math.min(1, dt * 1.6), 0, 1);
       look();
       if (live >= 0) live += dt;
-      const goal = wantLit ? (calm ? 1 : WAKE[lv.id](live)) : 0;
+      const goal = wantLit ? faint * (calm ? 1 : WAKE[lv.id](live)) : 0;
       lit = wantLit ? lerp(lit, goal, Math.min(1, dt * 40)) : Math.max(0, lit - dt * 5);
       const beat = lv && !home && lv.id === 'sound' && live > 0 && !calm ? thump(live) : 0;
       if (home) {
@@ -665,10 +685,7 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
         room,
         board,
         catcher,
-        lever,
-        neon,
-        neonGlow,
-        rocker,
+        ...(gear ? [gear.group] : []),
         soot,
         halo,
         ...open,
@@ -677,7 +694,6 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
       ])
         o.visible = !home;
       if (home) for (const c of cables) c.glow.visible = false;
-      if (!home && !lv.switched) rocker.visible = false;
       photo.wheel.visible = !home && lv.id === 'wheel';
       if (!home) {
         const fill = FILL[lv.id] ?? [0, 0, 0];
@@ -687,10 +703,15 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
         if (scene.environment !== (on ? envs.on : envs.off)) scene.environment = on ? envs.on : envs.off;
         shade.opacity = 0.66 - 0.22 * lit;
         const l = Math.min(1, dt * 26);
-        lever.rotation.x = lerp(lever.rotation.x, power ? -0.62 : 0.62, l);
-        neonMat.emissiveIntensity = lerp(neonMat.emissiveIntensity, power ? 5 : 0, l);
-        (neonGlow.material as T.SpriteMaterial).opacity = neonMat.emissiveIntensity * 0.11;
-        rocker.rotation.x = lerp(rocker.rotation.x, pressed ? 0.17 : -0.17, l);
+        for (const h of gear!.handles) {
+          const lever = /^power (\d)/.exec(h.id);
+          h.now = lerp(h.now, lever ? +(power && fell !== +lever[1]) : (state[h.id] ?? 0), l);
+          h.set(h.now);
+        }
+        for (const n of gear!.lamps) {
+          n.now = lerp(n.now, +(power && !!state.cut === n.side), l);
+          n.set(n.now);
+        }
         let moving = false;
         for (const c of cables) if (step(c, dt)) moving = true;
         if (moving || !still) {
@@ -720,7 +741,7 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
   };
   function step(c: Cable, dt: number) {
     const hole = c.id !== held && placed[c.id] ? holeAt(placed[c.id]) : null;
-    if (hole) V.set(hole.at[0], hole.at[1], deep(hole.id));
+    if (hole) V.copy(seat(hole));
     else if (c.id === held) V.copy(c.aim);
     else V.copy(c.rest);
     const free = !hole && c.id !== held;
@@ -795,7 +816,7 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
           [2.78, 6.68],
           [-2.78, -0.05],
           [2.78, -0.05],
-          ...lv.holes.filter((h) => h !== e && h.id !== 's.in').map((h) => [h.at[0], ROW + 0.7]),
+          ...lv.holes.filter((h) => h !== e && !h.small).map((h) => [h.at[0], ROW + 0.7]),
         ];
         arcs.forEach((r, i) => {
           const [x1, y1] = metal[Math.floor(Math.random() * metal.length)],
@@ -865,20 +886,3 @@ const sootTexture = () =>
       g.fillRect(0, 0, 256, 256);
     }
   });
-/** A rocker is hollow in the middle: its two halves lean a little. Its edges are round, so they catch the light. */
-function rockerShape() {
-  const g = new RoundedBoxGeometry(0.67, 0.94, 0.3, 6, 0.05),
-    p = g.attributes.position,
-    n = g.attributes.normal,
-    v = new T.Vector3();
-  for (let i = 0; i < p.count; i++)
-    if (p.getZ(i) > 0.08) {
-      const y = p.getY(i) / 0.47;
-      p.setZ(i, p.getZ(i) + 0.05 * y * y);
-      v.fromBufferAttribute(n, i);
-      v.y -= 0.213 * y * v.z;
-      v.normalize();
-      n.setXYZ(i, v.x, v.y, v.z);
-    }
-  return g;
-}

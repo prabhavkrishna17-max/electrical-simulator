@@ -10,6 +10,19 @@
     "sound": 2000,
     "pump": 750,
     "cooler": 1800,
-    "wheel": 2200
+    "wheel": 2200,
+    "temple": 60,
+    "farm": 1500,
+    "stairs": 40,
+    "kettle": 2000,
+    "oven": 1800,
+    "mixer": 500,
+    "fridge": 200,
+    "lorry": 140,
+    "bath": 2000,
+    "clinic": 300,
+    "factory": 1500,
+    "mill": 3600,
+    "stadium": 6000
   }
 }

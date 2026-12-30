@@ -25,6 +25,9 @@ MOVES = {
     "fan": {"box": (0.1, 0.02, 0.9, 0.3), "steps": 8}, "blur": {"box": (0.1, 0.02, 0.9, 0.3), "steps": 4},
     "tv": {"box": (0.24, 0.15, 0.64, 0.35), "steps": 8}, "wash": {"box": (0.32, 0.19, 0.68, 0.365), "steps": 12},
     "pump": {"box": (0.74, 0.1, 0.94, 0.365), "steps": 8}, "cooler": {"box": (0.24, 0.24, 0.5, 0.345), "steps": 8},
+    "farm": {"box": (0.38, 0.13, 0.9, 0.365), "steps": 8}, "weak": {"box": (0, 0, 1, 0.365), "steps": 1},
+    "bath": {"box": (0.7, 0.08, 0.96, 0.365), "steps": 4}, "factory": {"box": (0, 0.2, 1, 0.33), "steps": places.more.BELT},
+    "mill": {"box": (0, 0.08, 1, 0.42), "steps": places.more.WHEEL_STEPS},
     "front": {"box": (0.28, 0.19, 0.72, 0.36), "steps": 1},
 }
 
@@ -117,7 +120,8 @@ def shoot(place, state, part, out, order=0, step=0, small=1.0, samples=64):
     on = state == "on"
     places.PHASE[0], places.BLUR[0] = (step * math.pi / (6 if part == "blur" else 12), part == "blur")
     places.TURN[0] = step * 2 * math.pi / 12
-    places.FLOW[0] = step
+    places.FLOW[0] = places.more.STEP[0] = step
+    places.more.WEAK[0] = part == "weak"
     places.WHEEL_SHOW[0] = {"front": ("front",)}.get(part, ("legs", "plate"))
     if part in ("wheel", "cars"):
         return sprite(scene, on, part, out, samples)

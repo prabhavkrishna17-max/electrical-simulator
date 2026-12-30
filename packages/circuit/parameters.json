@@ -24,5 +24,16 @@
   "insulationFailure": { "value": 160, "unit": "degC", "source": "IS 1554 (Part 1):1988, short-circuit limit for general purpose PVC. Used in the game as the point where the joint burns.", "verification": "text_read" },
   "thinWireAmps": { "value": 6, "unit": "A", "source": "Game assumption: the most a light-duty wire carries before it burns in the simple game. Not a rating from a standard.", "verification": "planning_default" },
   "workingShare": { "value": 0.9, "unit": "share of supply voltage", "source": "Game assumption: a machine runs only at or above this share", "verification": "planning_default" },
-  "wireTailMm": { "value": 150, "unit": "mm", "source": "Tail per wire end, as in docs/15-worked-example.md; not confirmed on site", "verification": "planning_default" }
+  "wireTailMm": { "value": 150, "unit": "mm", "source": "Tail per wire end, as in docs/15-worked-example.md; not confirmed on site", "verification": "planning_default" },
+  "boxBreakerAmps": { "value": 16, "unit": "A", "source": "Chosen for the game's supply box, printed C16 on the picture", "verification": "planning_default" },
+  "smallBreakerAmps": { "value": 10, "unit": "A", "source": "Chosen for the two breakers of the game's tea shop, printed C10 on the picture", "verification": "planning_default" },
+  "farWireMetres": { "value": 300, "unit": "m", "source": "Chosen for the game's farm: length of the wire from the house to the pump, one way", "verification": "planning_default" },
+  "thickWireResistancePerKm": { "value": 1.83, "unit": "ohm/km", "source": "IS 8130:1984, 10 mm2 plain copper at 20 C", "verification": "text_read" },
+  "weakShare": { "value": 0.5, "unit": "share of rated voltage", "source": "Game assumption: from this share up to workingShare a machine hums or glows weakly but does not do its work", "verification": "planning_default" },
+  "lampBurnShare": { "value": 1.3, "unit": "share of rated voltage", "source": "Game assumption: at this share or more a lamp burns out at once", "verification": "planning_default" },
+  "chainVoltage": { "value": 115, "unit": "V", "source": "Chosen for the game's temple: each chain of lamps is made for half the supply voltage", "verification": "planning_default" },
+  "batteryVoltage": { "value": 12, "unit": "V", "source": "Nominal voltage of one lorry battery; two in series give 24 V", "verification": "planning_default" },
+  "batteryResistance": { "value": 0.01, "unit": "ohm", "source": "Game assumption for a charged lorry battery", "verification": "planning_default" },
+  "generatorResistance": { "value": 1, "unit": "ohm", "source": "Game assumption for a small generator", "verification": "planning_default" },
+  "guardTestResistance": { "value": 2700, "unit": "ohm", "source": "Game assumption for the resistor behind the test button of a safety switch (RCCB)", "verification": "planning_default" }
 }

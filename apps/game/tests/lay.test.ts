@@ -1,11 +1,15 @@
 import { expect, it } from 'vitest';
-import { LEVELS, remix, type Level, type Placed } from '../src/circuit';
+import { LEVELS, ORDERS, remix, type Level, type Placed } from '../src/levels';
 import { blocks, gap, makeLying, putAll, settle } from '../src/lay';
 
 /** Every way to put the plugs into the holes, some of them left loose. */
 function* every(l: Level, i = 0, placed: Placed = {}): Generator<Placed> {
   if (i === l.plugs.length) {
     yield { ...placed };
+    return;
+  }
+  if (placed[l.plugs[i].id]) {
+    yield* every(l, i + 1, placed);
     return;
   }
   yield* every(l, i + 1, placed);
@@ -17,11 +21,12 @@ it('no wire ever passes through another wire or a part, in any wiring of any boa
   let n = 0,
     top = 0;
   for (const base of LEVELS)
-    for (const night of [0, 1]) {
+    for (let night = 0; night < ORDERS(base.id); night++) {
       const l = remix(base, night),
+        given = base.id === 'bulb' ? {} : l.given,
         ws = makeLying(l),
         bs = blocks(l);
-      for (const placed of every(l)) {
+      for (const placed of every(l, 0, given)) {
         putAll(l, ws, placed, 0.12);
         settle(ws, bs);
         n++;
@@ -32,7 +37,7 @@ it('no wire ever passes through another wire or a part, in any wiring of any boa
               if (
                 b.hole &&
                 b.hole !== w.hole &&
-                !(w.id === 'loop' && b.hole === 's.out') &&
+                b.hole !== l.plugs.find((q) => q.id === w.id)!.from &&
                 p.x > b.x0 &&
                 p.x < b.x1 &&
                 p.y > b.y0 &&

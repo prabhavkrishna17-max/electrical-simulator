@@ -1,21 +1,24 @@
-// Plays the built game with real drags and taps. Run: npm run build && npm run e2e [test]
+// Plays the built game with real drags and taps. Run: npm run build && npm run e2e [test ...]
 // Needs Playwright with Chromium. Screenshots go to $SHOTS if set.
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { createServer as sources } from 'vite';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const shots = process.env.SHOTS,
-  only = process.argv[2];
+  only = process.argv.slice(2);
 const browser = await chromium.launch({
   args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 });
 // The game is opened from a web address, as players do. Opened as a file, Chromium sometimes forgets what a test stored.
 const html = readFileSync(new URL('../dist/index.html', import.meta.url), 'utf8');
-/** The same page with every letter `k` times larger, as on a phone set to large text. */
+/** The same page with every letter `k` times larger, as on a phone set to large text. Sizes in em follow their parent by themselves. */
 const large = (k) =>
   html.replace(/<style[^>]*>[^]*?<\/style>/g, (css) =>
-    css.replace(/font-size:\s*([^;}]+)/g, `font-size:calc(($1)*${k})`).replace(/font:\s*700 18px/g, `font:700 ${18 * k}px`),
+    css
+      .replace(/font-size:\s*([^;}]+)/g, (all, v) => (/\dem/.test(v) ? all : `font-size:calc((${v})*${k})`))
+      .replace(/font:\s*700 18px/g, `font:700 ${18 * k}px`),
   );
 const pages = { 1: html };
 const server = createServer((ask, answer) => {
@@ -25,6 +28,11 @@ const server = createServer((ask, answer) => {
 });
 await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
 const url = `http://127.0.0.1:${server.address().port}/`;
+// Which place calls for a repair is the game's choice, so ask the game itself. The wiring below is written by hand.
+const src = await sources({ server: { middlewareMode: true, ws: false }, appType: 'custom', logLevel: 'error' });
+const { call } = await src.ssrLoadModule('/src/jobs.ts'),
+  { LEVELS } = await src.ssrLoadModule('/src/levels.ts');
+await src.close();
 /** The right terminal for each wire, level by level. */
 const RIGHT = [
   { red: 'a.L' },
@@ -37,7 +45,37 @@ const RIGHT = [
   { red: 's.in', loop: 'a.L', black: 'a.N', green: 'a.E' },
   { red: 'a.L', black: 'a.N', green: 'a.E' },
   { red: 's.in', loop: 'a.L', black: 'a.N', green: 'a.E' },
+  { red: 'a.1', link: 'b.1', black: 'b.2' },
+  { red: 'a.L', black: 'a.N' },
+  { one: 't.1', two: 't.2', loop: 'a.L' },
+  { a1: 'kettle.L', a2: 'mixer.L', b1: 'oven.L', b2: 'fridge.L' },
+  { black: 'a.N', link: 'y-', red: 'a.L' },
+  { safeRed: 'a.L', safeBlack: 'a.N' },
+  { red: 'c.1', engine: 'c.2', loop: 'a.L' },
+  { red: 'p.in', loop1: 'q.in', loop2: 'a.L' },
+  { red: 'm.U', yellow: 'm.V', blue: 'm.W' },
+  { red: 'f.1', yellow: 'f.2', blue: 'f.3', black: 'star' },
 ];
+/** How often the player has to press something after the power is on. */
+const PRESSES = { 3: 1, 7: 1, 9: 1, 12: 2, 15: 1, 16: 1, 17: 2 };
+/** One wrong wiring for each ending: level (from 0), wiring, presses until it shows. */
+const ENDS = {
+  dark: [6, { red: 'a.N', thin: 'a.L' }],
+  boom: [5, { red: 'a.L', black: 'a.L2', red2: 'a.N', black2: 'a.N2' }],
+  trip: [4, { red: 'a.L', green: 'a.N', black: 'a.E' }],
+  zap: [4, { red: 'a.E', black: 'a.L', green: 'a.N' }],
+  burn: [6, { thin: 'a.L', black: 'a.N' }],
+  swap: [1, { red: 'a.N', black: 'a.L' }],
+  stuck: [3, { red: 'a.L', loop: 's.in', black: 'a.N' }],
+  pop: [10, { link: 'a.1', red: 'b.1', black: 'b.2' }],
+  weak: [11, { thin: 'a.L', thinBlack: 'a.N' }],
+  half: [12, { one: 'a.L', two: 't.2', loop: 't.1' }, 2],
+  over: [13, { a1: 'kettle.L', a2: 'oven.L', b1: 'mixer.L', b2: 'fridge.L' }],
+  guard: [15, { red: 'a.L', black: 'a.N' }, 1],
+  cut: [16, { red: 'a.L', engine: 'c.1', loop: 'c.2' }, 1],
+  nostop: [17, { red: 'a.L', loop1: 'q.in', loop2: 'p.in' }, 1],
+  back: [18, { yellow: 'm.U', red: 'm.V', blue: 'm.W' }],
+};
 
 async function open(
   name,
@@ -55,6 +93,7 @@ async function open(
     ([l, d]) => {
       if (!localStorage.getItem('current.lang')) {
         localStorage.setItem('current.lang', l);
+        localStorage.setItem('current.version', '2');
         localStorage.setItem('current.done', d);
       }
     },
@@ -121,6 +160,17 @@ async function open(
       for (const [p, h] of Object.entries(map)) await g.drag(p, h);
     },
     power: () => page.click('#power', { timeout: 8000 }),
+    /** Open a level from the list, from wherever we are. */
+    level: async (n) => {
+      if (!(await page.locator('[data-level]').count())) {
+        if (await page.locator('#retry').count()) await page.click('#retry');
+        if (await page.locator('#back').count()) await page.click('#back');
+        if (await page.locator('#map').count()) await page.click('#map');
+      }
+      await page.click(`[data-level="${n}"]`);
+      await page.waitForSelector('#points button');
+      await page.waitForTimeout(120);
+    },
     /** Words that leave the screen, touch the button, or do not fit in it. */
     outside: (sel) =>
       page.evaluate((sel) => {
@@ -136,10 +186,13 @@ async function open(
           if (
             r.left < -1 ||
             r.right > innerWidth + 1 ||
-            (!e.closest('.nights, .rows') && (r.top < -1 || r.bottom > innerHeight + 1))
+            (!e.closest('.nights, .rows, .tile') && (r.top < -1 || r.bottom > innerHeight + 1))
           )
             out.push(`${e.textContent} ${Math.round(r.left)} to ${Math.round(r.right)}`);
         }
+        for (const e of document.querySelectorAll('.calls strong, .calls small'))
+          if (box(e).right > e.parentElement.getBoundingClientRect().right + 1)
+            out.push(`${e.textContent} is too wide for its card`);
         for (const e of document.querySelectorAll('.side span'))
           if (box(e).right > e.closest('button').getBoundingClientRect().right - 4)
             out.push(`${e.textContent} is too wide for its button`);
@@ -152,89 +205,150 @@ async function open(
         return out;
       }, sel),
     press: () => page.click('#press', { timeout: 8000 }),
+    /** Power on, press what has to be pressed, and wait for the end. */
+    run: async (r, presses = 0) => {
+      await g.power();
+      for (let i = 0; i < presses; i++) {
+        await g.press();
+        await page.waitForSelector('#press', { state: 'detached' });
+      }
+      await g.ends(r);
+    },
+    /** Wire the board of this level correctly. */
+    solve: async (level) => {
+      await g.fill(RIGHT[level]);
+      await g.run('win', PRESSES[level]);
+    },
     ends: async (r) => {
       await page.waitForSelector(r === 'win' ? '.won #next' : `.lost.${r} #retry`, { timeout: 10000 });
     },
   };
   return g;
 }
-/** Every ending of one language stays on the screen: on the smallest phone, sideways, and with the large text many people set on their phone. */
-async function bigWords(lang, text = 1) {
-  const ends = [
-    [6, { red: 'a.N', thin: 'a.L' }, 'dark'],
-    [5, { red: 'a.L', black: 'a.L2', red2: 'a.N', black2: 'a.N2' }, 'boom'],
-    [4, { red: 'a.L', green: 'a.N', black: 'a.E' }, 'trip'],
-    [4, { red: 'a.E', black: 'a.L', green: 'a.N' }, 'zap'],
-    [6, { thin: 'a.L', black: 'a.N' }, 'burn'],
-    [1, { red: 'a.N', black: 'a.L' }, 'swap'],
-    [3, { red: 'a.L', loop: 's.in', black: 'a.N' }, 'stuck'],
-    [1, { red: 'a.L', black: 'a.N' }, 'win'],
-  ];
-  const bad = [],
-    small = { width: text > 1 ? 360 : 320, height: text > 1 ? 740 : 568 },
-    flat = { width: 844, height: 390 };
-  const check = async (g, sel) => {
-    for (const v of [small, flat]) {
-      await g.page.setViewportSize(v);
-      await g.page.waitForTimeout(50);
-      await g.shot(v.width, 50);
-      bad.push(...(await g.outside(sel)).map((x) => `${g.name} ${v.width}: ${x}`));
-    }
-  };
-  for (const [done, map, r] of ends) {
-    const g = await open(`${lang}${text > 1 ? '-large' : ''}-${r}`, { lang, done, view: small, text });
-    if (r === 'win') {
-      await check(g, '.logo span, #play, #play small, .side, .side span, .safe');
-      await g.page.setViewportSize(small);
-      await g.page.click('#map');
-      await check(g, 'header h2, .total, .nights h3, .tile strong');
-      await g.page.click('#back');
-      await g.page.click('#settings');
-      await check(g, 'header h2, .row span');
-      await g.page.click('#back');
-      await g.page.setViewportSize(small);
-      await g.page.waitForSelector('#play');
-    }
-    await g.play();
-    await check(g, '.job small, .job h2, .job p');
-    await g.page.setViewportSize(small);
+const small = (text) => ({ width: text > 1 ? 360 : 320, height: text > 1 ? 740 : 568 }),
+  flat = { width: 844, height: 390 };
+/** Notes everything that does not fit: on the smallest phone, sideways, and with the large text many people set on their phone. */
+async function check(g, sel, bad, text) {
+  for (const v of [flat, small(text)]) {
+    await g.page.setViewportSize(v);
     await g.page.waitForTimeout(50);
-    await g.fill(map);
-    if (r === 'win') {
-      await check(g, '.go');
-      await g.page.setViewportSize(small);
-      await g.page.waitForTimeout(50);
-    }
-    await g.power();
-    await g.ends(r);
-    await check(g, '.slam, .why, .go, .side');
-    assert.deepEqual(g.errors, []);
-    await g.page.context().close();
+    await g.shot(`${bad.at}-${v.width}`, 50);
+    bad.push(...(await g.outside(sel)).map((x) => `${g.name} ${bad.at} ${v.width}: ${x}`));
   }
-  assert.deepEqual(bad, []);
-  return open('words');
+}
+/** The first screen, the list of levels and the settings. */
+async function sheets(lang, text = 1) {
+  const bad = [],
+    g = await open(`sheets-${lang}${text > 1 ? '-large' : ''}`, { lang, done: 12, view: small(text), text });
+  bad.at = 'lobby';
+  await check(g, '.logo span, #play, #play small, .side, .side span, .safe', bad, text);
+  await g.page.click('#map');
+  bad.at = 'levels';
+  await check(g, 'header h2, .total, .nights h3, .tile strong, .tile em, .calls, .calls strong, .calls small', bad, text);
+  await g.page.click('#back');
+  await g.page.click('#settings');
+  bad.at = 'settings';
+  await check(g, 'header h2, .row span', bad, text);
+  assert.deepEqual([...bad], []);
+  return g;
+}
+/** What each mistake says: the first or the second half of them. */
+async function endings(lang, part, text = 1) {
+  const bad = [],
+    g = await open(`ends-${lang}${part}${text > 1 ? '-large' : ''}`, { lang, done: 20, view: small(text), text });
+  for (const [r, [level, map, presses]] of Object.entries(ENDS).slice(part * 8, part * 8 + 8)) {
+    bad.at = r;
+    await g.level(level);
+    await g.fill(map);
+    await g.run(r, presses);
+    await check(g, '.slam, .why, .go, .side', bad, text);
+  }
+  assert.deepEqual([...bad], []);
+  return g;
+}
+/** Five levels in a row, as a player does them. Task, button, press and win of each one must fit the phone. */
+async function walk(lang, from, text = 1) {
+  const g = await open(`walk-${lang}${from}`, { lang, done: from, view: small(text), text }),
+    bad = [];
+  await g.play();
+  for (let i = from; i < from + 5; i++) {
+    bad.at = `level${i + 1}`;
+    await check(g, '.job small, .job h2, .job p', bad, text);
+    await g.fill(RIGHT[i]);
+    await check(g, '.go', bad, text);
+    await g.power();
+    for (let k = 0; k < (PRESSES[i] ?? 0); k++) {
+      await g.page.waitForSelector('#press', { timeout: 8000 });
+      bad.at = `press${i + 1}`;
+      if (!k) await check(g, '.job small, .job h2, .job p', bad, text);
+      await g.press();
+      await g.page.waitForSelector('#press', { state: 'detached' });
+    }
+    await g.ends('win');
+    bad.at = `won${i + 1}`;
+    await check(g, '.slam, .why, .why strong, .sum, .go, .side', bad, text);
+    await g.page.click('#next');
+    if (i % 10 < 9) await g.page.waitForSelector('#points button');
+    await g.page.waitForTimeout(100);
+  }
+  assert.deepEqual([...bad], []);
+  if (from % 10) assert.equal(await g.page.getAttribute('#lamps', 'data-lit'), '10'); // ten levels end with a party
+  await g.shot('party');
+  return g;
+}
+/** Repair calls: every board arrives with a mistake inside; power is offered only after something was changed. */
+async function repairs(from, to, lang) {
+  const g = await open(`repairs${from}`, { lang, done: 20 });
+  await g.page.evaluate((n) => localStorage.setItem('current.calls', n), String(from));
+  await g.page.reload();
+  await g.play(); // all levels are done: Play answers the next call
+  for (let i = from; i < to; i++) {
+    const place = LEVELS.findIndex((l) => l.id === call(i, 20).level.id);
+    assert.equal(await g.page.locator('#power').count(), 0, `call ${i}`);
+    assert.match(await g.page.textContent('.job small'), new RegExp(` ${i + 1}$`));
+    await g.shot(i);
+    await g.fill(place ? RIGHT[place] : { red: 'a.L', black: 'a.N' });
+    await g.run('win', PRESSES[place]);
+    assert.equal(await g.page.locator('.stars .on').count(), 3);
+    await g.page.click('#next');
+    await g.page.waitForSelector('#points button');
+    await g.page.waitForTimeout(100);
+  }
+  assert.equal(await g.page.evaluate(() => localStorage.getItem('current.calls')), String(to));
+  await g.page.click('#back');
+  await g.page.click('#map');
+  assert.match(await g.page.textContent('.total'), /^30$/);
+  return g;
+}
+/** After each mistake the player can go on: the wrong wires come out, and the level can be won with a star less. */
+async function again(ends) {
+  const g = await open(ends[0], { done: 20 });
+  for (const r of ends) {
+    const [level, map, presses] = ENDS[r];
+    await g.level(level);
+    await g.fill(map);
+    await g.run(r, presses);
+    await g.shot(r, 700);
+    await g.page.click('#retry');
+    assert.equal(await g.page.locator('#power').count(), 0, r);
+    await g.solve(level);
+    assert.equal(await g.page.locator('.stars .on').count(), 2);
+  }
+  return g;
 }
 const tests = {
-  async wholeVillage() {
-    // all ten levels in one go, in Tamil
-    const g = await open('village', { lang: 'ta' });
-    await g.shot('lobby');
-    await g.play();
-    for (const [i, map] of RIGHT.entries()) {
-      await g.fill(map);
-      await g.power();
-      if ([3, 7, 9].includes(i)) await g.press();
-      await g.ends('win');
-      await g.page.click('#next');
-      if (i < 9) await g.page.waitForSelector('#points button');
-      await g.page.waitForTimeout(100);
-    }
-    assert.equal(await g.page.getAttribute('#lamps', 'data-lit'), '10');
-    await g.shot('party');
-    await g.play();
-    assert.ok(await g.page.locator('[data-p="red"]').count());
-    return g; // a new night begins
-  },
+  walkTa0: () => walk('ta', 0),
+  walkTa5: () => walk('ta', 5),
+  walkTa10: () => walk('ta', 10, 1.3),
+  walkTa15: () => walk('ta', 15, 1.3),
+  walkHi0: () => walk('hi', 0),
+  walkHi5: () => walk('hi', 5),
+  walkHi10: () => walk('hi', 10, 1.3),
+  walkHi15: () => walk('hi', 15, 1.3),
+  walkEn0: () => walk('en', 0, 1.3),
+  walkEn5: () => walk('en', 5, 1.3),
+  walkEn10: () => walk('en', 10),
+  walkEn15: () => walk('en', 15),
   async mistakes() {
     // each mistake shows its own ending, and only wrong wires come out
     const g = await open('oops', { done: 1 });
@@ -249,26 +363,8 @@ const tests = {
     await g.ends('win');
     return g;
   },
-  async dangers() {
-    for (const [done, map, r] of [
-      [5, { red: 'a.L', black: 'a.L2', red2: 'a.N', black2: 'a.N2' }, 'boom'],
-      [4, { red: 'a.E', black: 'a.L', green: 'a.N' }, 'zap'],
-      [6, { thin: 'a.L', black: 'a.N' }, 'burn'],
-      [3, { red: 'a.L', loop: 's.in', black: 'a.N' }, 'stuck'],
-      [4, { red: 'a.L', green: 'a.N', black: 'a.E' }, 'trip'],
-    ]) {
-      const g = await open(r, { done });
-      await g.play();
-      await g.fill(map);
-      await g.shot('wired');
-      await g.power();
-      await g.ends(r);
-      await g.shot('end', 700);
-      assert.deepEqual(g.errors, []);
-      await g.page.context().close();
-    }
-    return open('dangers');
-  },
+  again: () => again(['pop', 'half', 'over', 'guard']),
+  againToo: () => again(['cut', 'nostop', 'back', 'zap']),
   async fingers() {
     // a real touch drag on a small phone, on the level with the most wires
     const g = await open('touch', { lang: 'ta', done: 9, view: { width: 360, height: 640 }, touch: true }),
@@ -320,12 +416,24 @@ const tests = {
     await g.ends('win');
     return g;
   },
-  wordsTa: () => bigWords('ta'),
-  wordsHi: () => bigWords('hi'),
-  wordsEn: () => bigWords('en'),
-  largeTa: () => bigWords('ta', 1.3),
-  largeHi: () => bigWords('hi', 1.3),
-  largeEn: () => bigWords('en', 1.3),
+  sheetsTa: () => sheets('ta'),
+  endsTa0: () => endings('ta', 0),
+  endsTa1: () => endings('ta', 1),
+  sheetsTaLarge: () => sheets('ta', 1.3),
+  endsTa0Large: () => endings('ta', 0, 1.3),
+  endsTa1Large: () => endings('ta', 1, 1.3),
+  sheetsHi: () => sheets('hi'),
+  endsHi0: () => endings('hi', 0),
+  endsHi1: () => endings('hi', 1),
+  sheetsHiLarge: () => sheets('hi', 1.3),
+  endsHi0Large: () => endings('hi', 0, 1.3),
+  endsHi1Large: () => endings('hi', 1, 1.3),
+  sheetsEn: () => sheets('en'),
+  endsEn0: () => endings('en', 0),
+  endsEn1: () => endings('en', 1),
+  sheetsEnLarge: () => sheets('en', 1.3),
+  endsEn0Large: () => endings('en', 0, 1.3),
+  endsEn1Large: () => endings('en', 1, 1.3),
   async offline() {
     // the game asks the network for nothing, and brings its own letters
     const g = await open('offline', { lang: 'ta', done: 3 }),
@@ -348,25 +456,8 @@ const tests = {
     await g.play();
     return g;
   },
-  async repairs() {
-    // the second night: every board arrives with a mistake inside; power is offered only after something was changed
-    const g = await open('repairs', { lang: 'hi', done: 10 });
-    await g.play();
-    for (const [i, map] of RIGHT.entries()) {
-      assert.equal(await g.page.locator('#power').count(), 0, `job ${i}`);
-      await g.shot(i);
-      await g.fill(i ? map : { red: 'a.L', black: 'a.N' });
-      await g.power();
-      if ([3, 7, 9].includes(i)) await g.press();
-      await g.ends('win');
-      assert.equal(await g.page.locator('.stars .on').count(), 3);
-      await g.page.click('#next');
-      if (i < 9) await g.page.waitForSelector('#points button');
-      await g.page.waitForTimeout(100);
-    }
-    assert.equal(await g.page.getAttribute('#lamps', 'data-lit'), '10');
-    return g;
-  },
+  repairs: () => repairs(0, 10, 'hi'),
+  moreRepairs: () => repairs(10, 20, 'ta'),
   async stars() {
     // one star less for each mistake; a finished place can be played again for a better result, and the night stays where it was
     const g = await open('stars', { done: 2 });
@@ -381,8 +472,9 @@ const tests = {
     assert.equal(await g.page.locator('.stars .on').count(), 2);
     await g.page.click('#map'); // from here straight to the list of levels
     const on = (n) => g.page.locator(`[data-level="${n}"] .stars .on`).count();
-    assert.equal(await g.page.locator('.tile').count(), 20); // this night and the next
+    assert.equal(await g.page.locator('.tile').count(), 20);
     assert.equal(await g.page.locator('.tile[disabled]').count(), 16);
+    assert.ok(await g.page.locator('#calls').isEnabled()); // three levels are done: people begin to call
     assert.equal(await g.page.locator('.tile.now b').textContent(), '4');
     assert.equal(await on(2), 2);
     assert.match(await g.page.textContent('.total'), /^2$/);
@@ -521,18 +613,24 @@ const tests = {
   },
 };
 let failed = 0;
-for (const [name, run] of Object.entries(tests))
-  if (!only || only === name) {
-    try {
-      const g = await run();
-      assert.deepEqual(g.errors, []);
-      await g.page.context().close();
-      console.log('ok  ', name);
-    } catch (e) {
-      failed++;
-      console.log('FAIL', name, e.message.slice(0, 400));
+const queue = Object.entries(tests).filter(([name]) => !only.length || only.includes(name));
+/** Two tests at a time: every page draws its 3D picture on the processor here. */
+await Promise.all(
+  Array.from({ length: Number(process.env.JOBS ?? 2) }, async () => {
+    for (let next = queue.shift(); next; next = queue.shift()) {
+      const [name, run] = next;
+      try {
+        const g = await run();
+        assert.deepEqual(g.errors, []);
+        await g.page.context().close();
+        console.log('ok  ', name);
+      } catch (e) {
+        failed++;
+        console.log('FAIL', name, e.message.slice(0, 1200));
+      }
     }
-  }
+  }),
+);
 await browser.close();
 process.exit(failed ? 1 : 0);
 export {};

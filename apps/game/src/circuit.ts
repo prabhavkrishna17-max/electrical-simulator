@@ -1,272 +1,199 @@
 import { P } from '../../../packages/circuit/parameters';
 import { isLeak, isShortCircuit } from '../../../packages/circuit/protection';
-import { EARTH, solve, type Branch } from '../../../packages/circuit/solver';
-import machines from './machines.json';
-
-/** Red carries power, black takes it back, green is earth. */
-export type Colour = 'L' | 'N' | 'E';
-export type Place = keyof typeof machines.watts;
-type XY = [number, number];
-export interface Hole {
-  id: string;
-  node: string;
-  want: Colour;
-  at: XY;
-}
-/** A wire that is already fixed at one end. The player only ever moves the loose plug. */
-export interface Plug {
-  id: string;
-  colour: Colour;
-  from: string;
-  base: XY;
-  rest: XY;
-  thin?: boolean;
-  goal?: string;
-}
-export interface Level {
-  id: Place;
-  machines: string[];
-  earth: boolean;
-  switched: boolean;
-  holes: Hole[];
-  plugs: Plug[];
-}
-/** Which hole each plug is in. */
-export type Placed = Record<string, string>;
-export type Result = 'win' | 'dark' | 'boom' | 'trip' | 'zap' | 'burn' | 'swap' | 'stuck';
-
-/** The board, in units of 27.7 mm: supply box at the bottom, the machine's terminals at the top, a switch on the left. render/board.py builds the same board. */
-export const BOARD = {
-  box: { at: [0, 0.75], w: 3, h: 1.5 },
-  row: 4.8,
-  switch: { at: [-1.9, 3.75], in: [-2.35, 2.55], out: [-1.45, 2.55] },
-} as const;
-const ROW = BOARD.row,
-  SW = BOARD.switch;
-const spread = (n: number, gap: number) => Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * gap);
-
-function make(id: Place, o: { order: Colour[]; sw?: boolean; heavy?: boolean; two?: boolean; fixed?: boolean }): Level {
-  const { order, sw = false, heavy = false, two = false } = o;
-  const xs = spread(order.length, two ? 1.3 : sw && order.length > 2 ? 1.4 : 1.55).map((x) => x + (sw ? 0.85 : 0)),
-    seen: Record<string, number> = {};
-  const holes: Hole[] = order.map((c, i) => {
-    const k = (seen[c] = (seen[c] ?? 0) + 1);
-    return { id: `a.${c}${k > 1 ? k : ''}`, node: `a.${c}`, want: c, at: [xs[i], ROW] };
-  });
-  if (sw) holes.push({ id: 's.in', node: 's.in', want: 'L', at: [...SW.in] });
-  const plugs: Plug[] = [];
-  const add = (p: Omit<Plug, 'base' | 'rest'> & { base?: XY; rest?: XY }) => plugs.push({ base: [0, 0], rest: [0, 0], ...p });
-  add({ id: 'red', colour: 'L', from: 'src.L', goal: sw ? 's.in' : 'a.L' });
-  if (heavy) add({ id: 'thin', colour: 'L', from: 'src.L', thin: true });
-  if (!o.fixed) add({ id: 'black', colour: 'N', from: 'src.N', goal: 'a.N' });
-  if (order.includes('E')) add({ id: 'green', colour: 'E', from: 'src.E', goal: 'a.E' });
-  // the wires that come up out of the supply box
-  const up = plugs.length,
-    bx = spread(up, 0.5),
-    rests: XY[] = sw
-      ? ([
-          [
-            [0.1, 2.75],
-            [1.6, 2.75],
-          ],
-          [
-            [-0.1, 2.6],
-            [1.15, 3.1],
-            [2.35, 2.7],
-          ],
-          [
-            [-0.35, 2.5],
-            [0.75, 3.1],
-            [1.8, 2.6],
-            [2.7, 3.25],
-          ],
-        ][up - 2] as XY[])
-      : up > 3
-        ? [
-            [-2.2, 3],
-            [-0.75, 2.6],
-            [0.75, 2.6],
-            [2.2, 3],
-          ]
-        : spread(up, up > 2 ? 1.6 : 1.5).map((x) => [x, 2.9] as XY);
-  plugs.forEach((p, i) => {
-    p.base = [bx[i], 1.5];
-    p.rest = rests[i];
-  });
-  if (sw) add({ id: 'loop', colour: 'L', from: 's.out', goal: 'a.L', base: [...SW.out], rest: [-0.5, 3.7] });
-  if (two) {
-    add({ id: 'red2', colour: 'L', from: 'b.L', goal: 'a.L', base: [-2.85, 6.6], rest: [-2.3, 3.3] });
-    add({ id: 'black2', colour: 'N', from: 'b.N', goal: 'a.N', base: [2.85, 6.6], rest: [2.3, 3.3] });
-  }
-  return { id, machines: two ? ['a', 'b'] : ['a'], earth: order.includes('E'), switched: sw, holes, plugs };
-}
-
-export const LEVELS: Level[] = [
-  { ...make('bulb', { order: ['L', 'N'], fixed: true }) },
-  make('fan', { order: ['L', 'N'] }),
-  make('tv', { order: ['N', 'L'] }),
-  make('street', { order: ['N', 'L'], sw: true }),
-  make('wash', { order: ['E', 'L', 'N'] }),
-  make('lights', { order: ['L', 'N', 'L', 'N'], two: true }),
-  make('sound', { order: ['N', 'L'], heavy: true }),
-  make('pump', { order: ['L', 'E', 'N'], sw: true }),
-  make('cooler', { order: ['N', 'E', 'L'], heavy: true }),
-  make('wheel', { order: ['E', 'N', 'L'], sw: true, heavy: true }),
-];
-/** The first level has its black wire connected already, so there is one thing to do. */
-export const GIVEN: Partial<Record<Place, Placed>> = { bulb: { black: 'a.N' } };
-LEVELS[0].plugs.push({ id: 'black', colour: 'N', from: 'src.N', base: [0.25, 1.5], rest: [1, 2.9], goal: 'a.N' });
-LEVELS[0].plugs[0].base = [-0.25, 1.5];
-LEVELS[0].plugs[0].rest = [-0.9, 2.9];
+import { solve } from '../../../packages/circuit/solver';
+import type { Level, Miss, Part, Placed, Result, State } from './levels';
 
 export const ready = (l: Level, placed: Placed) => l.holes.every((h) => Object.values(placed).includes(h.id));
 
-function measure(l: Level, placed: Placed, closed: boolean) {
-  const node = Object.fromEntries(l.holes.map((h) => [h.id, h.node])),
-    ohms = P.supplyVoltage ** 2 / machines.watts[l.id];
-  const b: Branch[] = [
-    { id: 'live', a: EARTH, b: 'src.L', ohms: P.supplyPhaseResistance, emf: P.supplyVoltage },
-    { id: 'neutral', a: EARTH, b: 'src.N', ohms: P.supplyNeutralResistance },
-    { id: 'earth', a: EARTH, b: 'src.E', ohms: P.earthElectrodeResistance },
-  ];
-  for (const m of l.machines) b.push({ id: m, a: `${m}.L`, b: `${m}.N`, ohms });
-  if (l.switched && closed) b.push({ id: 'switch', a: 's.in', b: 's.out', ohms: P.contactResistance });
-  for (const p of l.plugs)
-    if (placed[p.id]) b.push({ id: `wire ${p.id}`, a: p.from, b: node[placed[p.id]], ohms: P.contactResistance });
-  const { volts, amps } = solve(b, P.strayLeakageConductance),
-    v = (n: string) => volts[n] ?? 0;
+/** Alternating voltages that are turned against each other: solved twice, once for each of the two directions they are drawn in. */
+function phasors(parts: Part[]) {
+  const along = (f: (turn: number) => number) =>
+    solve(
+      parts.map(({ turn = 0, emf, ...b }) => (emf === undefined ? b : { ...b, emf: emf * f(turn) })),
+      P.strayLeakageConductance,
+    );
+  const x = along(Math.cos),
+    y = parts.some((b) => b.turn) ? along(Math.sin) : null;
   return {
-    live: amps.live,
-    neutral: -amps.neutral,
-    body: l.earth ? Math.abs(v('a.E')) : 0,
-    works: l.machines.map((m) => Math.abs(v(`${m}.L`) - v(`${m}.N`)) >= P.supplyVoltage * P.workingShare),
-    /** Live even at the side that should be at rest. */
-    swapped: l.machines.some((m) => Math.abs(v(`${m}.N`)) > P.touchVoltageLimit),
-    /** Current in each loose wire, positive from its fixed end to its plug. */
-    wires: Object.fromEntries(l.plugs.filter((p) => placed[p.id]).map((p) => [p.id, amps[`wire ${p.id}`] ?? 0])) as Record<
-      string,
-      number
-    >,
-    thin: Math.max(0, ...l.plugs.filter((p) => p.thin && placed[p.id]).map((p) => Math.abs(amps[`wire ${p.id}`]))),
+    volt: (n: string) => [x.volts[n] ?? 0, y?.volts[n] ?? 0],
+    amp: (id: string) => [x.amps[id] ?? 0, y?.amps[id] ?? 0],
   };
 }
-type Fault = Exclude<Result, 'win'> | null;
-const fault = (s: ReturnType<typeof measure>): Fault =>
-  isShortCircuit(Math.abs(s.live))
+const long = ([x, y]: number[]) => Math.hypot(x, y),
+  sum = (vs: number[][]) => vs.reduce(([a, b], [x, y]) => [a + x, b + y], [0, 0]);
+/** Resistance of a wire on its way, and of its two ends. */
+const wireOhms = (metres: number, thin: boolean) =>
+  P.contactResistance + (metres / 1000) * (thin ? P.wireResistancePerKm : P.thickWireResistancePerKm);
+
+function measure(l: Level, placed: Placed, state: State) {
+  const node = Object.fromEntries(l.holes.map((h) => [h.id, h.node])),
+    used = l.plugs.filter((p) => placed[p.id]),
+    net = l.net(state);
+  const { volt, amp } = phasors([
+    ...net,
+    ...l.loads.map((m) => ({ id: m.id, a: m.a, b: m.b, ohms: m.volts ** 2 / m.watts })),
+    ...used.map((p) => ({
+      id: `wire ${p.id}`,
+      a: p.from,
+      b: node[placed[p.id]],
+      ohms: wireOhms(p.metres ?? 0, p.size === 'thin'),
+    })),
+  ]);
+  const between = (a: string, b: string) => {
+      const [p, q] = [volt(a), volt(b)];
+      return Math.hypot(p[0] - q[0], p[1] - q[1]);
+    },
+    wire = (id: string) => amp(`wire ${id}`),
+    sources = net.filter((b) => b.emf).map((b) => amp(b.id)),
+    grounded = net.some((b) => b.id === 'neutral');
+  const shares = l.loads.map((m) => between(m.a, m.b) / m.volts);
+  let backwards = false;
+  if (l.motor) {
+    const [u, v] = l.motor.map((n) => volt(n));
+    backwards = u[0] * v[1] - u[1] * v[0] > 0; // the second phase must come after the first
+  }
+  return {
+    short: sources.some((i) => isShortCircuit(long(i))),
+    body: l.holes.some((h) => h.node === 'a.E') ? long(volt('a.E')) : 0,
+    /** Whatever goes out and does not come back on black has found another way. */
+    leak: grounded && isLeak(long(sum([...sources, amp('neutral')])), 0),
+    guard: net.some((b) => b.id === 'guard L') && isLeak(long(sum([amp('guard L'), amp('guard N')])), 0),
+    burn: used.some((p) => p.size === 'thin' && long(wire(p.id)) > P.thinWireAmps),
+    /** Which breaker carries too much. */
+    over: l.breakers.findIndex(
+      (b) => (b.wires ? long(sum(b.wires.map(wire))) : Math.max(0, ...sources.map(long))) > b.amps * P.mcbThermalPickup,
+    ),
+    shares,
+    works: shares.map((s) => s >= P.workingShare),
+    /** Live even at the side that should be at rest. */
+    swapped: l.loads.some((m) => m.rest && long(volt(m.rest)) > P.touchVoltageLimit),
+    backwards,
+    /** Current in each loose wire, positive from its fixed end to its plug. In three phases only its size is known. */
+    wires: Object.fromEntries(
+      used.map((p) => {
+        const [x, y] = wire(p.id),
+          size = Math.hypot(x, y);
+        return [p.id, y ? (p.colour === 'N' ? -size : size) : x];
+      }),
+    ) as Record<string, number>,
+    watts: l.loads.reduce((w, m, i) => w + shares[i] ** 2 * m.watts, 0),
+  };
+}
+type Look = ReturnType<typeof measure>;
+const fault = (s: Look): Miss | null =>
+  s.short
     ? 'boom'
     : s.body > P.touchVoltageLimit
       ? 'zap'
-      : isLeak(s.live, s.neutral)
+      : s.leak || s.guard
         ? 'trip'
-        : s.thin > P.thinWireAmps
+        : s.burn
           ? 'burn'
-          : null;
-/** What happens the moment the power comes on, before anyone presses the switch. */
-export function atPowerOn(l: Level, placed: Placed): Fault {
-  const s = measure(l, placed, false);
-  return fault(s) ?? (s.works.some(Boolean) ? 'stuck' : null);
-}
-/** Power on, and the switch pressed if there is one. The circuit decides; nothing here looks at the right answer. */
-export function judge(l: Level, placed: Placed): Result {
-  const early = l.switched ? atPowerOn(l, placed) : null;
-  if (early) return early;
-  const on = measure(l, placed, true),
-    bad = fault(on);
-  if (bad) return bad;
-  if (!on.works.every(Boolean)) return 'dark';
-  return on.swapped || (l.switched && measure(l, placed, false).swapped) ? 'swap' : 'win';
-}
-/** The same job with the holes and plugs in other places, for the next night. */
-export function remix(l: Level, night: number): Level {
-  night %= 2; // each board was photographed with its terminals in two orders
-  const row = l.holes.filter((h) => h.id !== 's.in'),
-    up = l.plugs.filter((p) => p.from.startsWith('src'));
-  const moved = <O>(xs: O[], x: O, by: number) => xs[(xs.indexOf(x) + by) % xs.length];
-  return {
-    ...l,
-    holes: l.holes.map((h) => (row.includes(h) ? { ...h, at: moved(row, h, night).at } : h)),
-    plugs: l.plugs.map((p) => (up.includes(p) ? { ...p, rest: moved(up, p, night).rest } : p)),
-  };
-}
-/** Only for help after a mistake: the plugs that sit in a wrong hole. */
-export const wrong = (l: Level, placed: Placed) =>
-  l.plugs.filter((p) => placed[p.id] && l.holes.find((h) => h.id === placed[p.id])!.node !== p.goal).map((p) => p.id);
+          : s.shares.some((v) => v >= P.lampBurnShare)
+            ? 'pop'
+            : s.over >= 0
+              ? 'over'
+              : null;
 
-/** The current in every wire, in amperes, from the fixed end to the plug. `closed`: the wall switch is pressed. */
-export const currents = (l: Level, placed: Placed, closed: boolean) => measure(l, placed, closed).wires;
-
-// ---------- jobs ----------
-export interface Job {
-  n: number;
-  level: Level;
-  /** Which of the two photographed terminal orders. */ order: number;
-  kind: 'wire' | 'repair';
-  /** How the board looks when the player arrives. */ start: Placed;
-  /** Plugs that cannot be moved. */ fixed: string[];
-  symptom: Exclude<Result, 'win'> | null;
+/** One moment after the power has come on. */
+export interface Moment {
+  /** The button that has to be pressed to get here. */ press?: string;
+  state: State;
+  /** Does everything run now? */ runs: boolean;
+  /** What each machine gets, as a share of what it needs. */ shares: number[];
+  /** Current in every wire, in amperes, from the fixed end to the plug. */ amps: Record<string, number>;
+  watts: number;
+  /** The breaker that fell because too much hangs on it. */ over: number;
+  /** Only the last moment has one. */ result?: Result;
 }
-export interface Mistake {
-  placed: Placed;
-  result: Exclude<Result, 'win'>;
-  moves: number;
-}
-
-/** Every way a careless electrician could have left this board: one or two plugs wrong, or one plug left loose. The circuit names the result. */
-export function mistakes(l: Level): Mistake[] {
-  const out: Mistake[] = [],
-    add = (placed: Placed, moves: number) => {
-      const result = judge(l, placed);
-      if (result !== 'win') out.push({ placed, result, moves });
-    };
-  const fill = (i: number, placed: Placed) => {
-    if (i === l.holes.length) {
-      const moves = wrong(l, placed).length;
-      if (moves) add({ ...placed }, moves);
-      else
-        for (const id of Object.keys(placed)) {
-          const { [id]: _, ...rest } = placed;
-          add(rest, 1);
-        }
-      return;
+/**
+ * What happens on this board from the moment the power comes on, until something goes wrong or everything is done.
+ * The circuit decides; nothing here looks at the right answer.
+ */
+export function play(l: Level, placed: Placed): Moment[] {
+  const out: Moment[] = [];
+  let state: State = l.start?.find((s) => measure(l, placed, s).works.every(Boolean)) ?? l.start?.[0] ?? {},
+    swapped = false;
+  for (const step of l.steps) {
+    state = step.to(state);
+    let s = measure(l, placed, state);
+    const opened = s.guard;
+    let result: Miss | null = null;
+    if (opened) {
+      // the safety switch lets go; whatever still runs is not behind it
+      state = { ...state, open: 1 };
+      const wires = s.wires;
+      s = { ...measure(l, placed, state), wires };
+      if (!state.test) result = 'trip';
     }
-    for (const p of l.plugs) if (!placed[p.id]) fill(i + 1, { ...placed, [p.id]: l.holes[i].id });
-  };
-  fill(0, {});
-  return out.filter((m) => m.moves <= 2);
-}
-/** The same small number for the same job, so a job can be opened again. */
-const pick = (n: number, of: number) => (Math.imul(n + 7, 2654435761) >>> 8) % of;
-const plans = new Map<number, Mistake[]>();
-/** The mistakes of one night, one for each place. Every kind of mistake gets its turn before one comes back. */
-function plan(night: number): Mistake[] {
-  const known = plans.get(night);
-  if (known) return known;
-  const used: Record<string, number> = {};
-  const chosen = LEVELS.map((base, i) => {
-    const all = mistakes(remix(base, night));
-    const kinds = [...new Set(all.map((m) => m.result))].sort();
-    const order = kinds.map((_, k) => kinds[(k + i + night) % kinds.length]);
-    const kind = order.reduce((a, b) => ((used[b] ?? 0) < (used[a] ?? 0) ? b : a));
-    used[kind] = (used[kind] ?? 0) + 1;
-    const same = all.filter((m) => m.result === kind);
-    // the first repair night has one mistake at a time where that is possible, later nights may have two
-    const fewest = Math.min(...same.map((m) => m.moves));
-    const pool = night === 1 ? same.filter((m) => m.moves === fewest) : same;
-    return pool[pick(night * LEVELS.length + i, pool.length)];
-  });
-  plans.set(night, chosen);
-  return chosen;
-}
-/** Job number n. The first night is wiring; from the second night on, somebody was there before and made a mistake. */
-export function job(n: number): Job {
-  const night = Math.floor(n / LEVELS.length);
-  const base = LEVELS[n % LEVELS.length];
-  const order = night % 2;
-  const level = remix(base, order);
-  if (!night) {
-    const start = { ...GIVEN[level.id] };
-    return { n, level, order, kind: 'wire', start, fixed: Object.keys(start), symptom: null };
+    swapped ||= s.swapped;
+    result ??= fault(s);
+    if (!result) {
+      if (!step.run) result = s.works.some(Boolean) ? step.miss : null;
+      else if (!s.works.every(Boolean)) result = s.shares.every((v) => v >= P.weakShare) ? 'weak' : step.miss;
+      else if (s.backwards) result = 'back';
+    }
+    const moment: Moment = {
+      press: step.press,
+      state,
+      runs: s.works.every(Boolean),
+      shares: s.shares,
+      amps: s.wires,
+      watts: s.watts,
+      over: s.over,
+    };
+    out.push(moment);
+    if (result) {
+      moment.result = result;
+      return out;
+    }
   }
-  const { placed, result } = plan(night)[n % LEVELS.length];
-  return { n, level, order, kind: 'repair', start: { ...placed }, fixed: [], symptom: result };
+  out[out.length - 1].result = swapped ? 'swap' : 'win';
+  return out;
+}
+export const judge = (l: Level, placed: Placed): Result => play(l, placed).at(-1)!.result!;
+
+// ---------- what is right, worked out by trying ----------
+/** Every way to fill all the terminals. Wires that are given stay where they are. */
+export function* fills(l: Level, placed: Placed = l.given): Generator<Placed> {
+  const h = l.holes.find((x) => !Object.values(placed).includes(x.id));
+  if (!h) {
+    yield placed;
+    return;
+  }
+  for (const p of l.plugs) if (!placed[p.id]) yield* fills(l, { ...placed, [p.id]: h.id });
+}
+const known = new WeakMap<Level, Placed[]>();
+/** All wirings that the circuit accepts. First those where every colour goes to its own colour. */
+export function right(l: Level): Placed[] {
+  let all = known.get(l);
+  if (!all) {
+    const colours = (placed: Placed) =>
+      l.plugs.filter((p) => placed[p.id] && l.holes.find((h) => h.id === placed[p.id])!.want === p.colour).length;
+    all = [...fills(l)].filter((p) => judge(l, p) === 'win').sort((a, b) => colours(b) - colours(a));
+    known.set(l, all);
+  }
+  return all;
+}
+const off = (placed: Placed, goal: Placed) => Object.keys(placed).filter((id) => placed[id] !== goal[id]);
+/** The right wiring that is nearest to this one. */
+export const nearest = (l: Level, placed: Placed) =>
+  right(l).reduce((a, b) => (off(placed, b).length < off(placed, a).length ? b : a));
+/** Only for help after a mistake: the plugs that have to move. */
+export const wrong = (l: Level, placed: Placed) => off(placed, nearest(l, placed));
+
+// ---------- something to remember ----------
+export interface Fact {
+  volts: number;
+  amps: number;
+  watts: number;
+  /** Three-phase: this much in each of three wires. */ phases: number;
+}
+/** What flows when everything runs, for the little sum on the last screen. */
+export function fact(l: Level): Fact {
+  const m = play(l, right(l)[0]).at(-1)!,
+    phases = l.box === 'three' ? 3 : 1,
+    volts = l.box === 'battery' ? 2 * P.batteryVoltage : P.supplyVoltage;
+  const watts = l.loads.reduce((w, x) => w + x.watts, 0);
+  return { volts, watts, phases, amps: m ? watts / volts / phases : 0 };
 }

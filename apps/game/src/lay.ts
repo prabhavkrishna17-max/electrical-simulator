@@ -1,11 +1,11 @@
 import * as T from 'three';
-import { BOARD, type Level, type Placed } from './circuit';
+import { BOARD, type Level, type Placed } from './levels';
 
 /** How wires lie on the board: a wire laid later rests on the ones below it, and none passes through a wire or a part. Pure geometry, in board units. */
 export const N = 40,
   TIP = 3,
   DEEP = { row: 0.44, small: 0.37 };
-const { box: BOX, switch: SW } = BOARD,
+const { box: BOX, side: SIDE } = BOARD,
   { clamp, lerp, smoothstep } = T.MathUtils;
 export const ground = (r: number) => r * 1.25 + 0.03;
 /** Something on the board that stands up to the height `top`. `hole` is the terminal a wire may enter there. */
@@ -23,6 +23,7 @@ export interface Lying {
   down: boolean;
   base: T.Vector3;
   /** 0 for the first wire hanging from above, 1 for the second: their loops hang at different depths. */ loop: number;
+  /** How far a wire that comes down out of a terminal hangs before it turns. */ drop: number;
   end: T.Vector3;
   lean: number;
   sway: number;
@@ -32,34 +33,50 @@ export interface Lying {
   z: Float64Array;
 }
 
+/** The body round a terminal: width, height, depth, and how far its mouth is below it. */
+export const mouth = (small?: boolean) => (small ? [0.66, 0.62, 0.5, 0.21] : [0.95, 1.36, 0.62, 0.35]);
+/** Every terminal of the board: those the player fills, and those a fixed wire hangs out of. */
+export const mouths = (lv: Level) => [
+  ...lv.holes.map((h) => ({ id: h.id, at: h.at, small: h.small })),
+  ...lv.plugs
+    .filter((p) => p.exit === 'small' || p.exit === 'row')
+    .map((p) => ({ id: p.from, at: p.base, small: p.exit === 'small' })),
+];
 export function blocks(lv: Level): Block[] {
   const out: Block[] = [
     { x0: BOX.at[0] - BOX.w / 2, x1: BOX.at[0] + BOX.w / 2, y0: BOX.at[1] - BOX.h / 2, y1: BOX.at[1] + BOX.h / 2 - 0.02, top: 1 },
   ];
-  const mouth = (x: number, y: number, small: boolean, hole: string) => {
-    const [w, h, d, up] = small ? [0.66, 0.62, 0.5, 0.21] : [0.95, 1.36, 0.62, 0.35];
-    out.push({ x0: x - w / 2, x1: x + w / 2, y0: y + up, y1: y + h, top: d, hole });
-  };
-  for (const h of lv.holes) mouth(h.at[0], h.at[1], h.id === 's.in', h.id);
-  if (lv.switched) {
-    mouth(SW.out[0], SW.out[1], true, 's.out');
-    out.push({ x0: SW.at[0] - 0.8, x1: SW.at[0] + 0.8, y0: SW.at[1] - 0.74, y1: SW.at[1] + 0.74, top: 0.42 });
+  if (lv.side) {
+    const [x, y] = lv.side;
+    out.push({ x0: x - SIDE.w / 2, x1: x + SIDE.w / 2, y0: y - SIDE.h / 2, y1: y + SIDE.h / 2 - 0.02, top: 0.8 });
   }
+  for (const m of mouths(lv)) {
+    const [w, h, d, up] = mouth(m.small),
+      [x, y] = m.at;
+    out.push({ x0: x - w / 2, x1: x + w / 2, y0: y + up, y1: y + h, top: d, hole: m.id });
+  }
+  for (const { at } of lv.plates) out.push({ x0: at[0] - 0.8, x1: at[0] + 0.8, y0: at[1] - 0.74, y1: at[1] + 0.74, top: 0.42 });
   return out;
 }
+const RADIUS = { thin: 0.05, normal: 0.112, thick: 0.165 };
+/** How deep a fixed end sits, by the way the wire comes out. */
+const EXIT = { box: 0.34, small: DEEP.small, row: DEEP.row };
 export function makeLying(lv: Level): Lying[] {
-  const heavy = lv.plugs.some((p) => p.thin);
   let loops = 0;
   return lv.plugs.map((p) => {
-    const up = p.from.startsWith('src'),
-      r = p.thin ? 0.05 : heavy && p.colour === 'L' && up ? 0.165 : 0.112,
-      z = p.from === 's.out' ? DEEP.small : up ? 0.34 : ground(r);
+    const r = RADIUS[p.size ?? 'normal'],
+      up = p.exit === 'box',
+      z = p.exit === 'above' ? ground(r) : EXIT[p.exit];
     return {
       id: p.id,
       r,
       down: !up,
-      base: new T.Vector3(p.base[0], p.base[1] - (up ? 0.12 : p.from === 's.out' ? 0.04 : 0), z),
-      loop: p.from.startsWith('b.') ? ++loops : 0,
+      base: new T.Vector3(p.base[0], p.base[1] - (up ? 0.12 : p.exit === 'above' ? 0 : 0.04), z),
+      drop:
+        p.exit === 'small'
+          ? 0.9 + 1.2 * lv.plugs.filter((q) => q.exit === 'small' && p.base[0] < q.base[0] && q.base[0] < 0).length
+          : 0.9,
+      loop: p.exit === 'above' ? ++loops : 0,
       end: new T.Vector3(p.rest[0], p.rest[1], ground(r)),
       lean: 0,
       sway: 0,
@@ -70,6 +87,9 @@ export function makeLying(lv: Level): Lying[] {
     };
   });
 }
+/** Where a plug sits inside its terminal. */
+export const seat = (h: { at: readonly number[]; small?: boolean }) =>
+  new T.Vector3(h.at[0], h.at[1], h.small ? DEEP.small : DEEP.row);
 /** Where each plug of this wiring sits, without any movement. Used by tests and by people who asked for less motion. */
 export function putAll(lv: Level, ws: Lying[], placed: Placed, tilt = 0) {
   for (const w of ws) {
@@ -78,7 +98,7 @@ export function putAll(lv: Level, ws: Lying[], placed: Placed, tilt = 0) {
     w.hole = h?.id ?? '';
     w.free = !h;
     w.lean = h ? 0 : tilt;
-    if (h) w.end.set(h.at[0], h.at[1], h.id === 's.in' ? DEEP.small : DEEP.row);
+    if (h) w.end.copy(seat(h));
     else w.end.set(p.rest[0], p.rest[1], ground(w.r));
   }
 }
@@ -100,7 +120,7 @@ function alone(w: Lying) {
   } else {
     v1.set(
       v0.x - w.sway * 0.02,
-      w.down ? Math.min(v0.y - 0.9, w.end.y - 1.5) : v0.y + d,
+      w.down ? Math.min(v0.y - w.drop, w.end.y - 1.5) : v0.y + d,
       w.down ? Math.max(low, v0.z) : v0.z - 0.1,
     );
     v2.set(v3.x + s * d * 0.8 - w.sway * 0.03, v3.y - k * d * 0.85, Math.max(low, lerp(w.end.z, low, 0.35)));

@@ -1,5 +1,5 @@
 import * as T from 'three';
-import type { Place } from './circuit';
+import type { Place } from './levels';
 import info from './photos/info.json';
 
 /** The photographs: every place without power and with power, made by render/all.py. */
@@ -12,6 +12,9 @@ type Move = { box: number[]; n: number; cols: number; rows: number };
 const MOVES = info.moves as unknown as Record<string, Move>;
 /** How much light each place adds to the board when its power comes on. */
 export const FILL = info.fill as unknown as Partial<Record<Shot, number[]>>;
+/** Pictures in a second. */
+const PACE: Partial<Record<Shot, number>> = { pump: 13, wash: 11, farm: 13, bath: 14, factory: 15, mill: 19 },
+  HEAVY: Shot[] = ['factory', 'mill'];
 export const WHEEL = info.wheel as { hub: number[]; r: number; spokes: number; span: number };
 
 /** The part of the picture on the screen: `e` is half the height, `x` and `y` the middle, `asp` width over height. */
@@ -49,6 +52,10 @@ export class Photo {
   private angle = 0;
   private speed = 0;
   private spin: { m: T.ShaderMaterial; hang: boolean; i: number }[] = [];
+  /** The pictures of moving parts that belong to this place, and which of them runs now. */ private parts: string[] = [];
+  private films: T.Texture[] = [];
+  /** Too little voltage: the lamp glows a little and the pump stands still. */ weak = false;
+  /** The motor turns the wrong way. */ back = false;
   env: { off: T.DataTexture | null; on: T.DataTexture | null } = { off: null, on: null };
 
   constructor(private dark: T.Texture) {
@@ -119,11 +126,7 @@ export class Photo {
   }
   private names(shot: Shot, night: number, wide: boolean) {
     const parts =
-      (
-        { fan: ['fan', 'blur'], tv: ['tv'], wash: ['wash'], pump: ['pump'], cooler: ['cooler'] } as Partial<
-          Record<Shot, string[]>
-        >
-      )[shot] ?? [];
+      ({ fan: ['fan', 'blur'], farm: ['farm', 'weak'] } as Partial<Record<Shot, string[]>>)[shot] ?? (MOVES[shot] ? [shot] : []);
     return {
       all: [
         'off-center',
@@ -153,13 +156,11 @@ export class Photo {
     if (night) [u.rowOff.value, u.rowOn.value] = [await at('off-row'), await at('on-row')];
     u.night.value = +!!night;
     u.home.value = +(shot === 'home');
-    u.moveA.value = parts[0] ? await at(parts[0]) : this.dark;
-    u.moveB.value = parts[1] ? await at(parts[1]) : this.dark;
-    const m = MOVES[parts[0]];
-    if (m) {
-      u.box.value.set(...m.box);
-      u.gridA.value.set(m.cols, m.rows, 0, 0);
-    }
+    this.parts = parts;
+    this.films = await Promise.all(parts.map(at));
+    this.weak = this.back = false;
+    this.film(0);
+    u.moveB.value = this.films[1] ?? this.dark;
     if (MOVES[parts[1]]) u.gridB.value.set(MOVES[parts[1]].cols, MOVES[parts[1]].rows, 0, 0);
     this.shot = shot;
     this.angle = this.speed = 0;
@@ -239,6 +240,14 @@ export class Photo {
     legs.uniforms.at.value.set((x0 + x1 - 1) * TALL, 1 - y0 - y1);
     this.spin.pop();
   }
+  private film(i: number) {
+    const m = MOVES[this.parts[i]],
+      u = this.u;
+    u.moveA.value = this.films[i] ?? this.dark;
+    if (!m) return;
+    u.box.value.set(...m.box);
+    u.gridA.value.set(m.cols, m.rows, 0, 0);
+  }
   view(v: View) {
     this.u.view.value.set(v.e, v.y, v.asp, v.x);
   }
@@ -256,7 +265,8 @@ export class Photo {
     u.lit.value = lit;
     u.grain.value = calm ? 0 : ((t * 60) | 0) % 97;
     u.beat.value = beat;
-    const m = MOVES[this.shot];
+    if (this.shot === 'farm' && u.moveA.value !== this.films[+this.weak]) this.film(+this.weak);
+    const m = MOVES[this.parts[+(this.weak && this.shot === 'farm')]];
     u.partA.value = +(!!m && has);
     u.partB.value = 0;
     if (m && has) {
@@ -268,11 +278,11 @@ export class Photo {
         n.z = Math.floor(this.angle) % 8;
         u.partB.value = T.MathUtils.smoothstep(this.speed, 0.5, 0.75);
         (u.gridB.value as T.Vector4).z = Math.floor(t * 26) % 4;
-      } else
-        n.z =
-          this.shot === 'tv'
-            ? Math.min(7, Math.floor((on % 2.4) * 6))
-            : Math.floor(on * (this.shot === 'pump' ? 13 : this.shot === 'wash' ? 11 : 9)) % m.n;
+      } else {
+        // heavy things need a moment to come up to speed
+        const f = Math.floor((PACE[this.shot] ?? 9) * (HEAVY.includes(this.shot) ? on - 0.9 * (1 - Math.exp(-on / 0.9)) : on));
+        n.z = this.shot === 'tv' ? Math.min(7, Math.floor((on % 2.4) * 6)) : this.back ? m.n - 1 - (f % m.n) : f % m.n;
+      }
     }
     if (this.shot === 'wheel') {
       this.speed = calm ? 0 : T.MathUtils.lerp(this.speed, has ? 0.22 : 0, Math.min(1, dt * 0.8));

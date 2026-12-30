@@ -230,3 +230,15 @@ All entries are **proposed** until the founder accepts them. Do not rewrite an a
 **Kind to the phone:** nothing is drawn while nothing moves, the sound stops in the background, and the game recovers when the phone takes the graphics away.
 **Not included:** accounts, advertisements, statistics about players, and store packaging.
 **Still open:** play tests on real low-cost phones, a check by an electrician, and a check of the Tamil and Hindi by people who speak them.
+
+## D34. Twenty levels in twenty places, and repair calls on the side
+
+**Asked:** the founder found that the levels repeat and teach too little, and wants it more interesting but not more complicated.
+**The reason it felt repeated:** after level 10 the same ten places came back every night as repair jobs, and four of the ten taught nothing new.
+**Choice:** ten new places, each with one real idea of the trade: series, voltage drop, two-way switches, overload, batteries, safety switch, changeover, stop buttons, three phase, and 230 against 400 volts. The player still does only one thing: drag a wire. Four of the new boards ask to press or turn a part afterwards, because that is how an electrician checks the job.
+**Repair calls** are now a button of their own, open after level 3. This replaces the "second night" of D33. They come only from finished places, in changing order, with changing mistakes.
+**Learning without lessons:** after a win the idea has a name in the player's language, one sentence, and the sum V × A = W with the real numbers. No quiz, no page to read.
+**Still the real circuit:** no result is written by hand. For the presses, the solver runs again after each one. Three phase is solved as two ordinary circuits, one for each half of the wave, and put together. The turning direction follows from the order of the voltages at the motor.
+**Kept:** progress saved by the earlier version. Later nights turn into answered calls, and no star is lost.
+**Cost:** the file grows with every place, by roughly 0.4 MB.
+**Still open:** an electrician must look at the new boards, above all the changeover without a switched black wire, and the 10 mm² wire of the farm. Tamil and Hindi are first drafts.

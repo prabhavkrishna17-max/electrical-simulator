@@ -10,7 +10,7 @@ from PIL import Image, ImageFilter
 import board
 import places
 import shoot
-from all import PLACES, STEPS
+from all import NEW, PLACES, STEPS
 
 raw, out = Path(sys.argv[1]), Path(sys.argv[2])
 out.mkdir(parents=True, exist_ok=True)
@@ -35,7 +35,7 @@ def save(p, name, quality):
     p.save(out / f"{name}.webp", quality=quality, method=6)
 
 
-for place in PLACES:
+for place in PLACES + NEW:
     seen = []
     for state in ("off", "on"):
         for part in ("center", "wide", "row", "env", "wheel", "cars", "front"):
@@ -46,7 +46,8 @@ for place in PLACES:
             p.load()
             if part == "center":
                 a = light(p)
-                (x0, y0), (x1, y1) = board.spot(1.9, 3.6), board.spot(2.8, 2.6)  # bare wood: how much light the room adds
+                # bare wood: how much light the room adds
+                (x0, y0), (x1, y1) = (board.spot(-0.5, 3.2), board.spot(0.5, 2.2)) if place in NEW else (board.spot(1.9, 3.6), board.spot(2.8, 2.6))
                 h, w = a.shape[:2]
                 seen.append(a[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)].mean((0, 1)))
             if (place, part) == ("tv", "center"):
@@ -108,11 +109,15 @@ def paste(p, sprite, mid, half, cut):
 
 
 # Small previews of all places, five in a row, for the screen where the player chooses one.
+ALL = [p for p in PLACES + NEW if p != "home"]
 W, H = 320, 200
 for state in ("off", "on"):
-    sheet = Image.new("RGB", (W * 5, H * 2))
-    for i, place in enumerate(p for p in PLACES if p != "home"):
-        p = Image.open(out / f"{place}-{state}-center.webp").convert("RGB")
+    sheet = Image.new("RGB", (W * 5, H * 4))
+    for i, place in enumerate(ALL):
+        f = out / f"{place}-{state}-center.webp"
+        if not f.exists():
+            continue
+        p = Image.open(f).convert("RGB")
         if place == "wheel":
             p = wheel_on(p, state)
         w, h = p.size
