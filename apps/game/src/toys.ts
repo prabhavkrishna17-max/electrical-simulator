@@ -708,7 +708,8 @@ export class Dynamo extends Base implements Toy {
   }
   tick(_: number, dt: number) {
     const f = this.finger;
-    if (f && (f.still += dt) > 0.12) f.speed *= Math.exp(-dt * 12);
+    // a slow phone reports the finger only a few times a second: that is not yet a finger that rests
+    if (f && (f.still += dt) > 0.35) f.speed *= Math.exp(-dt * 12);
     if (this.push > 0) this.push -= dt;
     // at the end somebody else goes on turning, so that the lamps stay bright
     const want = this.over ? 1.3 : f ? Math.abs(f.speed) : this.push > 0 ? 1.7 : null;

@@ -104,7 +104,7 @@ function face(s: Step, lit: boolean): { pic: string; name: string; about: string
     { kind, id } = split(s);
   if (kind === 'lab') return { pic: smallLab(id as Lab, lit), name: w.labs[id as Lab].name, about: w.experiment };
   if (kind === 'wire') return { pic: small(id as Place, lit), name: w.places[id as Place], about: w.topics[id as Place] };
-  if (kind === 'guess') return { pic: small(SETS[Number(id)][0], lit), name: w.guess, about: w.ask, sign: 'ask' };
+  if (kind === 'guess') return { pic: small(SETS[Number(id)][0], lit), name: w.guess, about: w.wonder, sign: 'ask' };
   const { level } = call(Number(id), placeNumbers(placesBefore(s)));
   return { pic: small(level.id, lit), name: w.call, about: w.finding, sign: 'fix' };
 }
@@ -293,9 +293,13 @@ export function shrink(root: HTMLElement) {
   const cards = [...root.querySelectorAll<HTMLElement>('.cards span')];
   cards.forEach((c) => (c.style.fontSize = ''));
   if (cards.length) {
-    const size = parseFloat(getComputedStyle(cards[0]).fontSize),
-      room = Math.min(...cards.map((c) => c.clientWidth / Math.max(1, c.scrollWidth)));
-    if (room < 1) cards.forEach((c) => (c.style.fontSize = `${Math.floor(size * room * 10) / 10}px`));
+    let size = parseFloat(getComputedStyle(cards[0]).fontSize);
+    for (let i = 0; i < 6; i++) {
+      const room = Math.min(...cards.map((c) => c.clientWidth / Math.max(1, c.scrollWidth)));
+      if (room >= 1) break;
+      size *= room * 0.99;
+      cards.forEach((c) => (c.style.fontSize = `${size}px`));
+    }
   }
   // a long lesson in large letters, on a phone held sideways. Measured without the title's jump, which reaches further for a moment
   const msg = root.querySelector<HTMLElement>('.msg'),

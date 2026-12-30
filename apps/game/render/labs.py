@@ -978,6 +978,12 @@ SCRAP = {"magnet": 0.36, "gear": 0.23, "nut": 0.2, "can": 0.24, "nails": 0.24, "
 
 
 # ---------- find the dangers ----------
+def outlet(x, y, z, w):
+    """A flat cover with a dark opening, where cables go through the wall. No cable may end in the air."""
+    k.box(w, 0.012, 0.062, k.plain(0xF1EDE2, 0.3, coat=0.4, wear=0.15), (x, y - 0.005, z), r=0.005)
+    k.box(w - 0.03, 0.004, 0.03, k.plain(0x0B0B0C, 0.8), (x, y - 0.011, z), r=0.0018)
+
+
 def danger(on):
     """`on`: everything has been put right."""
     look("danger", 16, 2)
@@ -1000,11 +1006,12 @@ def danger(on):
         copper = k.plain(0xE09060, 0.25, 1, wear=0.1)
         for q, m in ((-1, red), (1, black)):
             k.tube([(sx + q * 0.028, f + 0.01, sz - 0.022), (sx + q * 0.029, f - 0.03, sz - 0.026), (sx + q * 0.03, f - 0.045, sz - 0.04)], 0.0036, copper)
-            k.tube([(sx + q * 0.03, f - 0.044, sz - 0.038), (sx + q * 0.032, f - 0.05, sz - 0.07), (sx + q * 0.012, f - 0.035, sz - 0.16), (sx + q * 0.01, f - 0.02, sz - 0.34), (sx + 0.02 + q * 0.01, y - 0.02, 1.26)], 0.0075, m)
+            k.tube([(sx + q * 0.03, f - 0.044, sz - 0.038), (sx + q * 0.032, f - 0.05, sz - 0.07), (sx + q * 0.012, f - 0.035, sz - 0.16), (sx + q * 0.01, f - 0.02, sz - 0.34), (sx + 0.015 + q * 0.01, y - 0.045, 1.315), (sx + 0.02 + q * 0.01, y + 0.01, 1.275)], 0.0075, m)
             k.box(0.004, 0.05, 0.004, k.plain(0xD9B88A, 0.8), (sx + q * 0.021, f - 0.028, sz - 0.018), (0.2, 0, q * 0.2), r=0), k.lathe([(0, -0.005), (0.005, 0), (0, 0.006)], k.plain(0x7A1410, 0.7), (sx + q * 0.0165, f - 0.053, sz - 0.0135), n=14)
     else:
         k.box(0.082, 0.05, 0.082, k.plain(0x1D1F24, 0.35, coat=0.4, wear=0.15), (sx, f - 0.036, sz), r=0.014, steps=5)
-        k.tube([(sx, f - 0.045, sz - 0.036), (sx, f - 0.05, sz - 0.08), (sx, f - 0.035, sz - 0.18), (sx + 0.01, f - 0.02, sz - 0.34), (sx + 0.02, y - 0.02, 1.26)], 0.0125, k.plain(0xDCD9D0, 0.45, coat=0.2))
+        k.tube([(sx, f - 0.045, sz - 0.036), (sx, f - 0.05, sz - 0.08), (sx, f - 0.035, sz - 0.18), (sx + 0.01, f - 0.02, sz - 0.34), (sx + 0.015, y - 0.05, 1.32), (sx + 0.02, y + 0.01, 1.275)], 0.0125, k.plain(0xDCD9D0, 0.45, coat=0.2))
+    outlet(sx + 0.02, y, 1.275, 0.07)
     # 2. a wet shirt on the electric wire
     line = lambda q: 1.99 - 0.075 * (1 - ((q - 0.23) / 0.33) ** 2) 
     k.tube([(q, y - 0.12, line(q)) for q in [-0.1 + 0.7 * i / 16 for i in range(17)]], 0.0075, red)
@@ -1030,12 +1037,13 @@ def danger(on):
         for i, (q, z, c) in enumerate(((-0.07, 0.118, 0xF1EDE2), (0.0, 0.118, 0x2A62B8), (0.075, 0.12, 0xF1EDE2), (-0.035, 0.168, 0x1D1F24), (0.04, 0.17, 0xC4342C))):
             k.box(0.06, 0.056, 0.05, k.plain(c, 0.35, coat=0.4, wear=0.15), (tx + q, y - 0.13, tz + z), (0, rnd.uniform(-0.12, 0.12), rnd.uniform(-0.3, 0.3)), r=0.008)
             m = [black, red, k.plain(0xDCD9D0, 0.45, coat=0.2)][i % 3]
-            k.tube([(tx + q, y - 0.15, tz + z + 0.02), (tx + q * 1.2, y - 0.2, tz + z + 0.05), (tx + q * 2 - 0.02, y - 0.235, tz + 0.04), (tx + q * 2.2, y - 0.242, tz - 0.12), (tx + q * 1.4 + 0.03, y - 0.1, tz - 0.3)], 0.0062, m)
+            k.tube([(tx + q, y - 0.15, tz + z + 0.02), (tx + q * 1.2, y - 0.2, tz + z + 0.05), (tx + q * 2 - 0.02, y - 0.235, tz + 0.04), (tx + q * 2.2, y - 0.242, tz - 0.12), (tx + q * 1.6 + 0.03, y - 0.1, tz - 0.255), (tx + q * 1.4 + 0.03, y + 0.01, tz - 0.29)], 0.0062, m)
         k.box(0.13, 0.002, 0.09, soot(), (tx + 0.02, y - 0.001, tz + 0.2), r=0)
         k.lamp("POINT", (tx + 0.03, y - 0.19, tz + 0.1), 0.05, (1.0, 0.4, 0.1), 0.01)
     else:
         k.box(0.056, 0.056, 0.05, k.plain(0x1D1F24, 0.35, coat=0.4, wear=0.15), (tx - 0.035, y - 0.13, tz + 0.066), r=0.008)
-        k.tube([(tx - 0.035, y - 0.15, tz + 0.085), (tx - 0.05, y - 0.2, tz + 0.1), (tx - 0.07, y - 0.235, tz + 0.03), (tx - 0.07, y - 0.24, tz - 0.12), (tx - 0.03, y - 0.1, tz - 0.3)], 0.0062, black)
+        k.tube([(tx - 0.035, y - 0.15, tz + 0.085), (tx - 0.05, y - 0.2, tz + 0.1), (tx - 0.07, y - 0.235, tz + 0.03), (tx - 0.07, y - 0.24, tz - 0.12), (tx - 0.04, y - 0.1, tz - 0.255), (tx - 0.02, y + 0.01, tz - 0.29)], 0.0062, black)
+    outlet(tx + 0.035, y, tz - 0.29, 0.27)
     # 4. a heating rod in the bucket, and its power is on
     qx, qy = 0.2, y - 0.42
     k.box(0.44, 0.44, 0.06, k.photo("dirty_concrete", 0.8, dark=1.3), (qx, qy, 0.4), r=0.01), k.box(0.36, 0.36, 0.38, k.photo("dirty_concrete", 0.8, dark=1.1), (qx, qy, 0.19), r=0.01)
@@ -1061,7 +1069,7 @@ def danger(on):
     # 5. two wires twisted together, bare
     jx, jz = -0.25, 0.5
     for i, m in enumerate((red, black)):
-        k.tube([(-0.62, y - 0.02, 0.66 - i * 0.03), (-0.47, y - 0.02, 0.6 - i * 0.03), (jx - 0.075, y - 0.03, jz - i * 0.045)], 0.011, m)
+        k.tube([(-1.69, y - 0.02, 0.7 - i * 0.03), (-1.1, y - 0.02, 0.715 - i * 0.03), (-0.62, y - 0.02, 0.66 - i * 0.03), (-0.47, y - 0.02, 0.6 - i * 0.03), (jx - 0.075, y - 0.03, jz - i * 0.045)], 0.011, m)
         k.tube([(jx + 0.075, y - 0.03, jz - i * 0.045), (-0.09, y - 0.02, 0.46 - i * 0.03), (-0.03, y - 0.02, 0.3 - i * 0.03), (-0.03, y - 0.02, 0.05)], 0.011, m)
         if on:
             k.lathe([(0.008, -0.092), (0.0175, -0.087), (0.0185, -0.03), (0.0175, -0.028), (0.0185, 0.02), (0.0175, 0.024), (0.018, 0.087), (0.008, 0.092)], k.plain(0x101114, 0.35, coat=0.4, wear=0.2), (jx, y - 0.03, jz - i * 0.045), (0, pi / 2, 0), n=28)

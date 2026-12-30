@@ -39,6 +39,7 @@ export type Words = Record<
   | 'explore'
   | 'guess'
   | 'ask'
+  | 'wonder'
   | 'right'
   | 'surprise'
   | 'inLife'
@@ -258,6 +259,7 @@ export const WORDS: Record<Lang, Words> = {
     explore: 'Choose parts and draw wires. What can you discover?',
     guess: 'Guess',
     ask: 'Somebody wired this. What will happen?',
+    wonder: 'What will happen?',
     right: 'Right!',
     surprise: 'Surprise!',
     inLife: 'In real life',
@@ -619,6 +621,7 @@ export const WORDS: Record<Lang, Words> = {
     explore: 'பொருள்களை எடு, வயர் போடு. என்ன ஆகிறது பார்!',
     guess: 'யூகி',
     ask: 'யாரோ வயர் போட்டிருக்கிறார்கள். என்ன ஆகும்?',
+    wonder: 'என்ன ஆகும்?',
     right: 'சரி!',
     surprise: 'அட!',
     inLife: 'நிஜத்தில்',
@@ -980,6 +983,7 @@ export const WORDS: Record<Lang, Words> = {
     explore: 'पुर्ज़े चुनो, तार जोड़ो. देखो क्या होता है!',
     guess: 'अंदाज़ा',
     ask: 'किसी ने तार जोड़े हैं. अब क्या होगा?',
+    wonder: 'क्या होगा?',
     right: 'सही!',
     surprise: 'अरे वाह!',
     inLife: 'असली ज़िंदगी में',

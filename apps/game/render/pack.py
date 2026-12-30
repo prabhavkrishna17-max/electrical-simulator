@@ -21,15 +21,16 @@ info = {"moves": {}, "row": [round(v, 4) for v in shoot.row_box()], "fill": {}, 
 light = lambda p: (np.asarray(p.convert("RGB"), float) / 255) ** 2.2
 
 
-def no_name(p):
-    """The free television carries a maker's name, invented or not. The plain end of its dark strip covers it."""
+def no_name(p, name=(641, 285, 730, 309), end=746, soft=1.2):
+    """The free television carries a maker's name. The plain end of its dark strip covers it. `name`: where it stands; `end`: where the strip ends."""
     p = p.convert("RGB")
     a = np.asarray(p).copy()
-    a[285:309, 641:730] = a[285:309, 730:746].mean(1, keepdims=True)
+    x0, y0, x1, y1 = name
+    a[y0:y1, x0:x1] = a[y0:y1, x1:end].mean(1, keepdims=True)
     q = Image.fromarray(a)
     m = Image.new("L", p.size, 0)
-    m.paste(255, (643, 287, 728, 307))
-    p.paste(q, mask=m.filter(ImageFilter.GaussianBlur(1.2)))
+    m.paste(255, (x0 + 2, y0 + 2, x1 - 2, y1 - 2) if soft > 1 else name)
+    p.paste(q, mask=m.filter(ImageFilter.GaussianBlur(soft)))
     return p
 
 
@@ -144,6 +145,8 @@ for name in all_.LABS:
             if f.exists():
                 p = Image.open(f)
                 p.load()
+                if name == "meter" and part in ("center", "wide"):
+                    p = no_name(p, *(((360, 1044, 408, 1054), 412) if part == "center" else ((742, 434, 759, 439), 762)), 0.4)
                 if (name, state) == ("crank", "off"):  # only an oil lamp burns there; on a phone in daylight nothing would be seen
                     p = p.convert("RGB").point([min(255, round(v * 1.6)) if v < 100 else round(160 + (v - 100) * 95 / 155) for v in range(256)] * 3)
                 save(p, f"{name}-{state}-{part}", QUALITY.get(part, 84))

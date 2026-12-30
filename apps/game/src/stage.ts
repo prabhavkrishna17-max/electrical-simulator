@@ -28,6 +28,7 @@ const CLOSE: Partial<Record<Room, [number, number]>> = {
   broken: [0.68, -0.26],
   birds: [0.76, 0.24],
   crank: [0.84, -0.07],
+  yard: [0.66, 0.12],
 };
 const WAKE: Record<Place, (t: number) => number> = {
   bulb: soft(0.07),

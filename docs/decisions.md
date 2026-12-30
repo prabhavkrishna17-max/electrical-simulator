@@ -254,5 +254,5 @@ All entries are **proposed** until the founder accepts them. Do not rewrite an a
 **Still the real circuit:** the practice board, the tester, the dynamo, the birds and the guesses are all solved, not scripted. The values are game assumptions in `packages/circuit/parameters.json`.
 **This replaces:** the two parts of the levels page and the order of the levels in D34. A lamp on the first screen now stands for a finished idea, not for a finished place.
 **Kept:** progress saved by both earlier versions. Finished places stay finished and open, with their stars; the experiments between them are new.
-**Cost:** eight more pictures of places and about ninety small ones, roughly 2 MB.
+**Cost:** eight more pictures of places and about ninety small ones: 2.4 MB more, so the whole game is now one file of 13.7 MB.
 **Still open:** play tests with children and with people who rarely use apps, above all whether they find out by themselves that one draws wires from post to post. An electrician and a physics teacher should look at the experiments. Tamil and Hindi are first drafts.

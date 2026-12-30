@@ -216,11 +216,11 @@ async function open(
       await page.waitForTimeout(motion ? 420 : 90);
     },
     /** How many steps of this experiment are done. */
-    dots: (n) => page.waitForFunction((n) => document.querySelectorAll('.dots .done').length === n, n, { timeout: 9000 }),
+    dots: (n) => page.waitForFunction((n) => document.querySelectorAll('.dots .done').length === n, n, { timeout: 30000 }),
     /** Do an experiment as the hand would show it. */
     lab: async (id) => {
       await HANDS[id](g);
-      await page.waitForSelector('.won.lab #next', { timeout: 12000 });
+      await page.waitForSelector('.won.lab #next', { timeout: 40000 }); // a busy computer draws slowly, and then everything moves slowly
     },
     /** Take the right card three times, or a wrong one in the first `wrong` rounds. */
     guess: async (set, wrong = 0, look) => {
@@ -257,6 +257,9 @@ async function open(
         for (const e of document.querySelectorAll('.calls strong, .calls small'))
           if (box(e).right > e.parentElement.getBoundingClientRect().right + 1)
             out.push(`${e.textContent} is too wide for its card`);
+        for (const e of document.querySelectorAll('.tile strong, .tile em'))
+          if (box(e).right > e.closest('.tile').getBoundingClientRect().right + 2)
+            out.push(`${e.textContent} runs out of its tile`);
         for (const e of document.querySelectorAll('.side span'))
           if (box(e).right > e.closest('button').getBoundingClientRect().right - 4)
             out.push(`${e.textContent} is too wide for its button`);
@@ -388,11 +391,15 @@ const HANDS = {
       r = 90;
     await g.page.mouse.move(x, y - r);
     await g.page.mouse.down();
-    // by the clock, so that a busy computer does not turn it slower
+    // by the clock, so that a busy computer does not turn it slower. But never half a turn at once, or it would seem to go back
     const from = Date.now();
+    let a = 0,
+      was = from;
     while (Date.now() < from + 60000 && !(await g.page.locator('.won').count()))
       for (let i = 0; i < 8; i++) {
-        const a = ((Date.now() - from) / 1000) * 2 * Math.PI * 1.5;
+        const now = Date.now();
+        a += Math.min(2.5, ((now - was) / 1000) * 2 * Math.PI * 1.5);
+        was = now;
         await g.page.mouse.move(x + r * Math.sin(a), y - r * Math.cos(a));
         await g.page.waitForTimeout(16);
       }
