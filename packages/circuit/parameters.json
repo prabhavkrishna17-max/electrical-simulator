@@ -55,5 +55,10 @@
   "dynamoLampAmps": { "value": 0.5, "unit": "A", "source": "Chosen for the game's hand dynamo: a 6 V lamp of 3 W", "verification": "planning_default" },
   "dynamoInertia": { "value": 5, "unit": "J s2 per turn2", "source": "Game assumption: how heavy the wheel feels. Work = half of this times turns a second squared.", "verification": "planning_default" },
   "dynamoFriction": { "value": 0.35, "unit": "W s2 per turn2", "source": "Game assumption for the bearings of the hand dynamo", "verification": "planning_default" },
-  "dynamoGrip": { "value": 20, "unit": "W s2 per turn2", "source": "Game assumption: how hard the finger pulls the wheel along when it runs ahead of it", "verification": "planning_default" }
+  "dynamoGrip": { "value": 20, "unit": "W s2 per turn2", "source": "Game assumption: how hard the finger pulls the wheel along when it runs ahead of it", "verification": "planning_default" },
+  "streetWireAmps": { "value": 10, "unit": "A", "source": "Game assumption: what a street wire of the night game carries for long. Not a rating from a standard.", "verification": "planning_default" },
+  "streetThickWireAmps": { "value": 14, "unit": "A", "source": "Game assumption: the same for the thicker street wire. Not a rating from a standard.", "verification": "planning_default" },
+  "streetWireHeatTime": { "value": 3.5, "unit": "s", "source": "Game assumption: how fast a street wire warms up. A real line needs minutes; the night of the game lasts less than one.", "verification": "planning_default" },
+  "streetWireBurnHeat": { "value": 1.45, "unit": "x heat at full load", "source": "Game assumption: a street wire burns through at this much of the heat it has at its full load", "verification": "planning_default" },
+  "houseLamps": { "value": 4, "unit": "lamps", "source": "Chosen for the night game: lamps burning in one house in the evening", "verification": "planning_default" }
 }

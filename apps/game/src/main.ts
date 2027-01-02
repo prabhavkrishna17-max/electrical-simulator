@@ -1,5 +1,6 @@
 import './style.css';
 import { nearest as rightOne, play as watch, ready, wrong, type Moment } from './circuit';
+import * as blackout from './blackout';
 import * as experiment from './experiment';
 import { GUESSABLE, guesses, SETS, type Guess } from './guess';
 import { KEY, pressAt } from './gear';
@@ -16,7 +17,7 @@ import { bad, hush, play, quiet, rest, run, sound, unlock, wake } from './sound'
 import { makeStage, type Stage } from './stage';
 import type { Point } from './toy';
 
-type State = 'lobby' | 'levels' | 'settings' | 'lab' | 'guess' | 'wire' | 'live' | 'switch' | 'end';
+type State = 'night' | 'lobby' | 'levels' | 'settings' | 'lab' | 'guess' | 'wire' | 'live' | 'switch' | 'end';
 const FINGER = 0.6; // a held plug sits this far above a finger, so the finger does not hide it
 
 let stage: Stage;
@@ -76,6 +77,7 @@ function lobby() {
   hush();
   quiet();
   experiment.leave();
+  blackout.quit();
   quiz = null;
   state = 'lobby';
   asking = false;
@@ -88,12 +90,17 @@ function lobby() {
     next = screens.upNext(),
     // after the game was closed in the middle of a party, it was for the idea before the next one
     last = PATH.map((c) => c.steps.every((s) => progress.finished(s))).lastIndexOf(true);
-  stage.lobby(lit, fresh >= 0);
-  stage.soon(...scene(next));
-  show('lobby', screens.lobby(lit, progress.party ? (fresh >= 0 ? fresh : last) : -1));
+  // the party for a finished idea has its own picture; on every other evening one sees the street
+  const party = progress.party;
+  if (party) {
+    stage.lobby(lit, fresh >= 0);
+    stage.soon(...scene(next));
+  } else blackout.welcome(stage);
+  show('lobby', screens.lobby(lit, party ? (fresh >= 0 ? fresh : last) : -1));
   fresh = -1;
   on('#play', () => {
     play('tap');
+    if (!party) return night();
     progress.party = false;
     progress.save();
     go(next);
@@ -121,6 +128,13 @@ function lobby() {
     lobby();
     play('tap');
   });
+}
+/** The big button: POWER CUT! */
+function night() {
+  enter();
+  notYet();
+  state = 'night';
+  blackout.begin(stage, lobby);
 }
 /** The picture a target needs, to fetch it early. */
 function scene(t: Target): [Shot, number] {
@@ -180,12 +194,11 @@ function levels() {
   hush();
   quiet();
   experiment.leave();
+  blackout.quit();
   quiz = null;
   enter();
   points.innerHTML = '';
-  if (state !== 'lobby') {
-    stage.lobby(lamps(), false);
-  }
+  stage.lobby(lamps(), false);
   state = 'levels';
   show('sheet levels', screens.levels());
   // the title of its part first, then as far as needed to see the level
@@ -195,6 +208,10 @@ function levels() {
   tile?.scrollIntoView({ block: 'nearest' });
   from = 'path';
   on('#back', lobby);
+  on('#learn', () => {
+    play('tap');
+    go(screens.upNext(), 'list');
+  });
   on('#calls', () => {
     play('tap');
     go({ call: progress.calls }, 'calls');
@@ -274,6 +291,7 @@ function go(next: Target | 'bench', way: typeof from = 'path') {
   notYet();
   quiet();
   experiment.leave();
+  blackout.quit();
   target = next;
   from = way;
   held = '';
@@ -562,6 +580,10 @@ function nearest<O>(all: O[], at: (o: O) => Point, p: Point, reach: number): O |
 }
 const holeAt = (p: Point, reach: number) => nearest(now.level.holes, (h) => ({ x: h.at[0], y: h.at[1] }), p, reach);
 canvas.addEventListener('pointerdown', (e) => {
+  if (state === 'night') {
+    unlock();
+    return blackout.down(e);
+  }
   if (state === 'lab') {
     unlock();
     experiment.down(e);
@@ -595,6 +617,7 @@ canvas.addEventListener('pointerdown', (e) => {
   drag = { id: plug.id, ...p, moved: false };
 });
 canvas.addEventListener('pointermove', (e) => {
+  if (state === 'night') return blackout.moved(e);
   if (state === 'lab') return experiment.moved(e);
   if (!drag || !e.isPrimary) return;
   const p = stage.point(e.clientX, e.clientY);
@@ -605,6 +628,7 @@ canvas.addEventListener('pointermove', (e) => {
   stage.hover(holeAt({ x: p.x, y }, 1.1)?.id ?? '');
 });
 canvas.addEventListener('pointerup', (e) => {
+  if (state === 'night') return blackout.up(e, false);
   if (state === 'lab') return experiment.up(e, false);
   if (!drag || !e.isPrimary) return;
   const { id, moved } = drag;
@@ -617,6 +641,7 @@ canvas.addEventListener('pointerup', (e) => {
 });
 canvas.addEventListener('contextmenu', (e) => e.preventDefault()); // a long press is only a slow finger
 canvas.addEventListener('pointercancel', (e) => {
+  if (state === 'night') return blackout.up(e, true);
   if (state === 'lab') return experiment.up(e, true);
   if (drag) drop();
 });
@@ -632,6 +657,7 @@ function advice() {
 /** Seconds until the hand shows the way. The later levels leave more time to think. */
 const patience = () => (now.kind === 'repair' ? 14 : now.n < 10 ? 7 : 11);
 function overlay(t: number, dt: number) {
+  blackout.tick(t, dt);
   if (state === 'lab') return experiment.overlay(t, dt);
   if (state !== 'wire' && state !== 'switch' && state !== 'live') return;
   points.querySelectorAll<HTMLElement>('button').forEach((b) => {

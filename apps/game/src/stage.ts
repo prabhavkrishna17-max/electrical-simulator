@@ -7,6 +7,7 @@ import { FILL, Photo, TALL, type Shot, type View } from './photo';
 import { cap, flowing, pvc, PVC, Rope, sleeve, strands } from './wires';
 import { DRUM, STEP } from './sound';
 import { Sparks } from './sparks';
+import { Town } from './town';
 import type { Kit, Point, Toy } from './toy';
 
 // The camera, seen from the board, in board units. render/board.py took the photographs with the same numbers.
@@ -96,6 +97,7 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
     cam = new T.PerspectiveCamera(),
     photo = new Photo(black),
     sparks = new Sparks(),
+    town = new Town(photo, calm),
     pm = new T.PMREMGenerator(gl);
   cam.position.set(0, AIM - FAR * Math.sin(LEAN), FAR * Math.cos(LEAN));
   cam.rotation.x = LEAN;
@@ -187,7 +189,7 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
     busy = true,
     fixed: T.Object3D[] = [],
     lv: Level,
-    mode: 'home' | 'wire' | 'lab' = 'home',
+    mode: 'home' | 'wire' | 'lab' | 'town' = 'home',
     toy: Toy | null = null,
     /** The experiment has all its pictures. */ set = false,
     bench = new T.Group(),
@@ -404,7 +406,7 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
       low = asp > 1.2 && size.h < 560;
     // half the height that is seen, and its middle. A phone held sideways comes closer to what matters
     const [half, mid] =
-      mode === 'home'
+      mode === 'home' || mode === 'town'
         ? asp > 1
           ? [0.86, 0.08]
           : [1, 0]
@@ -450,7 +452,7 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
     photo.blast(k, V.x * view.e * view.asp + view.x, V.y * view.e + view.y);
     spark.position.set(x, y, z + 1);
   }
-  const shot = (): Shot => (mode === 'home' ? 'home' : mode === 'lab' ? toy!.room : lv.id);
+  const shot = (): Shot => (mode === 'home' || mode === 'town' ? 'home' : mode === 'lab' ? toy!.room : lv.id);
   /** What an experiment may use of the stage. */
   function kit(group: T.Group): Kit {
     const add = <O extends T.Object3D>(o: O, x = 0, y = 0, z = 0) => {
@@ -542,7 +544,8 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
     still = false;
     torch.shadow.map?.dispose();
     torch.shadow.map = null;
-    void pictures();
+    if (mode === 'town') wake();
+    else void pictures();
   });
 
   return {
@@ -553,8 +556,9 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
       size = { w, h };
       gl.setPixelRatio(ratio());
       gl.setSize(w, h, false);
+      town.resize(w, h);
       look();
-      if (was !== wide() && turn) void pictures();
+      if (mode !== 'town' && was !== wide() && turn) void pictures();
     },
     /** The first screen: a house in the evening, with one bulb burning for every finished place. */
     lobby(done: number, fresh: boolean) {
@@ -572,6 +576,34 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
       dead = 0;
       look();
       void pictures();
+    },
+    /** The street of the night game. It is drawn by town.ts. */
+    town,
+    async street() {
+      if (mode === 'town') return;
+      putAway();
+      mode = 'town';
+      wantLit = power = false;
+      live = burning = fell = -1;
+      lit = flash = shake = arcing = 0;
+      sparks.clear();
+      const my = ++turn;
+      canvas.style.transition = 'none';
+      canvas.style.opacity = '0';
+      try {
+        await town.load();
+      } catch (e) {
+        console.error(e);
+      }
+      if (my !== turn) return;
+      wake();
+      frames = slow = 0;
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          canvas.style.transition = calm ? 'none' : 'opacity .45s';
+          canvas.style.opacity = '1';
+        }),
+      );
     },
     load(level: Level, order: number) {
       wantFlow = flow = fade = 0;
@@ -753,6 +785,12 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
     },
     /** One picture. */
     tick(t: number, dt: number) {
+      if (mode === 'town') {
+        town.tick(t, dt);
+        pace(dt);
+        gl.render(town.scene, town.cam);
+        return;
+      }
       busy =
         shake > 0 ||
         flash > 0 ||

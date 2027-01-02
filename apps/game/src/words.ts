@@ -1,5 +1,6 @@
 import type { Danger, Kind, Lab, Machine, Secret, Thing } from './labs';
 import type { Miss, Place, Plate, Result } from './levels';
+import type { Device, Gift, Kind as House, Twist, Why } from './night';
 import type { Idea } from './path';
 
 /** What the player learns in an experiment. */
@@ -13,6 +14,27 @@ interface LabWords {
 type Note = 'short' | 'bypass' | 'always' | 'single' | 'wrongway' | 'full' | 'safe' | 'wires' | 'pole' | 'notiron';
 /** What can happen on a board nobody has to press anything on. */
 export type End = Exclude<Result, 'stuck' | 'half' | 'guard' | 'cut' | 'nostop'>;
+/** The night game. {w} are watts, {h} houses. */
+interface NightWords {
+  cut: string;
+  night: string;
+  all: string;
+  burnt: string;
+  saved: string;
+  best: string;
+  /** All three hearts are gone. */ out: string;
+  /** The best result so far. */ top: string;
+  morning: string;
+  choose: string;
+  again: string;
+  tips: Record<'swipe' | 'more' | 'hot' | 'take' | 'breaker', string>;
+  twists: Record<Twist, string[]>;
+  /** Name, and what it does. */ gifts: Record<Gift, [string, string]>;
+  devices: Record<Device, string>;
+  places: Record<House, string>;
+  why: Record<Why, string>;
+  ranks: string[];
+}
 /** Every word shown or spoken. Tamil and Hindi are first drafts: a native speaker must check them. */
 export type Words = Record<
   | 'voice'
@@ -66,6 +88,7 @@ export type Words = Record<
   | 'sorry',
   string
 > & {
+  night: NightWords;
   colours: Record<'L' | 'N' | 'E' | 'R' | 'Y' | 'B' | 'X', string>;
   /** What to press, by the kind of plate. */ press: Record<Plate['kind'], string>;
   places: Record<Place, string>;
@@ -116,6 +139,57 @@ export const WORDS: Record<Lang, Words> = {
     no: 'No',
     locked: 'Not open yet',
     stars: 'stars',
+    night: {
+      cut: 'Power cut!',
+      night: 'Night',
+      all: 'All lit!',
+      burnt: 'Burnt!',
+      saved: 'Saved!',
+      best: 'New best!',
+      out: 'Lights out!',
+      top: 'Best',
+      morning: 'Morning!',
+      choose: 'Choose a gift',
+      again: 'Again',
+      tips: {
+        swipe: 'Swipe from the transformer through the dark houses. Then let go.',
+        more: 'Now the other houses. Look at the candles!',
+        hot: 'This wire is too hot! Lay a second way.',
+        take: 'No wire left. Tap a wire to take it back.',
+        breaker: 'The breaker saved the wire. Tap it to switch on.',
+      },
+      twists: {
+        cricket: ['Cricket final! Every TV is on.', 'Six! Everybody makes tea now.'],
+        rain: ['Storm! A branch tore a wire.'],
+        hot: ['What a hot night! The coolers are on.'],
+        wedding: ['Wedding at the hall! It needs a lot of power.'],
+      },
+      gifts: {
+        wires: ['2 more wires', 'Two ways share the current.'],
+        thick: ['Thick wire', 'It carries more and stays cooler.'],
+        led: ['LED lamps', '9 W instead of 60 W. Just as bright.'],
+        battery: ['House batteries', 'People can wait longer.'],
+        breaker: ['Breakers', 'They switch off before a wire burns.'],
+        second: ['Second transformer', 'Power from both ends of the street.'],
+      },
+      devices: { tv: 'TV', mixer: 'mixer', iron: 'iron', kettle: 'kettle', cooler: 'cooler' },
+      places: {
+        source: 'transformer',
+        second: 'second transformer',
+        house: 'house',
+        tea: 'tea shop',
+        temple: 'temple',
+        hall: 'wedding hall',
+      },
+      why: {
+        slow: 'A house waited too long in the dark. Go to the shortest candle first.',
+        burn: '{w} W on one wire, for {h} houses. It got too hot and burned. Two ways would share the load.',
+        storm: 'The storm tore the only wire to {h} houses. With a second way they keep their light.',
+        weak: 'The way was too long and the lamps were weak. Make it shorter, or bring a second way.',
+        taken: 'You took a wire away, and a house stayed dark.',
+      },
+      ranks: ['Helper', 'Wireman', 'Lineman', 'Supervisor', 'Engineer', 'Chief engineer'],
+    },
     credits: 'Letters: Baloo 2 by Ek Type (OFL). Pictures made in Blender with free objects from Poly Haven (CC0).',
     sorry: 'This phone cannot draw the game. Please update the browser.',
     finished: 'You finished every level!',
@@ -478,6 +552,57 @@ export const WORDS: Record<Lang, Words> = {
     no: 'வேண்டாம்',
     locked: 'இன்னும் திறக்கவில்லை',
     stars: 'நட்சத்திரம்',
+    night: {
+      cut: 'கரண்ட் கட்!',
+      night: 'இரவு',
+      all: 'எல்லாம் வெளிச்சம்!',
+      burnt: 'எரிந்தது!',
+      saved: 'தப்பித்தது!',
+      best: 'புது ரெக்கார்டு!',
+      out: 'இருட்டு!',
+      top: 'ரெக்கார்டு',
+      morning: 'விடிந்தது!',
+      choose: 'ஒரு பரிசை எடு',
+      again: 'மறுபடியும்',
+      tips: {
+        swipe: 'டிரான்ஸ்ஃபார்மரில் இருந்து இருட்டு வீடுகள் வழியாக விரலை இழு. பிறகு விடு.',
+        more: 'இப்போ மற்ற வீடுகள். மெழுகுவர்த்தியைப் பார்!',
+        hot: 'இந்த வயர் ரொம்ப சூடு! இன்னொரு வழி போடு.',
+        take: 'வயர் தீர்ந்தது. ஒரு வயரைத் தொட்டு திரும்ப எடு.',
+        breaker: 'பிரேக்கர் வயரைக் காப்பாற்றியது. தொட்டு மறுபடி போடு.',
+      },
+      twists: {
+        cricket: ['கிரிக்கெட் ஃபைனல்! எல்லா டிவியும் ஓடுது.', 'சிக்ஸர்! இப்போ எல்லோரும் டீ போடுறாங்க.'],
+        rain: ['புயல்! ஒரு கிளை வயரை அறுத்தது.'],
+        hot: ['என்ன சூடு! எல்லோரும் கூலர் போடுறாங்க.'],
+        wedding: ['மண்டபத்தில் கல்யாணம்! நிறைய கரண்ட் வேணும்.'],
+      },
+      gifts: {
+        wires: ['இன்னும் 2 வயர்', 'இரண்டு வழி கரண்டைப் பங்கு போடும்.'],
+        thick: ['தடி வயர்', 'அதிகம் தாங்கும், சூடாகாது.'],
+        led: ['எல்இடி பல்பு', '60 W இல்லை, 9 W. அதே வெளிச்சம்.'],
+        battery: ['வீட்டு பேட்டரி', 'மக்கள் இன்னும் கொஞ்சம் பொறுப்பார்கள்.'],
+        breaker: ['பிரேக்கர்', 'வயர் எரியும் முன் அணைத்துவிடும்.'],
+        second: ['இரண்டாவது டிரான்ஸ்ஃபார்மர்', 'தெருவின் இரண்டு பக்கமும் கரண்ட்.'],
+      },
+      devices: { tv: 'டிவி', mixer: 'மிக்ஸி', iron: 'அயர்ன் பாக்ஸ்', kettle: 'கெட்டில்', cooler: 'கூலர்' },
+      places: {
+        source: 'டிரான்ஸ்ஃபார்மர்',
+        second: 'இரண்டாவது டிரான்ஸ்ஃபார்மர்',
+        house: 'வீடு',
+        tea: 'டீக்கடை',
+        temple: 'கோவில்',
+        hall: 'கல்யாண மண்டபம்',
+      },
+      why: {
+        slow: 'ஒரு வீடு இருட்டில் ரொம்ப நேரம் காத்திருந்தது. சின்ன மெழுகுவர்த்தி இருக்கும் வீட்டுக்கு முதலில் போ.',
+        burn: 'ஒரே வயரில் {w} W, {h} வீடுகளுக்கு. சூடாகி எரிந்தது. இரண்டு வழி போட்டால் பங்கு போடும்.',
+        storm: '{h} வீடுகளுக்கு இருந்த ஒரே வயரை புயல் அறுத்தது. இன்னொரு வழி இருந்தால் வெளிச்சம் போகாது.',
+        weak: 'வழி ரொம்ப நீளம், விளக்கு மங்கல். சின்ன வழி போடு, இல்லை இன்னொரு வழி கொடு.',
+        taken: 'நீ ஒரு வயரை எடுத்தாய், ஒரு வீடு இருட்டாகவே இருந்தது.',
+      },
+      ranks: ['உதவியாளர்', 'வயர்மேன்', 'லைன்மேன்', 'சூப்பர்வைசர்', 'இன்ஜினியர்', 'தலைமை இன்ஜினியர்'],
+    },
     credits: 'எழுத்து: Baloo Thambi 2, Ek Type (OFL). படங்கள்: Blender, Poly Haven (CC0).',
     sorry: 'இந்த போனில் விளையாட்டு வரவில்லை. பிரவுசரை அப்டேட் செய்யுங்கள்.',
     finished: 'எல்லா லெவலும் முடிந்தது!',
@@ -840,6 +965,57 @@ export const WORDS: Record<Lang, Words> = {
     no: 'नहीं',
     locked: 'अभी बंद है',
     stars: 'तारे',
+    night: {
+      cut: 'बत्ती गुल!',
+      night: 'रात',
+      all: 'सब रोशन!',
+      burnt: 'जल गया!',
+      saved: 'बच गया!',
+      best: 'नया रिकॉर्ड!',
+      out: 'अंधेरा!',
+      top: 'रिकॉर्ड',
+      morning: 'सुबह हो गई!',
+      choose: 'एक तोहफ़ा चुनो',
+      again: 'फिर से',
+      tips: {
+        swipe: 'ट्रांसफ़ॉर्मर से अंधेरे घरों तक उँगली खींचो। फिर छोड़ दो।',
+        more: 'अब बाकी घर। मोमबत्तियाँ देखो!',
+        hot: 'यह तार बहुत गरम है! दूसरा रास्ता दो।',
+        take: 'तार ख़त्म। किसी तार को छूकर वापस लो।',
+        breaker: 'ब्रेकर ने तार बचा लिया। छूकर फिर चालू करो।',
+      },
+      twists: {
+        cricket: ['क्रिकेट फ़ाइनल! हर टीवी चालू है।', 'छक्का! अब सब चाय बना रहे हैं।'],
+        rain: ['तूफ़ान! एक डाल ने तार तोड़ दिया।'],
+        hot: ['कितनी गरम रात! सबके कूलर चालू हैं।'],
+        wedding: ['हॉल में शादी! बहुत बिजली चाहिए।'],
+      },
+      gifts: {
+        wires: ['2 और तार', 'दो रास्ते करंट बाँट लेते हैं।'],
+        thick: ['मोटा तार', 'ज़्यादा उठाता है, कम गरम होता है।'],
+        led: ['एलईडी बल्ब', '60 W नहीं, 9 W। उतनी ही रोशनी।'],
+        battery: ['घर की बैटरी', 'लोग ज़्यादा देर रुक सकते हैं।'],
+        breaker: ['ब्रेकर', 'तार जलने से पहले बंद कर देता है।'],
+        second: ['दूसरा ट्रांसफ़ॉर्मर', 'गली के दोनों सिरों से बिजली।'],
+      },
+      devices: { tv: 'टीवी', mixer: 'मिक्सी', iron: 'इस्त्री', kettle: 'केतली', cooler: 'कूलर' },
+      places: {
+        source: 'ट्रांसफ़ॉर्मर',
+        second: 'दूसरा ट्रांसफ़ॉर्मर',
+        house: 'घर',
+        tea: 'चाय की दुकान',
+        temple: 'मंदिर',
+        hall: 'शादी का हॉल',
+      },
+      why: {
+        slow: 'एक घर बहुत देर अंधेरे में रहा। जहाँ मोमबत्ती सबसे छोटी है, पहले वहाँ जाओ।',
+        burn: 'एक ही तार पर {w} W, {h} घरों के लिए। वह गरम होकर जल गया। दो रास्ते बोझ बाँट लेते हैं।',
+        storm: 'तूफ़ान ने {h} घरों का इकलौता तार तोड़ दिया। दूसरा रास्ता हो तो रोशनी रहती है।',
+        weak: 'रास्ता बहुत लंबा था, बत्तियाँ कमज़ोर थीं। छोटा रास्ता दो, या दूसरा रास्ता जोड़ो।',
+        taken: 'तुमने एक तार हटाया, और एक घर अंधेरे में रह गया।',
+      },
+      ranks: ['हेल्पर', 'वायरमैन', 'लाइनमैन', 'सुपरवाइज़र', 'इंजीनियर', 'मुख्य इंजीनियर'],
+    },
     credits: 'अक्षर: Baloo 2, Ek Type (OFL). तस्वीरें: Blender, Poly Haven (CC0).',
     sorry: 'इस फ़ोन पर खेल नहीं चल रहा। ब्राउज़र अपडेट करें।',
     finished: 'सारे लेवल पूरे हो गए!',

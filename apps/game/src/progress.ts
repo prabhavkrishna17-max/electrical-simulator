@@ -65,6 +65,10 @@ function remembered() {
 }
 const list = (x: string | null) => (x ?? '').split(',').filter(Boolean);
 
+/** Houses lit in all nights together, for each title. */
+export const RANKS = [0, 40, 150, 400, 900, 2000];
+export const rankOf = (lights: number) => RANKS.filter((r) => lights >= r).length - 1;
+
 const past = remembered();
 export const progress = {
   /** Best result of each finished step: 3 stars for no mistakes. A step that is not in here is not finished. */
@@ -77,6 +81,13 @@ export const progress = {
   extra: past.extra,
   /** What the player has found on the own practice board. */
   secrets: new Set(list(store.get('secrets')).filter((s): s is Secret => (SECRETS as readonly string[]).includes(s))),
+  /** The night game: best score, the furthest night, all houses ever lit, and how often it was played. */
+  night: {
+    best: whole(store.get('night.best')),
+    far: whole(store.get('night.far')),
+    lights: whole(store.get('night.lights')),
+    plays: whole(store.get('night.plays')),
+  },
   /** The party for a finished idea has not been left yet. */
   party: store.get('party') === '1',
   lang: known(store.get('lang')) ?? LANGS.find((l) => globalThis.navigator?.language?.startsWith(l)) ?? 'en',
@@ -90,6 +101,7 @@ export const progress = {
     store.set('guesses', this.guesses);
     store.set('extra', this.extra);
     store.set('secrets', [...this.secrets].join());
+    for (const [k, v] of Object.entries(this.night)) store.set(`night.${k}`, v);
     store.set('party', this.party ? 1 : 0);
     store.set('mute', this.sound ? 0 : 1);
     store.set('voice', this.voice ? 1 : 0);
@@ -134,6 +146,17 @@ export const progress = {
     this.extra += stars;
     this.save();
   },
+  /** A game of nights is over. True if it was the best one, and not the first. */
+  played(score: number, far: number, lights: number) {
+    const n = this.night,
+      best = score > n.best && n.best > 0;
+    n.best = Math.max(n.best, score);
+    n.far = Math.max(n.far, far);
+    n.lights += lights;
+    n.plays++;
+    this.save();
+    return best;
+  },
   /** Something new on the own practice board. */
   discover(s: Secret) {
     if (this.secrets.has(s)) return false;
@@ -160,6 +183,7 @@ export const progress = {
     this.calls = this.guesses = this.extra = 0;
     this.party = false;
     this.stars = {};
+    this.night = { best: 0, far: 0, lights: 0, plays: 0 };
     this.secrets.clear();
     this.save();
   },

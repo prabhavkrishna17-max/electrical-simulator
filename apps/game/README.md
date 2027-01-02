@@ -1,6 +1,6 @@
 # Current!
 
-A very simple wiring game that looks like real life. Ten ideas with four steps each: try it out in an experiment, use it to bring the power back to a place in the village, guess what a wiring will do, find a mistake. Beside the path there is an own practice board to play with. Design: [docs/18-game-design.md](../../docs/18-game-design.md).
+A very simple wiring game that looks like real life. **Play** starts Power cut!: a street at night without power, lines laid with a swipe, wires that get hot, a little harder every night. **Levels** holds ten ideas with four steps each: try it out in an experiment, use it to bring the power back to a place in the village, guess what a wiring will do, find a mistake. Beside the path there is an own practice board to play with. Design: [docs/18-game-design.md](../../docs/18-game-design.md).
 
 ```bash
 npm install
@@ -17,6 +17,10 @@ npm run format   # Prettier
 | `src/main.ts` | The flow of the game: screens, fingers, keyboard, back button |
 | `src/screens.ts`, `src/style.css` | What each screen looks like |
 | `src/shell.ts` | The page: buttons, voice, one clock, the helping hand |
+| `src/night.ts`, `src/town.json` | Power cut!: the street as a real circuit, and the rules of a night. No pictures |
+| `src/blackout.ts` | Power cut! as it is played: the finger, the sounds, the short sentences, the hand that shows the first line |
+| `src/town.ts` | The street as it is seen: one dark picture, one light for each house, glowing wires, rain, sparks, fireworks |
+| `src/hud.ts` | What lies on top of the street: points, hearts, machines, gifts, the end |
 | `src/path.ts` | The forty steps and their order |
 | `src/progress.ts` | What the phone remembers: steps done, stars, discoveries, language, sound. Reads what earlier versions saved |
 | `src/levels.ts` | The twenty jobs: what is on each board, and where |
@@ -53,6 +57,16 @@ python render/overlap.py [place...]             # finds things standing inside e
 python render/all.py /somewhere/raw [place...]  # takes the pictures; finished ones are skipped
 python render/pack.py /somewhere/raw src/photos
 ```
+
+The street of Power cut! is made on its own, in about an hour:
+
+```bash
+python render/town.py /somewhere/town            # the dark street, sunrise, and the light of each house by itself
+python render/town_pack.py /somewhere/town src/photos
+python render/town_things.py /somewhere/things   # machines and gifts; copy town-things.* to src/photos
+```
+
+`town.json` in `src` says where the poles stand, for the game and for the pictures. `town.py` and `town.ts` share the camera through `src/photos/town.json`.
 
 `render/places.py` builds the first ten places, `render/more.py` the next ten, `render/labs.py` the experiments and all loose things, `render/board.py` the wooden board, `render/shoot.py` takes one picture. `board.py` and `stage.ts` share the same four camera numbers: change both or neither. `overlap.py` still reports three touches in the fan, television and AC rooms (a bed 6 cm into a wall, a table and a plant pressed against their neighbours); they cannot be seen in the pictures.
 

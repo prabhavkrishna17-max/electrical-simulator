@@ -82,7 +82,7 @@ export function lobby(lit: number, party: number) {
   return `<div class="corner"><button class="chip" id="lang" aria-label="தமிழ், हिन्दी, English">${languages()}</button><span>${round('settings', 'gear', w.settings)}${round('mute', progress.sound ? 'say' : 'mute', w.mute, `aria-pressed="${progress.sound}"`)}</span></div>
     <h1 class="logo"><span>${w.title}</span></h1>
     <div class="foot">${party >= 0 ? `<p class="shout">${progress.allDone ? w.finished : lit === PATH.length ? w.all : `${icon('bulb')} ${w.ideas[PATH[party].id]}`}</p>` : ''}<p id="lamps" class="unseen" role="img" data-lit="${lit}" aria-label="${done} / ${ALL.length}"></p>
-      ${big('play', w.play, undefined, numbered(upNext()))}
+      ${big('play', w.play, undefined, party >= 0 ? numbered(upNext()) : progress.night.best ? `${w.night.top} ${progress.night.best.toLocaleString('en-IN')}` : '')}
       <div class="duo"><button class="side" id="map">${icon('map')}<span>${w.map}</span></button>${progress.benchOpen ? `<button class="side" id="bench">${icon('bench')}<span>${w.bench}</span></button>` : ''}</div>
       <p class="safe">${w.safety}</p></div>`;
 }
@@ -108,7 +108,7 @@ function face(s: Step, lit: boolean): { pic: string; name: string; about: string
   const { level } = call(Number(id), placeNumbers(placesBefore(s)));
   return { pic: small(level.id, lit), name: w.call, about: w.finding, sign: 'fix' };
 }
-/** All steps, idea by idea. Finished ones are lit and show their stars. The repair calls stand below. */
+/** All steps, idea by idea. Finished ones are lit and show their stars. Then the repair calls; the button starts the next step. */
 export function levels() {
   const w = words();
   const tile = (s: Step) => {
@@ -129,7 +129,7 @@ export function levels() {
   const calls = `<button class="calls" id="calls" ${open ? '' : 'disabled'}>${small(place, false)}<i class="lock">${icon(open ? 'fix' : 'lock')}</i>
       <span><strong>${w.calls}</strong><small>${open ? w.finding : w.opens}</small></span>${progress.calls ? `<b>${progress.calls}</b>` : ''}</button>`;
   return `<header>${round('back', 'back', w.back)}<h2>${w.map}</h2><p class="total" role="img" aria-label="${progress.total()} ${w.stars}">${icon('star')}${progress.total()}</p></header>
-    <div class="nights">${parts.join('')}</div><div class="below">${calls}</div>`;
+    <div class="nights">${parts.join('')}${calls}</div><div class="below">${big('learn', w.play, undefined, numbered(upNext()))}</div>`;
 }
 
 export function settings(asking: boolean) {
@@ -269,7 +269,7 @@ export const sorry = () => `<div class="sorry">${LANGS.map((l) => `<p lang="${l}
 
 /** Big words shrink until they fit. Measured again after each step: phones set to large text enlarge every size we ask for. */
 export function shrink(root: HTMLElement) {
-  root.querySelectorAll<HTMLElement>('.slam, .logo span, .go span, .side span, .job h2, header h2').forEach((h) => {
+  root.querySelectorAll<HTMLElement>('.slam, .end .sum, .logo span, .go span, .side span, .job h2, header h2').forEach((h) => {
     h.style.fontSize = '';
     let size = parseFloat(getComputedStyle(h).fontSize);
     const box = h.parentElement!,
@@ -283,16 +283,21 @@ export function shrink(root: HTMLElement) {
       else if (box.classList.contains('side'))
         room = (box.clientWidth - 58) / r.width; // the icon takes the rest
       else if (h.tagName === 'H2') room = (box.tagName === 'HEADER' ? h.clientWidth : box.clientWidth) / r.width;
-      else room = box.clientWidth / (h.offsetWidth + h.offsetHeight * 0.25);
+      else {
+        // at the end of a night on a wide phone, title and score have the left half
+        const half = getComputedStyle(box).display === 'grid' ? 2 : 1;
+        room = box.clientWidth / half / (h.offsetWidth + h.offsetHeight * 0.25);
+      }
       if (room >= 1 || !r.width) break;
       size *= room;
       h.style.fontSize = `${size}px`;
     }
   });
-  // the three cards of a guess have one size of letters, and no word is broken in two
-  const cards = [...root.querySelectorAll<HTMLElement>('.cards span')];
-  cards.forEach((c) => (c.style.fontSize = ''));
-  if (cards.length) {
+  // cards beside each other have one size of letters, and no word is broken in two
+  for (const group of ['.cards span', '.choice strong', '.choice small']) {
+    const cards = [...root.querySelectorAll<HTMLElement>(group)];
+    cards.forEach((c) => (c.style.fontSize = ''));
+    if (!cards.length) continue;
     let size = parseFloat(getComputedStyle(cards[0]).fontSize);
     for (let i = 0; i < 6; i++) {
       const room = Math.min(...cards.map((c) => c.clientWidth / Math.max(1, c.scrollWidth)));
@@ -305,9 +310,10 @@ export function shrink(root: HTMLElement) {
   const msg = root.querySelector<HTMLElement>('.msg'),
     why = msg?.querySelector<HTMLElement>('.why');
   if (!msg || !why) return;
+  const last = msg.lastElementChild as HTMLElement;
   why.style.fontSize = '';
   let size = parseFloat(getComputedStyle(why).fontSize);
-  for (let i = 0; i < 12 && why.offsetTop + why.offsetHeight > msg.clientHeight + 1; i++) {
+  for (let i = 0; i < 12 && last.offsetTop + last.offsetHeight > msg.clientHeight + 1; i++) {
     size *= 0.95;
     why.style.fontSize = `${size}px`;
   }

@@ -4,17 +4,59 @@
 
 The founder found the realistic practice too complicated and asked for a game that is "so so so so simple", with lettering like Fortnite's and everything else "real as hell, like a real life" ([D26, D27, D32](decisions.md)). It is a separate app in [`apps/game`](../apps/game/README.md).
 
-- **Story:** the power is cut in a village at night. Each job brings one place back. No place comes twice: there are twenty jobs in twenty places.
-- **Ten ideas, four steps each** ([D35](decisions.md)): the player first tries an idea out by hand, then needs it for a real job, twice. Between the jobs come experiments, rounds of guessing and repairs, so the same kind of play never comes twice in a row ([the path](#the-path)). The player only ever presses Play.
+It has two halves behind one first screen:
+
+- **Play** starts [Power cut!](#power-cut), one fast game that is played again and again ([D36](decisions.md)).
+- **Levels** holds the [forty steps](#the-forty-steps), the repair calls and the own bench: the place to understand things slowly.
+
+### Power cut!
+
+- **Story:** night, an Indian street from above, and the power goes. Bring the light back, house by house.
+- **One move:** swipe from the transformer, or from any house that has light, through the dark houses. Let go, and the lights run along. That is all a beginner has to know. Two more moves come later: a tap takes a wire away, and a tap on a breaker that has switched off puts it back.
+- **Why it is exciting:** people who sit in the dark lose patience; the ring around their candle shows how much is left. People who have light switch on machines. A wire that carries too much turns amber, then red, then burns through, and everybody behind it is in the dark again.
+- **What to do about it:** lay a second way. The current divides, and the wire cools down. Or close a ring, so that one burnt wire does not matter.
+- **Every night is a little harder:** more houses, less patience, more machines, and at first one new thing per night: the cricket match, when every TV goes on at once; rain and a falling branch; a hot night with coolers; a wedding with a thousand lamps. From the seventh night on they come by chance and together.
+- **In the morning** one of two gifts: two more wires, thick wire, LED lamps, house batteries (more patience), breakers, or a second transformer at the other end of the street.
+- **Three hearts.** A family that waits too long costs one. At three the game is over: points, best score, one sentence about what went wrong with the real watts, and one big button to play again.
+- **Points:** for each house that gets light, more for a long line in one swipe; for every happy second, more while nobody is in the dark; and for saving a wire that was already red.
+- **Nobody is punished for being good:** when everybody has light and no wire is hot, the night goes by faster.
+- **The first time** a hand shows the first line, and time stands still until it is laid. Each further rule gets one short sentence, spoken, at the moment it matters.
+- **It can be played with the keyboard,** calmly if the phone asks for less movement, and with the sound off. Colour is never the only sign: a hot wire also smokes and can be heard.
+
+| Needed in the game | Which is true outside it |
+|---|---|
+| The line must reach the transformer | Current needs a source |
+| Few houses behind one wire | The currents of all machines add up in the wire they share |
+| A second way | Two ways in parallel share the current |
+| A ring | One fault does not darken everybody |
+| Short ways | Long thin wires lose voltage, and the lamps at the end are weak |
+| LED lamps, thick wire | Less current, or more copper |
+| Breaker | It switches off before the wire burns; the cause must go first |
+
+**Simplified, and worth knowing:**
+
+- The street is drawn as one live wire and one way back, with 230 volts everywhere. A real street has three phases, and a real transformer high voltage on its other side.
+- What a street wire carries, how fast it warms up and when it burns are game assumptions, marked as such in `packages/circuit/parameters.json`. Real wires warm up in minutes, not in seconds.
+- Real lines are laid by trained people, switched off, tested and earthed. The game only shows that a line is dead while it is laid: its switch closes after the finger has let go.
+- A tap on a wire stands for opening its switch and taking it down. In the game both happen at once.
+
+**How we know that it is fair:** four robots play it in the tests: a beginner, a careless one, a tidy one and a clever one. Over forty games each, half of the beginners get at least to night 4 and half of the clever ones to night 12. Doing nothing loses in the first night. Whether it is fun, only people can tell.
+
+**What it will never do:** advertise, sell, hide prizes in boxes, count days in a row, call people back, or make them wait.
+
+### The forty steps
+
+- **Story:** each job brings one place of the village back to life. No place comes twice: there are twenty jobs in twenty places.
+- **Ten ideas, four steps each** ([D35](decisions.md)): the player first tries an idea out by hand, then needs it for a real job, twice. Between the jobs come experiments, rounds of guessing and repairs, so the same kind of play never comes twice in a row ([the path](#the-path)). The yellow button on the Levels page always knows what comes next.
 - **On a job, one action:** drag a wire to its terminal. Then press the one big yellow button, or the breaker's own lever.
-- **Nothing else to learn:** no coins, timers or tools, and one big button on every screen. A hand shows the first moves, and shows them again after a mistake or a long pause.
+- **Nothing else to learn:** no points, timers or tools, and one big button on every screen. A hand shows the first moves, and shows them again after a mistake or a long pause.
 - **One new idea at a time:** every job teaches one real thing about electricity ([the list](#the-twenty-jobs)).
 - **Then try it:** some boards have a part to press once the power is on: a switch, the TEST button, the red stop button, the changeover handle. A yellow frame shows where. The job is done only if it does what it should.
 - **Mistakes are part of the fun:** boom, zap, trip, too hot, pop, too weak, backwards, it runs on, nothing: fifteen in all. The circuit solver decides which. Then the power goes off and only the wrong wires come out.
-- **Reward:** the machine runs, with its own sound. On the first screen, one more bulb burns in front of the house for every finished idea. The name of the idea and one short sentence say what the job showed, such as "Series. One after the other, the lamps share the 230 volts." Under it stands the sum everybody in the trade needs, with the numbers of this machine: 230 V × 8.7 A = 2000 W.
-- **Repair calls:** when three places are wired, people call. They are a separate button under the levels; two of them are also steps of the path. The boards arrive already wired, with one line from the customer: "It gives a shock. Find the mistake." The player finds the wrong wire and moves it. The solver tries every possible wiring and names what each one does, so the complaint is always true. Calls come only from places the player has finished, each place once before one comes back, and the kinds of mistake change. They never end. After the path, the Play button gives a repair and three guesses in turn, without end.
+- **Reward:** the machine runs, with its own sound. After each finished idea the first screen shows the house with one more bulb burning. The name of the idea and one short sentence say what the job showed, such as "Series. One after the other, the lamps share the 230 volts." Under it stands the sum everybody in the trade needs, with the numbers of this machine: 230 V × 8.7 A = 2000 W.
+- **Repair calls:** when three places are wired, people call. They are a separate button under the levels; two of them are also steps of the path. The boards arrive already wired, with one line from the customer: "It gives a shock. Find the mistake." The player finds the wrong wire and moves it. The solver tries every possible wiring and names what each one does, so the complaint is always true. Calls come only from places the player has finished, each place once before one comes back, and the kinds of mistake change. They never end. After the path, the yellow button gives a repair and three guesses in turn, without end.
 - **See the current:** when the power is on, light runs along the wires that really carry current, and only those. In a fault it runs where the fault current goes.
-- **Always know where you are:** every step has a number from 1 to 40. It stands on the Play button, above each step and on the Next button. The Levels button on the first screen shows all of them, idea by idea. Each one shows its picture, its name, what it is about and its stars. The level to play now has a yellow frame. Later ones are already visible, but locked.
+- **Always know where you are:** every step has a number from 1 to 40. It stands on the yellow button, above each step and on the Next button. The Levels page shows all of them, idea by idea. Each one shows its picture, its name, what it is about and its stars. The level to play now has a yellow frame. Later ones are already visible, but locked.
 - **For those who want more:** three stars for a clean job, one less for each mistake. A finished level can be played again for better stars. Settings has sound, voice, language and starting from the beginning.
 - **Look:** every place is a picture that looks like a photograph, first in the dusk of the power cut and then lit up. The wires, lever, switch, sparks and smoke move in front of it. Wires lie on top of each other where they cross and never pass through each other. Nobody is seen: the hands are the player's. Wires carry a white sleeve with L, N or E, so colour is never the only sign. A wire that is left over gets an insulating cap before the power comes on.
 - **Lettering:** big, slanted, heavy. This is the only playful part. Many people set their phone to large text, so words are measured and must fit in all three languages with text 30% larger than normal.

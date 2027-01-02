@@ -2,10 +2,10 @@
 
 Two apps, built for India:
 
-- **Current!** ([apps/game](apps/game/README.md)): a very simple game that looks like real life. Try electricity out with your own hands, wire a place, bring the village back to life. For anyone.
+- **Current!** ([apps/game](apps/game/README.md)): a very simple game that looks like real life. The power is gone: swipe wires through a dark street, light the houses, and do not let the wires burn. For anyone.
 - **Minnal** ([apps/pro](apps/pro/README.md)): for homeowners, electrical engineers and workers. Draw a home's wiring and plumbing, then see the material it needs and what it will cost. It also has realistic wiring practice.
 
-**Status:** the simple game is complete and needs real players: ten ideas in forty steps: thirteen experiments, twenty jobs in twenty places, guessing, repairs, and an own practice board, in one file that works without a network. The work app has nine practice jobs and endless service calls. The first planner works for wiring and water: draw a home once, get both material lists, with the pump and its pipe up to the roof tank, add your own prices, and see one bill for the whole house. Both apps share one circuit solver, [packages/circuit](packages/circuit). See also [packages/core](packages/core/README.md). Upper floors, export and real prices are designed but not built, and no engineer has checked the values.
+**Status:** the simple game is complete and needs real players: the fast night game Power cut!, and ten ideas in forty steps with experiments, twenty jobs in twenty places, guessing, repairs, and an own practice board, all in one file that works without a network. The work app has nine practice jobs and endless service calls. The first planner works for wiring and water: draw a home once, get both material lists, with the pump and its pipe up to the roof tank, add your own prices, and see one bill for the whole house. Both apps share one circuit solver, [packages/circuit](packages/circuit). See also [packages/core](packages/core/README.md). Upper floors, export and real prices are designed but not built, and no engineer has checked the values.
 
 > Minnal produces preliminary planning estimates. It does not certify an installation. A licensed professional must verify every design.
 

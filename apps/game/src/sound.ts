@@ -448,7 +448,7 @@ export function play(name: keyof typeof FX, at = 0) {
   if (sound.on && ctx) FX[name](at);
 }
 // ---------- sounds that last as long as something runs ----------
-type Hum = 'bell' | 'motor' | 'magnet' | 'crank';
+type Hum = 'bell' | 'motor' | 'magnet' | 'crank' | 'heat';
 const hums = new Map<Hum, { gain: GainNode; pitch: AudioParam[]; stop: () => void }>();
 /** `k` is how strong it is; 0 is silent. */
 export function keep(name: Hum, k: number) {
@@ -512,10 +512,152 @@ const TONES: Record<Hum, number[]> = {
     motor: [92, 184, 371],
     magnet: [100, 200],
     crank: [58, 117, 236],
+    heat: [100, 203, 611],
   },
-  LOUD: Record<Hum, number> = { bell: 0.12, motor: 0.09, magnet: 0.05, crank: 0.1 };
+  LOUD: Record<Hum, number> = { bell: 0.12, motor: 0.09, magnet: 0.05, crank: 0.1, heat: 0.07 };
 export const silence = () => hums.forEach((_, n) => keep(n, 0));
 export const bad = (r: string) => play(LIKE[r] ?? ((r in FX ? r : 'dark') as keyof typeof FX));
+// ---------- the night game: voices of the street, and a tune that grows ----------
+/** The five notes of Mohanam, a raga that always sounds glad. */
+const SCALE = [0, 2, 4, 7, 9],
+  SA = 293.66;
+const swara = (n: number) => SA * 2 ** (Math.floor(n / 5) + SCALE[((n % 5) + 5) % 5] / 12);
+/** Many throats at once. `glad`: a cheer that goes up; otherwise a groan that sinks. */
+function crowd(at: number, many: number, loud: number, glad: boolean) {
+  const c = ctx!;
+  for (let i = 0; i < many; i++) {
+    const t = c.currentTime + at + Math.random() * 0.16,
+      long = glad ? 0.55 + Math.random() * 0.5 : 0.9 + Math.random() * 0.5,
+      f = glad ? 270 + Math.random() * 260 : 130 + Math.random() * 170,
+      voice = c.createOscillator(),
+      g = c.createGain();
+    voice.type = 'sawtooth';
+    const way = glad ? [0.82, 1.16, 1.02] : [1.08, 0.94, 0.72];
+    voice.frequency.setValueAtTime(f * way[0], t);
+    voice.frequency.linearRampToValueAtTime(f * way[1], t + long * 0.3);
+    voice.frequency.linearRampToValueAtTime(f * way[2], t + long);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime((loud * 1.6) / Math.sqrt(many), t + 0.05 + Math.random() * 0.05);
+    g.gain.setValueAtTime((loud * 1.6) / Math.sqrt(many), t + long * 0.55);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + long);
+    // the mouth: "ey" turns into "ee", or "aa" turns into "oh"
+    for (const [from, to, v] of glad
+      ? [
+          [560, 380, 1],
+          [1900, 2350, 0.7],
+          [2900, 3000, 0.25],
+        ]
+      : [
+          [720, 480, 1],
+          [1150, 820, 0.6],
+        ]) {
+      const m = c.createBiquadFilter(),
+        k = c.createGain();
+      m.type = 'bandpass';
+      m.Q.value = 7;
+      m.frequency.setValueAtTime(from, t);
+      m.frequency.linearRampToValueAtTime(to, t + long * 0.5);
+      k.gain.value = v;
+      voice.connect(m).connect(k).connect(g);
+    }
+    g.connect(out);
+    voice.start(t);
+    voice.stop(t + long);
+  }
+}
+export const street = {
+  /** The finger has reached the next pole. */
+  tick(n: number) {
+    if (!sound.on || !ctx) return;
+    hiss(0, 0.025, 2200 + n * 160, 0.5);
+    note(0, swara(n) * 2, swara(n) * 2, 0.07, 0.07, 'sine');
+    navigator.vibrate?.(8);
+  },
+  /** A house has light again: one note higher each time, and its people are glad. */
+  lit(n: number, many: number) {
+    if (!sound.on || !ctx) return;
+    const f = swara(Math.min(n, 17) + 2);
+    note(0, f, f, 0.5, 0.26, 'triangle');
+    note(0, f * 2, f * 2, 0.3, 0.1, 'sine');
+    note(0.02, f * 3, f * 3, 0.16, 0.04, 'sine');
+    hiss(0, 0.03, 2600, 0.7);
+    if (many) crowd(0.04, Math.min(9, 2 + many), 0.2 + Math.min(0.25, n * 0.025), true);
+    navigator.vibrate?.(18);
+  },
+  cheer(k: number) {
+    if (sound.on && ctx) crowd(0, 7 + Math.round(5 * k), 0.34 + 0.2 * k, true);
+  },
+  groan(k: number) {
+    if (sound.on && ctx) crowd(0.08, 5 + Math.round(5 * k), 0.34 + 0.2 * k, false);
+  },
+  /** A firework over the roofs. */
+  rocket(at: number) {
+    if (!sound.on || !ctx) return;
+    note(at, 500, 1500, 0.3, 0.05, 'sine');
+    hiss(at + 0.34, 0.5, 900, 0.8, 'lowpass');
+    for (let i = 0; i < 6; i++) hiss(at + 0.5 + i * 0.06, 0.04, 3500 + 400 * i, 0.3);
+  },
+  thunder() {
+    if (!sound.on || !ctx) return;
+    hiss(0, 0.2, 2600, 0.7);
+    hiss(0.05, 1.8, 180, 2.2, 'lowpass');
+    note(0.05, 70, 32, 1.4, 0.7, 'sine');
+  },
+  gift() {
+    if (sound.on && ctx) [0, 2, 4, 7].forEach((n, i) => note(i * 0.07, swara(n + 3), swara(n + 3), 0.4, 0.18, 'triangle'));
+  },
+  rise() {
+    if (!sound.on || !ctx) return;
+    [0, 1, 2, 3, 4, 5, 7].forEach((n, i) => {
+      note(i * 0.11, swara(n), swara(n), 0.9, 0.15, 'triangle');
+      note(i * 0.11, swara(n) * 2, swara(n) * 2, 0.7, 0.05, 'sine');
+    });
+  },
+};
+/** A drum tune in layers. Level 0 is only the night, 5 is the whole party. */
+let band: { gain: GainNode; at: number; step: number; level: number; timer: number } | null = null;
+const TUNE = [5, -1, 7, -1, 8, -1, 7, 5, 4, -1, 5, -1, 7, -1, -1, -1, 5, -1, 7, 8, 10, -1, 8, 7, 5, -1, 4, 2, 5, -1, -1, -1];
+function hit(g: GainNode, t: number, i: number, level: number) {
+  const k = i % 16,
+    at = t - ctx!.currentTime;
+  if (k % 4 === 2 && level < 2) note(at, 4300, 4350, 0.03, 0.02, 'sine', g);
+  if (level < 1) return;
+  if (DRUM.includes(k)) note(at, 150, 52, 0.2, (k % 8 ? 0.34 : 0.6) * (0.7 + level * 0.08), 'sine', g);
+  if (k % 8 === 0) note(at, SA / 4, SA / 4, 0.55, 0.16, 'triangle', g);
+  if (level > 1 && [2, 5, 7, 10, 13, 15].includes(k)) hiss(at, 0.05, 2300, 0.22, 'bandpass', g);
+  if (level > 1 && k % 8 === 4) hiss(at, 0.09, 1100, 0.34, 'bandpass', g);
+  const n = TUNE[i % 32];
+  if (level > 2 && n >= 0) {
+    note(at, swara(n), swara(n), 0.2, 0.08, 'sawtooth', g);
+    if (level > 3) note(at, swara(n + 5), swara(n + 5), 0.2, 0.05, 'square', g);
+  }
+  if (level > 4 && k % 2 === 1) note(at, swara(10 + ((i * 3) % 5)), swara(10 + ((i * 3) % 5)), 0.1, 0.045, 'sine', g);
+}
+export function music(level: number) {
+  if (!ctx || !sound.on || level < 0) {
+    if (band) {
+      clearInterval(band.timer);
+      const g = band.gain;
+      if (ctx) g.gain.setTargetAtTime(0, ctx.currentTime, 0.12);
+      setTimeout(() => g.disconnect(), 900);
+      band = null;
+    }
+    return;
+  }
+  if (band) {
+    band.level = level;
+    return;
+  }
+  const gain = ctx.createGain();
+  gain.gain.value = 0.75;
+  gain.connect(out);
+  const b = (band = { gain, at: ctx.currentTime + 0.08, step: 0, level, timer: 0 });
+  b.timer = window.setInterval(() => {
+    if (!ctx || ctx.state !== 'running') return;
+    if (b.at < ctx.currentTime - 0.2) b.at = ctx.currentTime + 0.05; // the phone was asleep
+    for (; b.at < ctx.currentTime + 0.25; b.at += STEP) hit(b.gain, b.at, b.step++, b.level);
+  }, 90);
+}
 /** The phone's own voice. If the phone has voices but none for this language, it stays silent: a wrong voice reads nonsense. */
 export function speak(text: string, lang: string) {
   const s = globalThis.speechSynthesis;
