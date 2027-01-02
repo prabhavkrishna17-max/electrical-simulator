@@ -1368,7 +1368,9 @@ button.row:active {
 
 /* ---------- the night game: a few big things over the street ---------- */
 .town#ui::before {
+  width: auto;
   height: 150px;
+  background: linear-gradient(rgb(0 0 0 / 0.62), rgb(0 0 0 / 0.34) 55%, transparent);
 }
 .hearts {
   display: flex;

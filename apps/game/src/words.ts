@@ -167,7 +167,7 @@ export const WORDS: Record<Lang, Words> = {
       gifts: {
         wires: ['2 more wires', 'Two ways share the current.'],
         thick: ['Thick wire', 'It carries more and stays cooler.'],
-        led: ['LED lamps', '9 W instead of 60 W. Just as bright.'],
+        led: ['LED lamps', '9 W instead of 60 W. Just as bright.'],
         battery: ['House batteries', 'People can wait longer.'],
         breaker: ['Breakers', 'They switch off before a wire burns.'],
         second: ['Second transformer', 'Power from both ends of the street.'],
@@ -183,7 +183,7 @@ export const WORDS: Record<Lang, Words> = {
       },
       why: {
         slow: 'A house waited too long in the dark. Go to the shortest candle first.',
-        burn: '{w} W on one wire, for {h} houses. It got too hot and burned. Two ways would share the load.',
+        burn: '{w} W on one wire, for {h} houses. It got too hot and burned. Two ways would share the load.',
         storm: 'The storm tore the only wire to {h} houses. With a second way they keep their light.',
         weak: 'The way was too long and the lamps were weak. Make it shorter, or bring a second way.',
         taken: 'You took a wire away, and a house stayed dark.',
@@ -580,7 +580,7 @@ export const WORDS: Record<Lang, Words> = {
       gifts: {
         wires: ['இன்னும் 2 வயர்', 'இரண்டு வழி கரண்டைப் பங்கு போடும்.'],
         thick: ['தடி வயர்', 'அதிகம் தாங்கும், சூடாகாது.'],
-        led: ['எல்இடி பல்பு', '60 W இல்லை, 9 W. அதே வெளிச்சம்.'],
+        led: ['எல்இடி பல்பு', '60 W இல்லை, 9 W. அதே வெளிச்சம்.'],
         battery: ['வீட்டு பேட்டரி', 'மக்கள் இன்னும் கொஞ்சம் பொறுப்பார்கள்.'],
         breaker: ['பிரேக்கர்', 'வயர் எரியும் முன் அணைத்துவிடும்.'],
         second: ['இரண்டாவது டிரான்ஸ்ஃபார்மர்', 'தெருவின் இரண்டு பக்கமும் கரண்ட்.'],
@@ -596,7 +596,7 @@ export const WORDS: Record<Lang, Words> = {
       },
       why: {
         slow: 'ஒரு வீடு இருட்டில் ரொம்ப நேரம் காத்திருந்தது. சின்ன மெழுகுவர்த்தி இருக்கும் வீட்டுக்கு முதலில் போ.',
-        burn: 'ஒரே வயரில் {w} W, {h} வீடுகளுக்கு. சூடாகி எரிந்தது. இரண்டு வழி போட்டால் பங்கு போடும்.',
+        burn: 'ஒரே வயரில் {w} W, {h} வீடுகளுக்கு. சூடாகி எரிந்தது. இரண்டு வழி போட்டால் பங்கு போடும்.',
         storm: '{h} வீடுகளுக்கு இருந்த ஒரே வயரை புயல் அறுத்தது. இன்னொரு வழி இருந்தால் வெளிச்சம் போகாது.',
         weak: 'வழி ரொம்ப நீளம், விளக்கு மங்கல். சின்ன வழி போடு, இல்லை இன்னொரு வழி கொடு.',
         taken: 'நீ ஒரு வயரை எடுத்தாய், ஒரு வீடு இருட்டாகவே இருந்தது.',
@@ -993,7 +993,7 @@ export const WORDS: Record<Lang, Words> = {
       gifts: {
         wires: ['2 और तार', 'दो रास्ते करंट बाँट लेते हैं।'],
         thick: ['मोटा तार', 'ज़्यादा उठाता है, कम गरम होता है।'],
-        led: ['एलईडी बल्ब', '60 W नहीं, 9 W। उतनी ही रोशनी।'],
+        led: ['एलईडी बल्ब', '60 W नहीं, 9 W। उतनी ही रोशनी।'],
         battery: ['घर की बैटरी', 'लोग ज़्यादा देर रुक सकते हैं।'],
         breaker: ['ब्रेकर', 'तार जलने से पहले बंद कर देता है।'],
         second: ['दूसरा ट्रांसफ़ॉर्मर', 'गली के दोनों सिरों से बिजली।'],
@@ -1009,7 +1009,7 @@ export const WORDS: Record<Lang, Words> = {
       },
       why: {
         slow: 'एक घर बहुत देर अंधेरे में रहा। जहाँ मोमबत्ती सबसे छोटी है, पहले वहाँ जाओ।',
-        burn: 'एक ही तार पर {w} W, {h} घरों के लिए। वह गरम होकर जल गया। दो रास्ते बोझ बाँट लेते हैं।',
+        burn: 'एक ही तार पर {w} W, {h} घरों के लिए। वह गरम होकर जल गया। दो रास्ते बोझ बाँट लेते हैं।',
         storm: 'तूफ़ान ने {h} घरों का इकलौता तार तोड़ दिया। दूसरा रास्ता हो तो रोशनी रहती है।',
         weak: 'रास्ता बहुत लंबा था, बत्तियाँ कमज़ोर थीं। छोटा रास्ता दो, या दूसरा रास्ता जोड़ो।',
         taken: 'तुमने एक तार हटाया, और एक घर अंधेरे में रह गया।',

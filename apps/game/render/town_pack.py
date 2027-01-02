@@ -46,10 +46,10 @@ def pack(raw, out):
             sheet.paste(p, (x, y))
             cells[g] = [round(v, 6) for v in ((x + 1) / wide, 1 - (y + p.height - 1) / high, (x + p.width - 1) / wide, 1 - (y + 1) / high)]
         y += cut[r[0][0]][0].height + 8
-    sheet.save(out / "town-lights.webp", quality=80, method=6)
+    sheet.save(out / "town-lights.webp", quality=90, method=6)
     for a, b in (("base", "base"), ("wide", "wide"), ("dawn", "dawn"), ("dawnwide", "dawn-wide")):
         if (raw / f"{a}.webp").exists():
-            Image.open(raw / f"{a}.webp").save(out / f"town-{b}.webp", quality=80, method=6)
+            Image.open(raw / f"{a}.webp").save(out / f"town-{b}.webp", quality=90, method=6)
     info = json.loads((raw / "info.json").read_text())
     info["lights"] = {g: {"box": cut[g][1], "cell": cells[g]} for g in names}
     (out / "town.json").write_text(json.dumps(info, separators=(",", ":")))
