@@ -118,12 +118,16 @@ function bang() {
   const w = words().night;
   slam(w.cut, `${w.night} ${g.n + 1}`, 1500);
   say(w.cut);
-  later(calm ? 500 : 950, () => {
+  let tries = 0;
+  const begins = () => {
+    // on a slow phone the first picture may still be on its way, and nobody should lose a second in the dark
+    if (!town.ready && ++tries < 100) return later(100, begins);
     phase = 'night';
     for (const i of HOUSES) if (g.houses[i].awake) play('pick');
     if (g.still) tip('swipe');
     music(0);
-  });
+  };
+  later(calm ? 500 : 950, begins);
 }
 function slam(text: string, small = '', ms = 1100, kind = '') {
   const box = el('#shout');

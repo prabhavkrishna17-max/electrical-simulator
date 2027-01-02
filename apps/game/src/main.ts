@@ -199,6 +199,7 @@ function levels() {
   enter();
   points.innerHTML = '';
   stage.lobby(lamps(), false);
+  stage.soon(...scene(screens.upNext()));
   state = 'levels';
   show('sheet levels', screens.levels());
   // the title of its part first, then as far as needed to see the level
@@ -690,6 +691,7 @@ function loop(ms: number) {
 const fit = () => {
   stage.resize(innerWidth, innerHeight);
   screens.shrink(ui);
+  if (state === 'lab') experiment.turned();
 };
 
 try {

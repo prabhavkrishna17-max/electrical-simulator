@@ -11,6 +11,7 @@ import { canvas, hand, move, on, points, say, show, ui } from './shell';
 
 /** One visit to an experiment, or to the own practice board: its words, its buttons and its fingers. */
 interface Visit {
+  /** Its picture is there. Before that nothing can be touched, or the touch would be lost. */ here: boolean;
   lab: Lab | null;
   toy: Toy;
   label: string;
@@ -111,10 +112,15 @@ export function visit(
 ) {
   stage = on_;
   let toy!: Toy;
-  void stage.lab((kit) => (toy = toyFor(lab, kit, host))).then(refresh);
-  now = { lab, toy, label, step: 0, slips: 0, idle: 0, note: '', over: false, ...opts };
+  const shown = stage.lab((kit) => (toy = toyFor(lab, kit, host)));
+  const mine: Visit = { here: false, lab, toy, label, step: 0, slips: 0, idle: 0, note: '', over: false, ...opts };
+  now = mine;
   known = '';
   render();
+  void shown.then(() => {
+    mine.here = true;
+    if (now === mine) refresh();
+  });
 }
 /** Forget the experiment; the stage clears its table by itself. */
 export function leave() {
@@ -199,9 +205,11 @@ function refresh() {
   }
   marks();
 }
+/** The phone was turned: everything has a new place at once. */
+export const turned = () => marks();
 /** Invisible buttons over everything that can be used, for keyboards and screen readers, and the small tags one can see. */
 function marks() {
-  if (!now || now.over || listing()) return;
+  if (!now?.here || now.over || listing()) return;
   const all = now.toy.marks(),
     tags = now.toy.tags?.() ?? [],
     parts = own()?.parts ?? {},
@@ -242,7 +250,7 @@ function marks() {
 
 // ---------- every frame, and fingers ----------
 export function overlay(t: number, dt: number) {
-  if (!now || now.over || listing()) return;
+  if (!now?.here || now.over || listing()) return;
   now.idle += dt;
   if (++count % 6 === 0) marks();
   hand(t, now.lab && !now.note && now.idle > now.patience ? now.toy.hint() : null);
@@ -250,7 +258,7 @@ export function overlay(t: number, dt: number) {
 const finger = (e: PointerEvent): Finger => ({ id: e.pointerId, x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' });
 export const active = () => !!now && !now.over && !listing();
 export function down(e: PointerEvent) {
-  if (!now) return;
+  if (!now?.here) return;
   now.idle = 0;
   if (!now.toy.down(finger(e))) return;
   try {

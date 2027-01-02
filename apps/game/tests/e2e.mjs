@@ -736,6 +736,27 @@ const tests = {
       ]),
     ),
   ),
+  async turned() {
+    // the phone is turned and turned back: what one can touch is at its new place at once, not some pictures later
+    const g = await open('turned', { lang: 'en', done: 20 });
+    await g.play();
+    const before = await g.at('machine iron');
+    await g.page.setViewportSize(flat);
+    await g.page.waitForTimeout(400);
+    await g.page.evaluate(() =>
+      addEventListener('resize', () => {
+        const b = document.querySelector('[data-mark="machine iron"]').getBoundingClientRect();
+        window.seen = [b.x + b.width / 2, b.y + b.height / 2];
+      }),
+    );
+    await g.page.setViewportSize({ width: 390, height: 844 });
+    await g.page.waitForFunction(() => window.seen);
+    const seen = await g.page.evaluate(() => window.seen);
+    assert.ok(Math.hypot(seen[0] - before[0], seen[1] - before[1]) < 2, `${seen} instead of ${before}`);
+    await g.tap('machine iron');
+    assert.equal(await g.page.locator('.tag').count(), 1);
+    return g;
+  },
   async mistakes() {
     // each mistake shows its own ending, and only wrong wires come out
     const g = await open('oops', { done: 3 });

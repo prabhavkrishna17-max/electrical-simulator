@@ -642,6 +642,15 @@ export function makeStage(canvas: HTMLCanvasElement, calm: boolean) {
         await mine.load();
         if (toy === mine) set = true;
       });
+      // the phone was turned while the picture was on its way
+      if (toy === mine && !set)
+        try {
+          await mine.load();
+          if (toy === mine) set = true;
+          wake();
+        } catch (e) {
+          console.error(e);
+        }
     },
     /** Fetch the next place while the player is busy with this one. */
     soon(id: Shot, order: number) {
